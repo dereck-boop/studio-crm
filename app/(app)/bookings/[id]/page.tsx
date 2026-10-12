@@ -8,13 +8,14 @@ import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
 import { appUrl } from "@/lib/stripe";
-import { createDepositInvoice } from "../../invoices/actions";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { createDepositInvoice, emailInvoice } from "../../invoices/actions";
+import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { deleteBooking, markDepositPaid, setBookingStatus, updateBooking } from "../actions";
 
-export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const flash = await searchParams;
   const b = await db.booking.findFirst({
     where: { id, studioId: user.studioId },
     include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, _count: { select: { timeEntries: true } } },
@@ -43,6 +44,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           </>
         }
       />
+      <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {b.requestName && (
@@ -84,6 +86,10 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
                 {b.depositInvoice ? (
                   <>
                     <div className="flex flex-wrap gap-2">
+                      <form action={emailInvoice}>
+                        <input type="hidden" name="id" value={b.depositInvoice.id} /><input type="hidden" name="back" value={`/bookings/${id}`} />
+                        <button className="btn-primary btn-sm">Email deposit link</button>
+                      </form>
                       <CopyLink url={`${appUrl()}/i/${b.depositInvoice.publicToken}`} label="Copy deposit pay link" />
                       <Link href={`/invoices/${b.depositInvoice.id}`} className="btn-secondary">Invoice {b.depositInvoice.number}</Link>
                     </div>

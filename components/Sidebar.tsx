@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   BarChart3, Bell, Boxes, Briefcase, Building2, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
   Clock, FileText, FolderUp, LayoutGrid, LogOut, Megaphone, Menu, Mic2, Receipt, Settings, UserPlus, Users,
-  ClipboardList, DoorOpen, Tag, X,
+  ClipboardList, DoorOpen, Mail, Tag, X,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
@@ -38,7 +38,8 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
       { href: "/projects", label: "Projects", icon: Briefcase },
       { href: "/tasks", label: "To-Dos", icon: CheckSquare },
       { href: "/time", label: "Time", icon: Clock },
-      { href: "/files", label: "Files & Review", icon: FolderUp },
+      // Mix review and delivery live in the studio's own review site.
+      { href: "https://review.quiet.house", label: "Files & Review", icon: FolderUp },
       { href: "/equipment", label: "Equipment", icon: Boxes },
     ],
   },
@@ -57,6 +58,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
       { href: "/admin/rooms", label: "Rooms", icon: DoorOpen },
       { href: "/admin/services", label: "Price List", icon: Tag },
       { href: "/admin/forms", label: "Web Forms", icon: ClipboardList },
+      { href: "/admin/emails", label: "Emails", icon: Mail },
       { href: "/admin/team", label: "Team", icon: Users },
     ],
   },
@@ -91,6 +93,7 @@ export function Sidebar({ studio, user }: { studio: string; user: { name: string
                     <li key={href}>
                       <Link
                         href={href}
+                        {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
                         onClick={() => setOpen(false)}
                         className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm ${
                           active ? "bg-side-active text-white" : "text-gray-300 hover:bg-side-hover hover:text-white"

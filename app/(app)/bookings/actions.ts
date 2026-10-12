@@ -10,8 +10,13 @@ import { toCents } from "@/lib/format";
 import { date, int, req, str } from "@/lib/form";
 import { BOOKING_STATUSES } from "@/lib/status";
 import { resolveClient } from "@/lib/contacts";
+import { emailBooking } from "@/lib/bookingEmails";
+import { emailFlash } from "@/lib/flash";
 
-export type BookingResult = { error?: string; conflicts?: string[] } | null;
+export type BookingResult = { error?: string; conflicts?: string[]; notice?: string; values?: Record<string, string> } | null;
+
+/** What was typed, so the form can show it again after React resets it on a returned error. */
+const keep = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === "string" && k !== "override" && !k.startsWith("$")) as [string, string][]);
 
 function fields(fd: FormData) {
   const startsAt = date(fd, "startsAt");
@@ -38,7 +43,7 @@ function fields(fd: FormData) {
 export async function createBooking(_: BookingResult, fd: FormData): Promise<BookingResult> {
   const user = await requireUser();
   let data;
-  try { data = fields(fd); } catch (e) { return { error: (e as Error).message }; }
+  try { data = fields(fd); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
   const repeat = str(fd, "repeat") as "DAILY" | "WEEKLY" | "BIWEEKLY" | "MONTHLY" | null;
   const count = Math.min(Math.max(int(fd, "repeatCount") ?? 1, 1), 52);
   const duration = data.endsAt.getTime() - data.startsAt.getTime();
@@ -48,10 +53,10 @@ export async function createBooking(_: BookingResult, fd: FormData): Promise<Boo
     const conflicts = (
       await Promise.all(starts.map((s) => findConflicts({ studioId: user.studioId, roomId: data.roomId, engineerId: data.engineerId, startsAt: s, endsAt: new Date(s.getTime() + duration) })))
     ).flat();
-    if (conflicts.length) return { conflicts };
+    if (conflicts.length) return { conflicts, values: keep(fd) };
   }
   // Create an inline "New client" only once the booking is going ahead.
-  try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message }; }
+  try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
 
   const series = repeat ? await db.bookingSeries.create({ data: { studioId: user.studioId, rrule: rruleFor(repeat, count) } }) : null;
   const created = await db.$transaction(
@@ -69,15 +74,22 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   const user = await requireUser();
   const id = req(fd, "id");
   let data;
-  try { data = fields(fd); } catch (e) { return { error: (e as Error).message }; }
+  try { data = fields(fd); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
   if (fd.get("override") !== "on") {
     const conflicts = await findConflicts({ studioId: user.studioId, roomId: data.roomId, engineerId: data.engineerId, startsAt: data.startsAt, endsAt: data.endsAt, excludeId: id });
-    if (conflicts.length) return { conflicts };
+    if (conflicts.length) return { conflicts, values: keep(fd) };
   }
-  try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message }; }
-  await db.booking.updateMany({ where: { id, studioId: user.studioId }, data });
+  try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
+  const before = await db.booking.findFirst({ where: { id, studioId: user.studioId } });
+  if (!before) return { error: "Booking not found" };
+  await db.booking.update({ where: { id }, data });
   revalidatePath(`/bookings/${id}`);
-  return null;
+  const moved = before.startsAt.getTime() !== data.startsAt.getTime() || before.endsAt.getTime() !== data.endsAt.getTime() || before.roomId !== data.roomId;
+  if (moved && data.status === "CONFIRMED" && fd.get("notifyClient") === "on") {
+    const r = await emailBooking(id, "booking_changed", user.id);
+    return { notice: r.sent ? "Saved, and the client was emailed the new time." : `Saved. Email not sent: ${r.error}` };
+  }
+  return { notice: "Saved." };
 }
 
 export async function setBookingStatus(fd: FormData) {
@@ -85,17 +97,30 @@ export async function setBookingStatus(fd: FormData) {
   const id = req(fd, "id");
   const status = req(fd, "status") as BookingStatus;
   if (!BOOKING_STATUSES.includes(status)) throw new Error("Unknown status");
-  await db.booking.updateMany({ where: { id, studioId: user.studioId }, data: { status } });
+  const before = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true } });
+  if (!before) throw new Error("Booking not found");
+  await db.booking.update({ where: { id }, data: { status } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `Booking ${status.toLowerCase()}` });
   revalidatePath(`/bookings/${id}`);
   revalidatePath("/bookings");
+  const key = status === "CONFIRMED" ? "booking_confirmed" : status === "CANCELLED" ? "booking_cancelled" : null;
+  if (key && before.status !== status && before.startsAt > new Date()) {
+    const r = await emailBooking(id, key, user.id);
+    redirect(`/bookings/${id}${emailFlash(r, before.contact?.email ?? before.requestEmail)}`);
+  }
 }
 
 export async function markDepositPaid(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
-  await db.booking.updateMany({ where: { id, studioId: user.studioId }, data: { depositPaidAt: new Date(), status: "CONFIRMED" } });
+  const before = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true } });
+  if (!before) throw new Error("Booking not found");
+  await db.booking.update({ where: { id }, data: { depositPaidAt: new Date(), status: "CONFIRMED" } });
   revalidatePath(`/bookings/${id}`);
+  if (before.status !== "CONFIRMED" && before.startsAt > new Date()) {
+    const r = await emailBooking(id, "booking_confirmed", user.id);
+    redirect(`/bookings/${id}${emailFlash(r, before.contact?.email ?? before.requestEmail)}`);
+  }
 }
 
 export async function deleteBooking(fd: FormData) {

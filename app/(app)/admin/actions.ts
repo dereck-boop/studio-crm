@@ -1,10 +1,15 @@
 "use server";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hashPassword, requireRole } from "@/lib/auth";
 import { toCents } from "@/lib/format";
 import { int, req, str } from "@/lib/form";
+import { sendEmail } from "@/lib/email";
+import { EMAIL_TEMPLATES, type TemplateKey } from "@/lib/emailTemplates";
+import { emailFlash } from "@/lib/flash";
+import { appUrl } from "@/lib/stripe";
 
 export async function saveRoom(fd: FormData) {
   const user = await requireRole("ADMIN");
@@ -85,4 +90,30 @@ export async function saveService(fd: FormData) {
   if (id) await db.service.updateMany({ where: { id, studioId: user.studioId }, data });
   else await db.service.create({ data: { ...data, studioId: user.studioId } });
   revalidatePath("/admin/services");
+}
+
+export async function saveEmailTemplate(fd: FormData) {
+  const user = await requireRole("ADMIN");
+  const key = req(fd, "key") as TemplateKey;
+  const def = EMAIL_TEMPLATES[key];
+  if (!def) throw new Error("Unknown email");
+  const reset = fd.get("reset") === "1";
+  const data = {
+    subject: reset ? def.subject : req(fd, "subject", "Subject"),
+    body: reset ? def.body : req(fd, "body", "Message"),
+    enabled: reset ? true : fd.get("enabled") !== null,
+  };
+  await db.emailTemplate.upsert({ where: { studioId_key: { studioId: user.studioId, key } }, create: { studioId: user.studioId, key, ...data }, update: data });
+  redirect(`/admin/emails?saved=${key}#${key}`);
+}
+
+export async function sendTestEmail() {
+  const user = await requireRole("ADMIN");
+  const result = await sendEmail({
+    to: user.email,
+    subject: `Test email from ${user.studio.name}`,
+    text: `This is a test from your studio CRM. If you're reading it, automated emails are working.\n\n${appUrl()}`,
+    replyTo: user.studio.email,
+  });
+  redirect(`/admin/emails${emailFlash(result, user.email)}`);
 }

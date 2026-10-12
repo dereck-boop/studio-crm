@@ -1,0 +1,77 @@
+"use server";
+import { db } from "@/lib/db";
+import { logActivity } from "@/lib/activity";
+import { notifyStudio, sendTemplate } from "@/lib/email";
+import { parseLocal, toCents } from "@/lib/format";
+import { str } from "@/lib/form";
+import { parseFields } from "@/lib/leadForms";
+import { appUrl } from "@/lib/stripe";
+
+export type SubmitResult = { ok?: string; error?: string } | null;
+
+/** Public web form submission: creates a lead, alerts the studio and auto-replies to the sender. */
+export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<SubmitResult> {
+  if (str(fd, "website")) return { ok: "Thanks!" }; // honeypot
+  const started = Number(str(fd, "t") ?? 0);
+  if (started && Date.now() - started < 2500) return { ok: "Thanks!" }; // submitted faster than a person can type
+
+  const form = await db.leadForm.findFirst({ where: { id: str(fd, "formId") ?? "", active: true }, include: { studio: true } });
+  if (!form) return { error: "This form is no longer accepting submissions." };
+  const fields = parseFields(form.fields);
+
+  const answers: Record<string, string> = {};
+  const mapped: Partial<Record<string, string>> = {};
+  for (const f of fields) {
+    const v = (str(fd, f.id) ?? "").slice(0, 5000);
+    if (f.required && !v) return { error: `Please fill in "${f.label}".` };
+    if (!v) continue;
+    if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { error: `"${f.label}" doesn't look like an email address.` };
+    if (f.type === "select" && f.options?.length && !f.options.includes(v)) return { error: `Please choose an option for "${f.label}".` };
+    answers[f.label] = v;
+    if (f.target !== "extra" && !mapped[f.target]) mapped[f.target] = v;
+  }
+
+  const email = mapped.email?.toLowerCase() ?? null;
+  const name = mapped.name ?? email ?? mapped.phone ?? "Website visitor";
+  const contact = email ? await db.contact.findFirst({ where: { studioId: form.studioId, email: { equals: email, mode: "insensitive" } } }) : null;
+  const desired = mapped.desiredDate ? parseLocal(`${mapped.desiredDate}T12:00`) : null;
+
+  const lead = await db.lead.create({
+    data: {
+      studioId: form.studioId,
+      formId: form.id,
+      title: `${mapped.projectType ?? mapped.serviceType ?? "Inquiry"}: ${name}`,
+      source: `Web form: ${form.name}`,
+      contactId: contact?.id,
+      name,
+      email,
+      phone: mapped.phone,
+      message: mapped.message,
+      projectType: mapped.projectType,
+      serviceType: mapped.serviceType,
+      budget: mapped.budget ? toCents(mapped.budget) : null,
+      desiredDate: desired && !Number.isNaN(desired.getTime()) ? desired : null,
+      formData: answers,
+    },
+  });
+
+  await logActivity({ studioId: form.studioId, entityType: "lead", entityId: lead.id, action: "created", summary: `New lead from ${form.name}: ${name}` });
+  const admins = await db.user.findMany({ where: { studioId: form.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
+  await db.notification.createMany({ data: admins.map((u) => ({ studioId: form.studioId, userId: u.id, title: `New lead: ${name}`, href: `/leads/${lead.id}` })) });
+  await notifyStudio(
+    form.studioId,
+    `New lead: ${name} (${form.name})`,
+    `${Object.entries(answers).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${appUrl()}/leads/${lead.id}`,
+    form.notifyEmail,
+  );
+  if (email) {
+    await sendTemplate({
+      studioId: form.studioId,
+      key: "lead_received",
+      to: email,
+      entity: { type: "lead", id: lead.id },
+      vars: { client_name: name.split(" ")[0], form_name: form.name },
+    });
+  }
+  return { ok: form.successText };
+}

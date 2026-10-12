@@ -5,10 +5,14 @@ import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { fmtDateTime, money, toCents } from "@/lib/format";
+import { fmtDate, fmtDateTime, money, toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
-import { createInvoice as create, recalcPaid, recalcTotal } from "@/lib/invoices";
+import { balance, createInvoice as create, recalcPaid, recalcTotal } from "@/lib/invoices";
 import { parseItems } from "@/lib/money";
+import { emailBooking } from "@/lib/bookingEmails";
+import { sendTemplate } from "@/lib/email";
+import { emailFlash } from "@/lib/flash";
+import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
 
 const METHODS: PaymentMethod[] = ["STRIPE", "CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "OTHER"];
@@ -70,13 +74,42 @@ export async function voidInvoice(fd: FormData) {
   revalidatePath(`/invoices/${inv.id}`);
 }
 
+/** Emails the invoice (or booking deposit request) to the client and marks it sent. */
+export async function emailInvoice(fd: FormData) {
+  const user = await requireUser();
+  const inv = await db.invoice.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true, depositBooking: true } });
+  if (!inv) throw new Error("Invoice not found");
+  const to = inv.contact?.email;
+  const link = `${appUrl()}/i/${inv.publicToken}`;
+  const result = !to
+    ? { sent: false, error: "the client has no email address. Add one to the contact first." }
+    : await sendTemplate({
+        studioId: user.studioId,
+        key: inv.depositBooking ? "deposit_requested" : "invoice_sent",
+        to,
+        userId: user.id,
+        entity: { type: "invoice", id: inv.id },
+        vars: {
+          client_name: inv.contact?.firstName,
+          number: inv.number,
+          amount: money(balance(inv)),
+          due_date: fmtDate(inv.dueDate),
+          date: inv.depositBooking ? fmtDate(inv.depositBooking.startsAt) : "",
+          link,
+        },
+      });
+  if (result.sent) await db.invoice.update({ where: { id: inv.id }, data: { sentAt: inv.sentAt ?? new Date(), status: inv.status === "DRAFT" ? "SENT" : inv.status } });
+  revalidatePath(`/invoices/${inv.id}`);
+  redirect(`${str(fd, "back") ?? `/invoices/${inv.id}`}${emailFlash(result, to)}`);
+}
+
 export async function recordPayment(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   const amount = toCents(fd.get("amount"));
   if (!amount || amount <= 0) throw new Error("Enter a payment amount");
   const method = (str(fd, "method") ?? "OTHER") as PaymentMethod;
-  await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     await tx.payment.create({
       data: {
         studioId: user.studioId,
@@ -87,9 +120,10 @@ export async function recordPayment(fd: FormData) {
         reference: str(fd, "reference"),
       },
     });
-    await recalcPaid(tx, inv.id);
+    return recalcPaid(tx, inv.id);
   });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Recorded ${money(amount)} on ${inv.number}` });
+  if (result.confirmedBookingId) await emailBooking(result.confirmedBookingId, "booking_confirmed", user.id);
   revalidatePath(`/invoices/${inv.id}`);
 }
 

@@ -5,12 +5,15 @@ import type { QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { toCents } from "@/lib/format";
+import { money, toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { createInvoice } from "@/lib/invoices";
-import { fromRows, parseItems } from "@/lib/money";
+import { fromRows, parseItems, totals } from "@/lib/money";
 import { nextNumber } from "@/lib/numbering";
 import { resolveClient } from "@/lib/contacts";
+import { sendTemplate } from "@/lib/email";
+import { emailFlash } from "@/lib/flash";
+import { appUrl } from "@/lib/stripe";
 
 async function fields(fd: FormData, studioId: string) {
   return {
@@ -57,6 +60,32 @@ export async function updateQuote(fd: FormData) {
     db.quote.update({ where: { id }, data: { ...data, items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } }),
   ]);
   revalidatePath(`/quotes/${id}`);
+}
+
+/** Emails the quote link to the client and marks it sent. */
+export async function emailQuote(fd: FormData) {
+  const user = await requireUser();
+  const q = await db.quote.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true, items: true } });
+  if (!q) throw new Error("Quote not found");
+  const to = q.contact?.email;
+  const result = !to
+    ? { sent: false, error: "the client has no email address. Add one to the contact first." }
+    : await sendTemplate({
+        studioId: user.studioId,
+        key: "quote_sent",
+        to,
+        userId: user.id,
+        entity: { type: "quote", id: q.id },
+        vars: {
+          client_name: q.contact?.firstName,
+          number: q.number,
+          total: money(totals(fromRows(q.items), Number(q.taxRate), q.discount).total),
+          link: `${appUrl()}/q/${q.publicToken}`,
+        },
+      });
+  if (result.sent && q.status === "DRAFT") await db.quote.update({ where: { id: q.id }, data: { status: "SENT" } });
+  revalidatePath(`/quotes/${q.id}`);
+  redirect(`/quotes/${q.id}${emailFlash(result, to)}`);
 }
 
 export async function setQuoteStatus(fd: FormData) {
