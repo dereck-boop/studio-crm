@@ -8,7 +8,7 @@ export function AuthForm({ action, submit, children }: { action: Action; submit:
   return (
     <form action={formAction} className="space-y-4">
       {children}
-      {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p className={`rounded-md px-3 py-2 text-sm ${error.endsWith("updated.") ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{error}</p>}
       <button className="btn-primary w-full" disabled={pending}>
         {pending ? "Please wait…" : submit}
       </button>

@@ -125,7 +125,7 @@ export function Sidebar({ studio, user }: { studio: string; user: { name: string
           {initials(user.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm text-white">{user.name}</div>
+          <Link href="/account" className="block truncate text-sm text-white hover:underline">{user.name}</Link>
           <div className="text-xs capitalize text-gray-400">{user.role.toLowerCase()}</div>
         </div>
         <form action={logout}>
