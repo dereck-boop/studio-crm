@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import type { BookingResult } from "@/app/(app)/bookings/actions";
+import { ClientSelect } from "./ClientSelect";
 
 type Opt = { value: string; label: string };
 export type BookingDefaults = {
@@ -31,7 +32,7 @@ export function BookingForm({ action, defaults, rooms, types, contacts, projects
       <label><span className="label">Session type</span>{sel("typeId", types, defaults.typeId, "—")}</label>
       <label><span className="label">Starts</span><input name="startsAt" type="datetime-local" required defaultValue={defaults.startsAt} className="input" /></label>
       <label><span className="label">Ends</span><input name="endsAt" type="datetime-local" required defaultValue={defaults.endsAt} className="input" /></label>
-      <label><span className="label">Client</span>{sel("contactId", contacts, defaults.contactId, "—")}</label>
+      <ClientSelect name="contactId" options={contacts} defaultValue={defaults.contactId} />
       <label><span className="label">Project</span>{sel("projectId", projects, defaults.projectId, "—")}</label>
       <label><span className="label">Engineer</span>{sel("engineerId", engineers, defaults.engineerId, "Unassigned")}</label>
       <label><span className="label">Status</span>{sel("status", statuses.map((s) => ({ value: s, label: s.charAt(0) + s.slice(1).toLowerCase() })), defaults.status ?? "HOLD")}</label>

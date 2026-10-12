@@ -44,7 +44,7 @@ export async function payInvoice(fd: FormData) {
     client_reference_id: inv.id,
     metadata: { invoiceId: inv.id, studioId: inv.studioId },
     payment_intent_data: { metadata: { invoiceId: inv.id, studioId: inv.studioId }, description: `Invoice ${inv.number}${inv.contact ? ` · ${fullName(inv.contact)}` : ""}` },
-    success_url: `${appUrl()}/i/${token}?paid=1`,
+    success_url: `${appUrl()}/i/${token}?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl()}/i/${token}`,
   });
   redirect(session.url!);

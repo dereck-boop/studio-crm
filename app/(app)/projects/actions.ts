@@ -8,11 +8,12 @@ import { logActivity } from "@/lib/activity";
 import { toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { PROJECT_STATUSES, TRACK_STAGES } from "@/lib/status";
+import { resolveClient } from "@/lib/contacts";
 
-const fields = (fd: FormData) => ({
+const fields = async (fd: FormData, studioId: string) => ({
   name: req(fd, "name", "Name"),
   type: str(fd, "type"),
-  clientId: str(fd, "clientId"),
+  clientId: await resolveClient(fd, studioId, "clientId"),
   artistId: str(fd, "artistId"),
   companyId: str(fd, "companyId"),
   managerId: str(fd, "managerId"),
@@ -30,7 +31,7 @@ async function ownProject(studioId: string, id: string) {
 
 export async function createProject(fd: FormData) {
   const user = await requireUser();
-  const p = await db.project.create({ data: { studioId: user.studioId, ...fields(fd) } });
+  const p = await db.project.create({ data: { studioId: user.studioId, ...(await fields(fd, user.studioId)) } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "project", entityId: p.id, action: "created", summary: `Started project ${p.name}` });
   redirect(`/projects/${p.id}`);
 }
@@ -38,7 +39,7 @@ export async function createProject(fd: FormData) {
 export async function updateProject(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
-  await db.project.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
+  await db.project.updateMany({ where: { id, studioId: user.studioId }, data: await fields(fd, user.studioId) });
   revalidatePath(`/projects/${id}`);
 }
 

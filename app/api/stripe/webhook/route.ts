@@ -1,8 +1,7 @@
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
-import { logActivity } from "@/lib/activity";
-import { money } from "@/lib/format";
 import { recalcPaid } from "@/lib/invoices";
+import { recordCheckoutPayment } from "@/lib/payments";
 import { stripe } from "@/lib/stripe";
 
 /**
@@ -22,33 +21,7 @@ export async function POST(req: Request) {
   }
 
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-    const session = event.data.object;
-    const invoiceId = session.metadata?.invoiceId;
-    if (invoiceId && session.payment_status === "paid" && session.amount_total) {
-      const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
-      if (inv) {
-        const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-        await db.$transaction(async (tx) => {
-          await tx.payment.upsert({
-            where: { stripeCheckoutSessionId: session.id },
-            create: {
-              studioId: inv.studioId,
-              invoiceId: inv.id,
-              amount: session.amount_total!,
-              method: "STRIPE",
-              stripeCheckoutSessionId: session.id,
-              stripePaymentIntentId: pi,
-              reference: pi,
-            },
-            update: {},
-          });
-          await recalcPaid(tx, inv.id);
-        });
-        await logActivity({ studioId: inv.studioId, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Stripe payment of ${money(session.amount_total)} on ${inv.number}` });
-        const admins = await db.user.findMany({ where: { studioId: inv.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
-        await db.notification.createMany({ data: admins.map((u) => ({ studioId: inv.studioId, userId: u.id, title: `Paid: ${money(session.amount_total)} on ${inv.number}`, href: `/invoices/${inv.id}` })) });
-      }
-    }
+    await recordCheckoutPayment(event.data.object);
   }
 
   if (event.type === "charge.refunded") {

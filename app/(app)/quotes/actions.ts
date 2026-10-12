@@ -10,10 +10,11 @@ import { date, req, str } from "@/lib/form";
 import { createInvoice } from "@/lib/invoices";
 import { fromRows, parseItems } from "@/lib/money";
 import { nextNumber } from "@/lib/numbering";
+import { resolveClient } from "@/lib/contacts";
 
-function fields(fd: FormData) {
+async function fields(fd: FormData, studioId: string) {
   return {
-    contactId: str(fd, "contactId"),
+    contactId: await resolveClient(fd, studioId, "contactId"),
     projectId: str(fd, "projectId"),
     validUntil: date(fd, "validUntil"),
     notes: str(fd, "notes"),
@@ -27,12 +28,13 @@ export async function createQuote(fd: FormData) {
   const user = await requireUser();
   const items = parseItems(str(fd, "items"));
   if (!items.length) throw new Error("Add at least one line item");
+  const data = await fields(fd, user.studioId);
   const q = await db.$transaction(async (tx) =>
     tx.quote.create({
       data: {
         studioId: user.studioId,
         number: await nextNumber(tx, user.studioId, "quote"),
-        ...fields(fd),
+        ...data,
         items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) },
       },
     }),
@@ -49,9 +51,10 @@ export async function updateQuote(fd: FormData) {
   const q = await db.quote.findFirst({ where: { id, studioId: user.studioId } });
   if (!q) throw new Error("Quote not found");
   if (q.status === "ACCEPTED") throw new Error("Accepted quotes can't be edited");
+  const data = await fields(fd, user.studioId);
   await db.$transaction([
     db.quoteItem.deleteMany({ where: { quoteId: id } }),
-    db.quote.update({ where: { id }, data: { ...fields(fd), items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } }),
+    db.quote.update({ where: { id }, data: { ...data, items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } }),
   ]);
   revalidatePath(`/quotes/${id}`);
 }
