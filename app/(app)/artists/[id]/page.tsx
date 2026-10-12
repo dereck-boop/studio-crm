@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fullName } from "@/lib/format";
+import { hours, loggedSeconds } from "@/lib/time";
 import { projectTone } from "@/lib/status";
 import { NotesPanel } from "@/components/NotesPanel";
 import { Badge, Card, Field, PageHeader } from "@/components/ui";
@@ -13,7 +14,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const a = await db.artist.findFirst({
     where: { id, studioId: user.studioId },
-    include: { members: { include: { contact: true } }, projects: { orderBy: { createdAt: "desc" } } },
+    include: { members: { include: { contact: true } }, projects: { orderBy: { createdAt: "desc" } }, timeTasks: { include: { entries: true }, orderBy: { updatedAt: "desc" } } },
   });
   if (!a) notFound();
   const contacts = await db.contact.findMany({ where: { studioId: user.studioId }, orderBy: { firstName: "asc" } });
@@ -54,6 +55,19 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
                   <Badge tone={projectTone[p.status]}>{p.status.replace("_", " ")}</Badge>
                 </div>
               ))}
+          </Card>
+          <Card title="Time" actions={<Link href={`/time?artist=${id}`} className="text-sm link">Track time →</Link>}>
+            {a.timeTasks.length === 0 ? <p className="text-sm text-gray-500">No time logged yet.</p> : (
+              <>
+                <p className="mb-2 text-sm text-gray-700">{hours(loggedSeconds(a.timeTasks.flatMap((t) => t.entries)))} total</p>
+                {a.timeTasks.slice(0, 10).map((t) => (
+                  <div key={t.id} className="flex justify-between py-1 text-sm">
+                    <span>{t.title} <span className="text-gray-500">· {t.activity}{t.doneAt ? " · done" : ""}</span></span>
+                    <span className="tabular-nums">{hours(loggedSeconds(t.entries))}</span>
+                  </div>
+                ))}
+              </>
+            )}
           </Card>
           <NotesPanel parent={{ artistId: id }} path={`/artists/${id}`} />
         </div>

@@ -50,6 +50,7 @@ model Studio {
   invoices       Invoice[]
   payments       Payment[]
   timeEntries    TimeEntry[]
+  timeTasks      TimeTask[]
   equipment      Equipment[]
   deliveries     Delivery[]
   files          FileAsset[]
@@ -89,6 +90,7 @@ model User {
   managedProjects  Project[]           @relation("ProjectManager")
   assignedTasks    Task[]              @relation("TaskAssignee")
   timeEntries      TimeEntry[]
+  timeTasks        TimeTask[]
   checkouts        EquipmentCheckout[]
   messages         BoardMessage[]
   comments         ReviewComment[]
@@ -166,10 +168,11 @@ model Artist {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members  ArtistMember[]
-  projects Project[]
-  leads    Lead[]
-  noteLog  Note[]
+  members   ArtistMember[]
+  projects  Project[]
+  leads     Lead[]
+  noteLog   Note[]
+  timeTasks TimeTask[]
 
   @@index([studioId, name])
 }
@@ -280,14 +283,14 @@ model Room {
   address       String?
   onlineBooking Boolean  @default(true) // offered on the public booking page
   description   String?
-  color       String   @default("#2f7d6d")
-  hourlyRate  Int? // cents
-  dayRate     Int? // cents
-  capacity    Int?
-  active      Boolean  @default(true)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  color         String   @default("#2f7d6d")
+  hourlyRate    Int? // cents
+  dayRate       Int? // cents
+  capacity      Int?
+  active        Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   bookings Booking[]
 }
@@ -516,9 +519,34 @@ model TimeEntry {
   notes         String?
   invoiceItemId String?
   invoiceItem   InvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+  timeTaskId    String?
+  timeTask      TimeTask?    @relation(fields: [timeTaskId], references: [id], onDelete: Cascade)
   createdAt     DateTime     @default(now())
 
   @@index([studioId, startedAt])
+  @@index([timeTaskId])
+}
+
+// A piece of timed work for a band/artist (e.g. "Mix song 3"). Each start/pause is a TimeEntry.
+model TimeTask {
+  id          String    @id @default(cuid())
+  studioId    String
+  studio      Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title       String
+  artistId    String?
+  artist      Artist?   @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  activity    String    @default("Mixing")
+  notes       String?
+  billable    Boolean   @default(true)
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  entries TimeEntry[]
+
+  @@index([studioId, doneAt])
 }
 
 // ─── Equipment ────────────────────────────────────────────────────
@@ -546,6 +574,8 @@ model Equipment {
   location      String?
   purchaseDate  DateTime?
   purchasePrice Int? // cents
+  currentValue  Int? // cents, for insurance
+  valuedAt      DateTime? // when currentValue was last checked
   rentalRate    Int? // cents per day, when rented out
   notes         String?
   createdAt     DateTime        @default(now())
