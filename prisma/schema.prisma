@@ -432,6 +432,8 @@ model Milestone {
   sortOrder   Int       @default(0)
   // Optional billing tie-in: invoice this amount when the milestone is hit
   billAmount  Int? // cents
+  invoiceId   String?
+  invoice     Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   createdAt   DateTime  @default(now())
 
   tasks Task[]
@@ -702,6 +704,7 @@ model Invoice {
 
   items          InvoiceItem[]
   payments       Payment[]
+  milestones     Milestone[]
   depositBooking Booking?      @relation("BookingDeposit")
 
   @@unique([studioId, number])

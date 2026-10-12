@@ -67,3 +67,22 @@ export async function saveStudio(fd: FormData) {
   });
   revalidatePath("/", "layout");
 }
+
+export async function saveService(fd: FormData) {
+  const user = await requireRole("ADMIN");
+  const id = str(fd, "id");
+  const data = {
+    name: req(fd, "name", "Name"),
+    description: str(fd, "description"),
+    unit: str(fd, "unit") ?? "hour",
+    unitPrice: toCents(fd.get("unitPrice")) ?? 0,
+    taxable: fd.get("taxable") !== null,
+    bookable: fd.get("bookable") !== null,
+    active: fd.get("active") !== null || !id,
+    durationMin: int(fd, "durationHours") ? int(fd, "durationHours")! * 60 : null,
+    depositPercent: int(fd, "depositPercent"),
+  };
+  if (id) await db.service.updateMany({ where: { id, studioId: user.studioId }, data });
+  else await db.service.create({ data: { ...data, studioId: user.studioId } });
+  revalidatePath("/admin/services");
+}

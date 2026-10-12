@@ -68,7 +68,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
               <ul className="divide-y divide-gray-100">
                 {contact.invoices.map((i) => (
                   <li key={i.id} className="flex justify-between py-2 text-sm">
-                    <span>{i.number} · {fmtDate(i.issueDate)}</span>
+                    <Link href={`/invoices/${i.id}`} className="link">{i.number} · {fmtDate(i.issueDate)}</Link>
                     <span>{money(i.total)} · {i.status}</span>
                   </li>
                 ))}

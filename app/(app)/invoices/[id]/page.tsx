@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { financeOptions } from "@/lib/financeOptions";
+import { fmtDate, money, titleCase, toDateInput } from "@/lib/format";
+import { balance, isOverdue } from "@/lib/invoices";
+import { editorRows, fromRows } from "@/lib/money";
+import { invoiceTone } from "@/lib/status";
+import { appUrl, stripe } from "@/lib/stripe";
+import { CopyLink } from "@/components/CopyLink";
+import { DocumentView } from "@/components/DocumentView";
+import { FinanceForm } from "@/components/FinanceForm";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { deleteInvoice, deletePayment, markSent, recordPayment, updateInvoice, voidInvoice } from "../actions";
+
+export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const inv = await db.invoice.findFirst({
+    where: { id, studioId: user.studioId },
+    include: { contact: true, project: true, quote: true, depositBooking: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, studio: true },
+  });
+  if (!inv) notFound();
+  const opts = await financeOptions(user.studioId);
+  const due = balance(inv);
+  const hidden = <input type="hidden" name="id" value={id} />;
+  return (
+    <>
+      <PageHeader
+        title={`Invoice ${inv.number}`}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
+            {isOverdue(inv) ? <Badge tone="red">Overdue</Badge> : <Badge tone={invoiceTone[inv.status]}>{titleCase(inv.status)}</Badge>}
+            {inv.isDeposit && <Badge tone="purple">Booking deposit</Badge>}
+            {inv.project && <Link href={`/projects/${inv.project.id}`} className="link">{inv.project.name}</Link>}
+            {inv.quote && <Link href={`/quotes/${inv.quote.id}`} className="link">from {inv.quote.number}</Link>}
+            {inv.depositBooking && <Link href={`/bookings/${inv.depositBooking.id}`} className="link">booking</Link>}
+          </span>
+        }
+        actions={
+          inv.status !== "VOID" && (
+            <>
+              <CopyLink url={`${appUrl()}/i/${inv.publicToken}`} label={stripe() ? "Copy pay link" : "Copy client link"} />
+              {inv.status === "DRAFT" && <form action={markSent}>{hidden}<button className="btn-primary">Mark as sent</button></form>}
+            </>
+          )
+        }
+      />
+      {!stripe() && inv.status !== "PAID" && inv.status !== "VOID" && (
+        <p className="mb-4 rounded-md bg-amber-50 px-4 py-2 text-sm text-amber-900">Online card payments turn on once Stripe keys are added (see README). You can record payments manually below.</p>
+      )}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card title="Preview">
+          <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
+            items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} />
+        </Card>
+        <div className="space-y-6">
+          <Card title={`Payments · ${money(inv.amountPaid)} of ${money(inv.total)}`}>
+            {inv.payments.length > 0 && (
+              <ul className="mb-4 divide-y divide-gray-100 text-sm">
+                {inv.payments.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between py-2">
+                    <span>{fmtDate(p.receivedAt)} · {titleCase(p.method)}{p.reference && ` · ${p.reference}`}</span>
+                    <span className="flex items-center gap-3 tabular-nums">
+                      {money(p.amount)}{p.refundedAmount > 0 && <Badge tone="amber">refunded {money(p.refundedAmount)}</Badge>}
+                      {!p.stripePaymentIntentId && (
+                        <form action={deletePayment}>{hidden}<input type="hidden" name="paymentId" value={p.id} /><button className="text-xs text-red-500">Remove</button></form>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {inv.status !== "VOID" && due > 0 && (
+              <form action={recordPayment} className="grid gap-2 sm:grid-cols-4">
+                {hidden}
+                <input name="amount" required defaultValue={String(due / 100)} inputMode="decimal" className="input" aria-label="Amount" />
+                <select name="method" defaultValue="CASH" className="input">
+                  {["CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "STRIPE", "OTHER"].map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}
+                </select>
+                <input name="receivedAt" type="date" defaultValue={toDateInput(new Date())} className="input" aria-label="Date received" />
+                <button className="btn-secondary">Record payment</button>
+                <input name="reference" placeholder="Reference / check # (optional)" className="input sm:col-span-4" />
+              </form>
+            )}
+            {due === 0 && inv.status === "PAID" && <p className="text-sm text-emerald-700">Paid in full{inv.paidAt && ` on ${fmtDate(inv.paidAt)}`}.</p>}
+          </Card>
+          {inv.status !== "VOID" && (
+            <Card title="Edit">
+              <FinanceForm kind="invoice" id={id} action={updateInvoice} opts={opts} submit="Save invoice"
+                values={{ contactId: inv.contactId, projectId: inv.projectId, date: toDateInput(inv.dueDate), notes: inv.notes, terms: inv.terms, taxRate: inv.taxRate.toString(), discount: inv.discount ? String(inv.discount / 100) : "", items: editorRows(inv.items) }} />
+            </Card>
+          )}
+          <Card title="More">
+            <div className="flex flex-wrap gap-2">
+              {inv.status !== "VOID" && <form action={voidInvoice}>{hidden}<button className="btn-danger">Void invoice</button></form>}
+              {inv.status === "DRAFT" && inv.amountPaid === 0 && <form action={deleteInvoice}>{hidden}<button className="btn-danger">Delete draft</button></form>}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

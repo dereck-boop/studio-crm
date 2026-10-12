@@ -6,6 +6,9 @@ import { bookingOptions } from "@/lib/bookingOptions";
 import { fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput } from "@/lib/format";
 import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
 import { BookingForm } from "@/components/BookingForm";
+import { CopyLink } from "@/components/CopyLink";
+import { appUrl } from "@/lib/stripe";
+import { createDepositInvoice } from "../../invoices/actions";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { deleteBooking, markDepositPaid, setBookingStatus, updateBooking } from "../actions";
 
@@ -14,7 +17,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const b = await db.booking.findFirst({
     where: { id, studioId: user.studioId },
-    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, _count: { select: { timeEntries: true } } },
+    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, _count: { select: { timeEntries: true } } },
   });
   if (!b) notFound();
   const opts = await bookingOptions(user.studioId);
@@ -77,11 +80,26 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
               {seriesCount > 1 && <div className="flex justify-between"><dt className="text-gray-500">Recurring</dt><dd>{seriesCount} sessions in series</dd></div>}
             </dl>
             {b.depositAmount && !b.depositPaidAt && (
-              <form action={markDepositPaid} className="mt-4">
-                <input type="hidden" name="id" value={id} />
-                <button className="btn-secondary btn-sm">Record deposit as paid</button>
-                <p className="mt-1 text-xs text-gray-500">Stripe deposit links arrive in phase 2.</p>
-              </form>
+              <div className="mt-4 space-y-2">
+                {b.depositInvoice ? (
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      <CopyLink url={`${appUrl()}/i/${b.depositInvoice.publicToken}`} label="Copy deposit pay link" />
+                      <Link href={`/invoices/${b.depositInvoice.id}`} className="btn-secondary">Invoice {b.depositInvoice.number}</Link>
+                    </div>
+                    <p className="text-xs text-gray-500">The booking confirms automatically when the deposit is paid online.</p>
+                  </>
+                ) : (
+                  <form action={createDepositInvoice}>
+                    <input type="hidden" name="bookingId" value={id} />
+                    <button className="btn-primary btn-sm">Create deposit invoice</button>
+                  </form>
+                )}
+                <form action={markDepositPaid}>
+                  <input type="hidden" name="id" value={id} />
+                  <button className="text-xs link">Mark deposit paid without an invoice</button>
+                </form>
+              </div>
             )}
           </Card>
           <Card title="Delete">
