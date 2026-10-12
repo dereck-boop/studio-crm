@@ -130,6 +130,7 @@ model Contact {
   email            String?
   phone            String?
   role             String? // artist, producer, manager, A&R…
+  title            String? // job title at their company
   companyId        String?
   company          Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   stripeCustomerId String?
@@ -206,6 +207,7 @@ model Lead {
   email       String?
   phone       String?
   artistId    String? // band / group the lead is for
+  artistName  String? // band / artist name as submitted, before it's in Artists
   artist      Artist?    @relation(fields: [artistId], references: [id], onDelete: SetNull)
   projectType String? // Single, EP, Album, Podcast…
   serviceType String?

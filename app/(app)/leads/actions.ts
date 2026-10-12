@@ -8,6 +8,7 @@ import { logActivity } from "@/lib/activity";
 import { toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { LEAD_STATUSES } from "@/lib/status";
+import { findOrCreateArtist, linkMember } from "@/lib/artists";
 
 function fields(fd: FormData) {
   return {
@@ -16,7 +17,6 @@ function fields(fd: FormData) {
     email: str(fd, "email")?.toLowerCase() ?? null,
     phone: str(fd, "phone"),
     contactId: str(fd, "contactId"),
-    artistId: str(fd, "artistId"),
     projectType: str(fd, "projectType"),
     serviceType: str(fd, "serviceType"),
     budget: toCents(fd.get("budget")),
@@ -27,9 +27,21 @@ function fields(fd: FormData) {
   };
 }
 
+/** The typed band/artist name → an Artists record (created if new), with the contact linked as a member. */
+async function resolveArtist(fd: FormData, studioId: string, contactId: string | null) {
+  const name = str(fd, "artistName");
+  if (!name) return { artistId: null, artistName: null };
+  const artist = await findOrCreateArtist(db, studioId, name);
+  if (contactId) await linkMember(db, artist.id, contactId);
+  return { artistId: artist.id, artistName: null };
+}
+
 export async function createLead(fd: FormData) {
   const user = await requireUser();
-  const lead = await db.lead.create({ data: { studioId: user.studioId, ...fields(fd), ownerId: str(fd, "ownerId") ?? user.id } });
+  const data = fields(fd);
+  const lead = await db.lead.create({
+    data: { studioId: user.studioId, ...data, ...(await resolveArtist(fd, user.studioId, data.contactId)), ownerId: str(fd, "ownerId") ?? user.id },
+  });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "lead", entityId: lead.id, action: "created", summary: `New lead: ${lead.title}` });
   redirect(`/leads/${lead.id}`);
 }
@@ -37,7 +49,8 @@ export async function createLead(fd: FormData) {
 export async function updateLead(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
-  await db.lead.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
+  const data = fields(fd);
+  await db.lead.updateMany({ where: { id, studioId: user.studioId }, data: { ...data, ...(await resolveArtist(fd, user.studioId, data.contactId)) } });
   revalidatePath(`/leads/${id}`);
 }
 
@@ -75,13 +88,17 @@ export async function convertLead(fd: FormData) {
         })
       ).id;
     }
+    // A band/artist name that came in on a web form becomes a real act, with this person in it.
+    let artistId = lead.artistId;
+    if (!artistId && lead.artistName) artistId = (await findOrCreateArtist(tx, user.studioId, lead.artistName)).id;
+    if (artistId && contactId) await linkMember(tx, artistId, contactId);
     const p = await tx.project.create({
       data: {
         studioId: user.studioId,
         name: str(fd, "projectName") ?? lead.title,
         type: lead.projectType,
         clientId: contactId,
-        artistId: lead.artistId,
+        artistId,
         managerId: lead.ownerId ?? user.id,
         budget: lead.budget,
         startDate: lead.desiredDate,
@@ -89,7 +106,7 @@ export async function convertLead(fd: FormData) {
         status: "PLANNING",
       },
     });
-    await tx.lead.update({ where: { id: lead.id }, data: { status: "WON", convertedAt: new Date(), projectId: p.id, contactId } });
+    await tx.lead.update({ where: { id: lead.id }, data: { status: "WON", convertedAt: new Date(), projectId: p.id, contactId, artistId } });
     // carry open to-dos over to the new project
     await tx.task.updateMany({ where: { leadId: lead.id, status: { not: "DONE" } }, data: { projectId: p.id } });
     return p;

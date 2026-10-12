@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { req, str } from "@/lib/form";
+import { linkMember } from "@/lib/artists";
 
 const fields = (fd: FormData) => ({
   name: req(fd, "name", "Name"),
@@ -16,6 +17,8 @@ const fields = (fd: FormData) => ({
 export async function createArtist(fd: FormData) {
   const user = await requireUser();
   const a = await db.artist.create({ data: { studioId: user.studioId, ...fields(fd) } });
+  const contactId = str(fd, "contactId");
+  if (contactId && (await db.contact.findFirst({ where: { id: contactId, studioId: user.studioId } }))) await linkMember(db, a.id, contactId);
   redirect(`/artists/${a.id}`);
 }
 

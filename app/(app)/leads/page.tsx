@@ -13,7 +13,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     orderBy: { createdAt: "desc" },
     include: { contact: true, artist: true, owner: { select: { name: true } } },
   });
-  const who = (l: (typeof leads)[number]) => l.artist?.name ?? (l.contact ? fullName(l.contact) : l.name ?? l.email ?? "—");
+  const person = (l: (typeof leads)[number]) => (l.contact ? fullName(l.contact) : l.name ?? l.email ?? "—");
+  const act = (l: (typeof leads)[number]) => l.artist?.name ?? l.artistName;
+  const who = (l: (typeof leads)[number]) => [act(l), person(l)].filter(Boolean).join(" · ");
   const board = view !== "list";
   return (
     <>
@@ -56,12 +58,13 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="card overflow-x-auto">
           <table className="data-table">
-            <thead><tr><th>Lead</th><th>Who</th><th>Status</th><th>Source</th><th>Budget</th><th>Owner</th><th>Created</th></tr></thead>
+            <thead><tr><th>Lead</th><th>Band / artist</th><th>Contact</th><th>Status</th><th>Source</th><th>Budget</th><th>Owner</th><th>Created</th></tr></thead>
             <tbody>
               {leads.map((l) => (
                 <tr key={l.id}>
                   <td><Link href={`/leads/${l.id}`} className="font-medium link">{l.title}</Link></td>
-                  <td>{who(l)}</td>
+                  <td>{act(l)}</td>
+                  <td>{person(l)}</td>
                   <td><Badge tone={leadTone[l.status]}>{titleCase(l.status)}</Badge></td>
                   <td>{l.source}</td>
                   <td>{l.budget ? money(l.budget) : ""}</td>

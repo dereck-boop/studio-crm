@@ -8,11 +8,13 @@ import { ContactForm } from "@/components/ContactForm";
 import { NotesPanel } from "@/components/NotesPanel";
 import { TasksPanel } from "@/components/TasksPanel";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { deleteContact, updateContact } from "../actions";
+import { nameDistance } from "@/lib/mergeContacts";
+import { addContactToArtist, deleteContact, mergeContact, removeContactFromArtist, updateContact } from "../actions";
 
-export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const { merged } = await searchParams;
   const contact = await db.contact.findFirst({
     where: { id, studioId: user.studioId },
     include: {
@@ -25,11 +27,21 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   });
   if (!contact) notFound();
   const path = `/contacts/${id}`;
+  const [others, artists] = await Promise.all([
+    db.contact.findMany({ where: { studioId: user.studioId, id: { not: id } }, select: { id: true, firstName: true, lastName: true, email: true } }),
+    db.artist.findMany({ where: { studioId: user.studioId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+  // Likely duplicates first: same email, or a name a typo or two away.
+  const name = fullName(contact);
+  const ranked = others
+    .map((o) => ({ ...o, d: contact.email && o.email?.toLowerCase() === contact.email.toLowerCase() ? -1 : nameDistance(name, fullName(o)) }))
+    .sort((a, b) => a.d - b.d || fullName(a).localeCompare(fullName(b)));
+  const soloLinked = contact.artists.some((a) => a.artist.name.toLowerCase() === name.toLowerCase());
   return (
     <>
       <PageHeader
         title={fullName(contact)}
-        subtitle={[contact.role, contact.company?.name, contact.email, contact.phone].filter(Boolean).join(" · ")}
+        subtitle={[contact.role, [contact.title, contact.company?.name].filter(Boolean).join(" at "), contact.email, contact.phone].filter(Boolean).join(" · ")}
         actions={
           <>
             <Link href={`/projects/new?clientId=${id}`} className="btn-secondary">New project</Link>
@@ -37,6 +49,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           </>
         }
       />
+      {merged && <div className="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">Merged {merged} into this contact. Their bookings, invoices, projects and notes are all here now.</div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card title="Project history">
@@ -79,13 +92,35 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         </div>
         <div className="space-y-6">
           <TasksPanel parent={{ contactId: id }} path={path} studioId={user.studioId} />
-          {contact.artists.length > 0 && (
-            <Card title="Artists / groups">
+          <Card title="Bands & artists">
+            <ul className="mb-3 divide-y divide-gray-100">
+              {contact.artists.length === 0 && <li className="pb-2 text-sm text-gray-500">Not linked to any band or artist yet.</li>}
               {contact.artists.map((a) => (
-                <Link key={a.artistId} href={`/artists/${a.artistId}`} className="block text-sm link">{a.artist.name}</Link>
+                <li key={a.artistId} className="flex items-center justify-between py-1.5 text-sm">
+                  <span><Link href={`/artists/${a.artistId}`} className="link">{a.artist.name}</Link>{a.role && <span className="text-gray-500"> · {a.role}</span>}</span>
+                  <form action={removeContactFromArtist}>
+                    <input type="hidden" name="contactId" value={id} /><input type="hidden" name="artistId" value={a.artistId} />
+                    <button className="text-xs text-red-500">Remove</button>
+                  </form>
+                </li>
               ))}
-            </Card>
-          )}
+            </ul>
+            <form action={addContactToArtist} className="space-y-2">
+              <input type="hidden" name="contactId" value={id} />
+              <input name="artistName" required list="contact-artists" placeholder="Band or artist name" className="input" />
+              <datalist id="contact-artists">{artists.map((a) => <option key={a.id} value={a.name} />)}</datalist>
+              <div className="flex gap-2">
+                <input name="role" placeholder="Role (vocals, guitar…)" className="input" />
+                <button className="btn-secondary shrink-0">Add</button>
+              </div>
+            </form>
+            {!soloLinked && (
+              <form action={addContactToArtist} className="mt-2">
+                <input type="hidden" name="contactId" value={id} />
+                <button className="text-xs link">+ Add {name} as a solo artist</button>
+              </form>
+            )}
+          </Card>
           <Card title="Details">
             <ContactForm studioId={user.studioId} contact={contact} action={updateContact} submit="Save" />
             <form action={deleteContact} className="mt-4 border-t border-gray-100 pt-4">
@@ -93,6 +128,20 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
               <button className="btn-danger btn-sm">Delete contact</button>
             </form>
           </Card>
+          {ranked.length > 0 && (
+            <Card title="Merge a duplicate">
+              <p className="mb-3 text-sm text-gray-600">Spelled someone twice? Pick the duplicate. Everything attached to it moves onto {name}, any blank details here are filled in from it, and the duplicate is deleted.</p>
+              <form action={mergeContact} className="space-y-2">
+                <input type="hidden" name="keepId" value={id} />
+                <select name="dupId" required className="input" defaultValue="">
+                  <option value="" disabled>Choose the duplicate…</option>
+                  {ranked.map((o) => <option key={o.id} value={o.id}>{fullName(o)}{o.email ? ` · ${o.email}` : ""}{o.d <= 3 ? " (similar)" : ""}</option>)}
+                </select>
+                <label className="flex items-start gap-2 text-xs text-gray-600"><input type="checkbox" required className="mt-0.5" /> I understand the duplicate will be deleted after its records move here.</label>
+                <button className="btn-secondary btn-sm">Merge into {name}</button>
+              </form>
+            </Card>
+          )}
         </div>
       </div>
     </>

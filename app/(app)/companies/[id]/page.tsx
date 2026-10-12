@@ -5,14 +5,14 @@ import { requireUser } from "@/lib/auth";
 import { fullName } from "@/lib/format";
 import { NotesPanel } from "@/components/NotesPanel";
 import { Card, Field, PageHeader } from "@/components/ui";
-import { deleteCompany, updateCompany } from "../actions";
+import { addCompanyPerson, deleteCompany, updateCompany } from "../actions";
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
   const c = await db.company.findFirst({
     where: { id, studioId: user.studioId },
-    include: { contacts: true, projects: true },
+    include: { contacts: { orderBy: { createdAt: "asc" } }, projects: true },
   });
   if (!c) notFound();
   return (
@@ -21,8 +21,30 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card title="People">
-            {c.contacts.length === 0 ? <p className="text-sm text-gray-500">Assign contacts to this company from their record.</p> :
-              c.contacts.map((p) => <Link key={p.id} href={`/contacts/${p.id}`} className="block py-1 text-sm link">{fullName(p)}{p.role && ` · ${p.role}`}</Link>)}
+            {c.contacts.length === 0 ? <p className="mb-3 text-sm text-gray-500">No one here yet.</p> : (
+              <table className="data-table mb-4">
+                <thead><tr><th>Name</th><th>Title</th><th>Email</th><th>Phone</th></tr></thead>
+                <tbody>
+                  {c.contacts.map((p) => (
+                    <tr key={p.id}>
+                      <td><Link href={`/contacts/${p.id}`} className="link">{fullName(p)}</Link></td>
+                      <td>{p.title}</td>
+                      <td>{p.email && <a href={`mailto:${p.email}`} className="link">{p.email}</a>}</td>
+                      <td>{p.phone}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <form action={addCompanyPerson} className="grid gap-2 sm:grid-cols-6">
+              <input type="hidden" name="id" value={id} />
+              <input name="firstName" required placeholder="First name" className="input sm:col-span-2" />
+              <input name="lastName" placeholder="Last name" className="input sm:col-span-2" />
+              <input name="title" placeholder="Title" className="input sm:col-span-2" />
+              <input name="personEmail" type="email" placeholder="Email" className="input sm:col-span-3" />
+              <input name="personPhone" placeholder="Phone" className="input sm:col-span-2" />
+              <button className="btn-secondary sm:col-span-1">Add</button>
+            </form>
           </Card>
           <Card title="Projects">
             {c.projects.length === 0 ? <p className="text-sm text-gray-500">No projects.</p> :

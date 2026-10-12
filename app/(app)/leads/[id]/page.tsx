@@ -49,8 +49,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-6 lg:col-span-2">
           <Card title="Summary">
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
-              <div><dt className="label">Contact</dt><dd>{lead.contact ? <Link className="link" href={`/contacts/${lead.contact.id}`}>{fullName(lead.contact)}</Link> : lead.name ?? "—"}</dd></div>
-              <div><dt className="label">Artist</dt><dd>{lead.artist ? <Link className="link" href={`/artists/${lead.artist.id}`}>{lead.artist.name}</Link> : "—"}</dd></div>
+              <div><dt className="label">Contact person</dt><dd>{lead.contact ? <Link className="link" href={`/contacts/${lead.contact.id}`}>{fullName(lead.contact)}</Link> : lead.name ?? "—"}</dd></div>
+              <div><dt className="label">Band / artist</dt><dd>{lead.artist ? <Link className="link" href={`/artists/${lead.artist.id}`}>{lead.artist.name}</Link> : lead.artistName ? <>{lead.artistName} <span className="text-xs text-gray-500">(added to Artists when converted)</span></> : "—"}</dd></div>
               <div><dt className="label">Budget</dt><dd>{lead.budget ? money(lead.budget) : "—"}</dd></div>
               <div><dt className="label">Project type</dt><dd>{lead.projectType ?? "—"}</dd></div>
               <div><dt className="label">Service</dt><dd>{lead.serviceType ?? "—"}</dd></div>
