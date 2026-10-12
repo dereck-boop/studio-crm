@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtDateTime, fullName, money, titleCase } from "@/lib/format";
-import { bookingTone, PROJECT_STATUSES, projectTone, TRACK_STAGES } from "@/lib/status";
+import { bookingTone, invoiceTone, PROJECT_STATUSES, projectTone, quoteTone, TRACK_STAGES } from "@/lib/status";
+import { invoiceMilestone } from "../../invoices/actions";
 import { NotesPanel } from "@/components/NotesPanel";
 import { ProjectForm } from "@/components/ProjectForm";
 import { TasksPanel } from "@/components/TasksPanel";
@@ -22,10 +23,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       artist: true,
       company: true,
       manager: true,
-      milestones: { orderBy: [{ sortOrder: "asc" }] },
+      milestones: { orderBy: [{ sortOrder: "asc" }], include: { invoice: true } },
       tracks: { orderBy: { sortOrder: "asc" } },
       bookings: { orderBy: { startsAt: "asc" }, include: { room: true } },
-      invoices: { select: { total: true, amountPaid: true, status: true } },
+      invoices: { orderBy: { issueDate: "desc" } },
+      quotes: { orderBy: { issueDate: "desc" } },
       timeEntries: { select: { startedAt: true, endedAt: true } },
     },
   });
@@ -40,7 +42,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <PageHeader
         title={p.name}
         subtitle={[p.type, p.artist?.name, p.client && fullName(p.client)].filter(Boolean).join(" · ")}
-        actions={<Link href={`/bookings/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-primary">Book session</Link>}
+        actions={
+          <>
+            <Link href={`/quotes/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-secondary">New quote</Link>
+            <Link href={`/invoices/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-secondary">New invoice</Link>
+            <Link href={`/bookings/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-primary">Book session</Link>
+          </>
+        }
       />
       <div className="mb-6 flex flex-wrap gap-1">
         {PROJECT_STATUSES.map((s) => (
@@ -69,7 +77,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     <button className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] ${m.completedAt ? "border-brand-600 bg-brand-600 text-white" : "border-gray-400"}`}>{m.completedAt ? "✓" : ""}</button>
                   </form>
                   <span className={`flex-1 ${m.completedAt ? "text-gray-400 line-through" : ""}`}>{m.title}</span>
-                  {m.billAmount && <Badge tone="teal">bill {money(m.billAmount)}</Badge>}
+                  {m.billAmount && (m.invoice ? (
+                    <Link href={`/invoices/${m.invoice.id}`}><Badge tone={m.invoice.status === "PAID" ? "green" : "blue"}>{m.invoice.number} · {m.invoice.status.toLowerCase()}</Badge></Link>
+                  ) : (
+                    <form action={invoiceMilestone}><input type="hidden" name="milestoneId" value={m.id} /><button className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-100">Invoice {money(m.billAmount)}</button></form>
+                  ))}
                   <span className={`text-xs ${!m.completedAt && m.dueDate && m.dueDate < new Date() ? "text-red-600" : "text-gray-500"}`}>{fmtDate(m.dueDate)}</span>
                   <form action={deleteMilestone} className="opacity-0 group-hover:opacity-100">
                     <input type="hidden" name="id" value={m.id} /><input type="hidden" name="projectId" value={id} />
@@ -126,6 +138,21 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </ul>
             )}
           </Card>
+          {(p.quotes.length > 0 || p.invoices.length > 0) && (
+            <Card title="Quotes & invoices">
+              <ul className="divide-y divide-gray-100 text-sm">
+                {p.quotes.map((q) => (
+                  <li key={q.id} className="flex justify-between py-2"><Link href={`/quotes/${q.id}`} className="link">Quote {q.number}</Link><Badge tone={quoteTone[q.status]}>{titleCase(q.status)}</Badge></li>
+                ))}
+                {p.invoices.map((i) => (
+                  <li key={i.id} className="flex justify-between py-2">
+                    <Link href={`/invoices/${i.id}`} className="link">Invoice {i.number} · {money(i.total)}</Link>
+                    <Badge tone={invoiceTone[i.status]}>{titleCase(i.status)}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <NotesPanel parent={{ projectId: id }} path={path} />
         </div>
         <div className="space-y-6">

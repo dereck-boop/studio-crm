@@ -1,4 +1,4 @@
-import type { BookingStatus, LeadStatus, ProjectStatus, TaskStatus } from "@prisma/client";
+import type { BookingStatus, InvoiceStatus, LeadStatus, ProjectStatus, QuoteStatus, TaskStatus } from "@prisma/client";
 import type { Tone } from "@/components/ui";
 
 export const LEAD_STATUSES: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED", "PROPOSAL", "WON", "LOST"];
@@ -19,3 +19,6 @@ export const bookingTone: Record<BookingStatus, Tone> = {
 export const TASK_STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "DONE"];
 export const TRACK_STAGES = ["Pre-pro", "Tracking", "Editing", "Mixing", "Mastering", "Done"];
 export const PROJECT_TYPES = ["Single", "EP", "Album", "Podcast", "Mix only", "Master only", "Soundtrack", "Other"];
+
+export const quoteTone: Record<QuoteStatus, Tone> = { DRAFT: "gray", SENT: "blue", ACCEPTED: "green", DECLINED: "red", EXPIRED: "amber" };
+export const invoiceTone: Record<InvoiceStatus, Tone> = { DRAFT: "gray", SENT: "blue", PARTIAL: "amber", PAID: "green", VOID: "gray" };

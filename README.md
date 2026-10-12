@@ -32,6 +32,14 @@ Set `STUDIO_TIMEZONE` (default `America/New_York`). Dates are stored in UTC and 
    - `STUDIO_TIMEZONE`: e.g. `America/New_York`
 4. **Redeploy**, then visit `/setup` to create your studio and owner login. Setup locks itself after the first account.
 
+### Turn on card payments (Stripe)
+
+1. In the [Stripe dashboard](https://dashboard.stripe.com) copy your **secret key** (start with test mode: `sk_test_…`).
+2. **Developers → Webhooks → Add endpoint**: URL `https://<your-site>/api/stripe/webhook`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`. Copy its **signing secret** (`whsec_…`).
+3. Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in Vercel → Environment Variables, then redeploy.
+
+Invoice and deposit links then show a **Pay by card** button. Payments are recorded automatically, invoices flip to Paid, and paid deposits confirm their booking. Until the keys are set, you can still record cash / check / Venmo payments by hand.
+
 Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → Domains**. Your public booking page is `/book/<studio-slug>`.
 
 ## What's built (phase 1)
@@ -53,9 +61,13 @@ Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → D
 
 The database already models every module below; these phases add the screens and integrations.
 
-**Phase 2 — get paid and deliver**
-- Quotes (from price list) → client accept link → invoice; custom invoices; milestone billing
-- Stripe: Checkout pay links for invoices and booking deposits, webhooks recording payments
+**Phase 2a — get paid ✅**
+- Price list (also powers booking-page packages), quotes with a client accept link, quote → invoice
+- Invoices with tax, discounts, partial and manual payments, overdue tracking, void
+- Milestone billing from projects, deposit invoices from bookings
+- Stripe Checkout pay links, webhook-recorded payments and refunds, paid deposits auto-confirm bookings
+
+**Phase 2b — deliver**
 - Automated emails (templates already seeded): booking requested / confirmed / 24h reminder / changed / cancelled, invoice sent
 - File storage (S3 / Cloudflare R2): upload mixes, versioned review links with waveform player and timestamped client comments, large final deliveries with download tracking and "hold until paid"
 - Custom lead web forms with an embeddable one-line snippet

@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { financeOptions } from "@/lib/financeOptions";
+import { titleCase, toDateInput } from "@/lib/format";
+import { editorRows, fromRows } from "@/lib/money";
+import { quoteTone } from "@/lib/status";
+import { appUrl } from "@/lib/stripe";
+import { CopyLink } from "@/components/CopyLink";
+import { DocumentView } from "@/components/DocumentView";
+import { FinanceForm } from "@/components/FinanceForm";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { convertQuote, deleteQuote, setQuoteStatus, updateQuote } from "../actions";
+
+export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const q = await db.quote.findFirst({
+    where: { id, studioId: user.studioId },
+    include: { contact: true, items: { orderBy: { sortOrder: "asc" } }, invoice: true, studio: true },
+  });
+  if (!q) notFound();
+  const opts = await financeOptions(user.studioId);
+  const status = (s: string, label: string, cls = "btn-secondary") => (
+    <form action={setQuoteStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value={s} /><button className={cls}>{label}</button></form>
+  );
+  return (
+    <>
+      <PageHeader
+        title={`Quote ${q.number}`}
+        subtitle={<Badge tone={quoteTone[q.status]}>{titleCase(q.status)}</Badge>}
+        actions={
+          <>
+            <CopyLink url={`${appUrl()}/q/${q.publicToken}`} />
+            {q.status === "DRAFT" && status("SENT", "Mark as sent")}
+            {q.invoice ? (
+              <Link href={`/invoices/${q.invoice.id}`} className="btn-primary">Open invoice {q.invoice.number}</Link>
+            ) : (
+              <form action={convertQuote}><input type="hidden" name="id" value={id} /><button className="btn-primary">Convert to invoice</button></form>
+            )}
+          </>
+        }
+      />
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card title="Preview">
+          <DocumentView kind="Quote" studio={q.studio} number={q.number} contact={q.contact} issueDate={q.issueDate} secondDate={q.validUntil}
+            items={fromRows(q.items)} taxRate={Number(q.taxRate)} discount={q.discount} notes={q.notes} terms={q.terms} />
+        </Card>
+        <div className="space-y-6">
+          {q.status !== "ACCEPTED" && (
+            <Card title="Edit">
+              <FinanceForm kind="quote" id={id} action={updateQuote} opts={opts} submit="Save quote"
+                values={{ contactId: q.contactId, projectId: q.projectId, date: toDateInput(q.validUntil), notes: q.notes, terms: q.terms, taxRate: q.taxRate.toString(), discount: q.discount ? String(q.discount / 100) : "", items: editorRows(q.items) }} />
+            </Card>
+          )}
+          <Card title="More">
+            <div className="flex flex-wrap gap-2">
+              {["SENT", "DRAFT"].includes(q.status) && status("DECLINED", "Mark declined")}
+              {["SENT", "DRAFT"].includes(q.status) && status("EXPIRED", "Mark expired")}
+              {!q.invoice && (
+                <form action={deleteQuote}><input type="hidden" name="id" value={id} /><button className="btn-danger">Delete quote</button></form>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-gray-500">Send the client link by email or text. Your client can review and accept the quote there.</p>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   BarChart3, Bell, Boxes, Briefcase, Building2, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
   Clock, FileText, FolderUp, LayoutGrid, LogOut, Megaphone, Menu, Mic2, Receipt, Settings, UserPlus, Users,
-  ClipboardList, DoorOpen, X,
+  ClipboardList, DoorOpen, Tag, X,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
@@ -55,6 +55,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
     collapsible: true,
     items: [
       { href: "/admin/rooms", label: "Rooms", icon: DoorOpen },
+      { href: "/admin/services", label: "Price List", icon: Tag },
       { href: "/admin/forms", label: "Web Forms", icon: ClipboardList },
       { href: "/admin/team", label: "Team", icon: Users },
     ],
