@@ -9,8 +9,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DATABASE_URL_UNPOOLED") // Neon direct connection, used for migrations
+  url      = env("DATABASE_URL")
 }
 
 // ─── Tenancy & users ──────────────────────────────────────────────

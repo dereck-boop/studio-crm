@@ -24,7 +24,7 @@ Set `STUDIO_TIMEZONE` (default `America/New_York`). Dates are stored in UTC and 
 
 ## Deploy to Vercel
 
-1. In Vercel, **Add New → Project** and import `dereck-boop/studio-crm`. Framework is detected as Next.js; leave build settings as they are (the `vercel-build` script runs `prisma migrate deploy` before `next build`, so the database schema updates on every deploy).
+1. In Vercel, **Add New → Project** and import `dereck-boop/studio-crm`. Framework is detected as Next.js; leave build settings as they are (`scripts/vercel-build.sh` runs `prisma migrate deploy` before `next build`, so the database schema updates on every deploy).
 2. Before the first deploy finishes, open the project's **Storage** tab → **Create Database → Neon (Postgres)** and connect it to all environments. This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 3. In **Settings → Environment Variables** add:
    - `AUTH_SECRET`: a long random string (`openssl rand -hex 32`)
