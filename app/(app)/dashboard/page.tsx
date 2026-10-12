@@ -158,11 +158,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Card title="Recent activity">
           {activity.length === 0 ? <p className="text-sm text-gray-500">No activity yet.</p> : (
             <ul className="space-y-2 text-sm">
-              {activity.map((a) => <li key={a.id}><span className="text-gray-800">{a.summary}</span> <span className="text-xs text-gray-400">· {a.user?.name ?? "Web"} · {ago(a.createdAt)}</span></li>)}
+              {activity.map((a) => <li key={a.id}>{activityHref(a) ? <Link href={activityHref(a)!} className="text-gray-800 hover:text-brand-700 hover:underline">{a.summary}</Link> : <span className="text-gray-800">{a.summary}</span>} <span className="text-xs text-gray-400">· {a.user?.name ?? "Web"} · {ago(a.createdAt)}</span></li>)}
             </ul>
           )}
         </Card>
       </div>
     </>
   );
+}
+
+const ACTIVITY_ROUTES: Record<string, string> = {
+  lead: "leads", contact: "contacts", company: "companies", artist: "artists", project: "projects",
+  booking: "bookings", quote: "quotes", invoice: "invoices",
+};
+
+/** Where a Recent activity line should link, or null when the record type has no page. */
+function activityHref(a: { entityType: string; entityId: string }) {
+  const base = ACTIVITY_ROUTES[a.entityType];
+  return base ? `/${base}/${a.entityId}` : null;
 }
