@@ -9,6 +9,7 @@ import { expandRepeat, findConflicts, rruleFor } from "@/lib/bookings";
 import { toCents } from "@/lib/format";
 import { date, int, req, str } from "@/lib/form";
 import { BOOKING_STATUSES } from "@/lib/status";
+import { resolveClient } from "@/lib/contacts";
 
 export type BookingResult = { error?: string; conflicts?: string[] } | null;
 
@@ -49,6 +50,8 @@ export async function createBooking(_: BookingResult, fd: FormData): Promise<Boo
     ).flat();
     if (conflicts.length) return { conflicts };
   }
+  // Create an inline "New client" only once the booking is going ahead.
+  try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message }; }
 
   const series = repeat ? await db.bookingSeries.create({ data: { studioId: user.studioId, rrule: rruleFor(repeat, count) } }) : null;
   const created = await db.$transaction(
@@ -71,6 +74,7 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
     const conflicts = await findConflicts({ studioId: user.studioId, roomId: data.roomId, engineerId: data.engineerId, startsAt: data.startsAt, endsAt: data.endsAt, excludeId: id });
     if (conflicts.length) return { conflicts };
   }
+  try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message }; }
   await db.booking.updateMany({ where: { id, studioId: user.studioId }, data });
   revalidatePath(`/bookings/${id}`);
   return null;

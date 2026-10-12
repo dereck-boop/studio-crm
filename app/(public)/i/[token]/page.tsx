@@ -5,27 +5,56 @@ import { balance } from "@/lib/invoices";
 import { fromRows } from "@/lib/money";
 import { stripe } from "@/lib/stripe";
 import { DocumentView } from "@/components/DocumentView";
+import { recordCheckoutPayment } from "@/lib/payments";
 import { payInvoice } from "../../actions";
 
 export const metadata = { robots: { index: false } };
 
-export default async function PublicInvoice({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string }> }) {
+export default async function PublicInvoice({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; session_id?: string }> }) {
   const { token } = await params;
-  const { paid } = await searchParams;
-  const inv = await db.invoice.findUnique({ where: { publicToken: token }, include: { studio: true, contact: true, items: { orderBy: { sortOrder: "asc" } } } });
+  const { paid, session_id } = await searchParams;
+  const load = () => db.invoice.findUnique({ where: { publicToken: token }, include: { studio: true, contact: true, items: { orderBy: { sortOrder: "asc" } } } });
+  let inv = await load();
   if (!inv || inv.status === "VOID") notFound();
+
+  // Back from Stripe Checkout: confirm the payment right away instead of waiting for the webhook.
+  let received: number | null = null;
+  let processing = Boolean(paid);
+  const s = stripe();
+  if (session_id && s) {
+    const session = await s.checkout.sessions.retrieve(session_id).catch(() => null);
+    if (session?.metadata?.invoiceId === inv.id) {
+      if (session.payment_status === "paid") {
+        await recordCheckoutPayment(session);
+        received = session.amount_total;
+        inv = (await load())!;
+      } else {
+        processing = true;
+      }
+    }
+  }
   const due = balance(inv);
+  if (due === 0) processing = false;
   return (
     <>
-      {paid && due > 0 && <p className="mb-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Thanks! Your payment is processing. This page will show it as paid in a moment.</p>}
+      {processing && <meta httpEquiv="refresh" content="5" />}
+      {received != null && (
+        <div className="mb-4 rounded-md bg-emerald-50 px-4 py-3 text-emerald-800">
+          <p className="font-medium">Thank you for your payment!</p>
+          <p className="text-sm">We received {money(received)} for invoice {inv.number}.</p>
+        </div>
+      )}
+      {processing && <p className="mb-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Thanks! Your payment is processing. This page will update when it clears.</p>}
       <div className="card p-6 sm:p-10">
         <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
           items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} />
       </div>
       <div className="mt-6 text-center">
         {due === 0 ? (
-          <p className="text-emerald-700">Paid in full{inv.paidAt && ` on ${fmtDate(inv.paidAt)}`}. Thank you!</p>
-        ) : stripe() ? (
+          <p className="text-emerald-700">Paid in full{inv.paidAt && ` on ${fmtDate(inv.paidAt)}`}.{received == null && " Thank you!"}</p>
+        ) : processing ? null : received != null ? (
+          <p className="text-gray-600">Remaining balance: <strong>{money(due)}</strong></p>
+        ) : s ? (
           <form action={payInvoice}>
             <input type="hidden" name="token" value={token} />
             <button className="btn-primary px-8 py-3 text-base">Pay {money(due)} by card</button>

@@ -9,12 +9,13 @@ import { fmtDateTime, money, toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { createInvoice as create, recalcPaid, recalcTotal } from "@/lib/invoices";
 import { parseItems } from "@/lib/money";
+import { resolveClient } from "@/lib/contacts";
 
 const METHODS: PaymentMethod[] = ["STRIPE", "CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "OTHER"];
 
-function header(fd: FormData) {
+async function header(fd: FormData, studioId: string) {
   return {
-    contactId: str(fd, "contactId"),
+    contactId: await resolveClient(fd, studioId, "contactId"),
     projectId: str(fd, "projectId"),
     dueDate: date(fd, "dueDate"),
     notes: str(fd, "notes"),
@@ -34,7 +35,7 @@ export async function createInvoice(fd: FormData) {
   const user = await requireUser();
   const items = parseItems(str(fd, "items"));
   if (!items.length) throw new Error("Add at least one line item");
-  const inv = await create(user.studioId, header(fd), items);
+  const inv = await create(user.studioId, await header(fd, user.studioId), items);
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Created invoice ${inv.number}` });
   redirect(`/invoices/${inv.id}`);
 }
@@ -45,9 +46,10 @@ export async function updateInvoice(fd: FormData) {
   if (inv.status === "VOID") throw new Error("Void invoices can't be edited");
   const items = parseItems(str(fd, "items"));
   if (!items.length) throw new Error("Add at least one line item");
+  const data = await header(fd, user.studioId);
   await db.$transaction(async (tx) => {
     await tx.invoiceItem.deleteMany({ where: { invoiceId: inv.id } });
-    await tx.invoice.update({ where: { id: inv.id }, data: { ...header(fd), items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } });
+    await tx.invoice.update({ where: { id: inv.id }, data: { ...data, items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } });
     await recalcTotal(tx, inv.id);
   });
   revalidatePath(`/invoices/${inv.id}`);

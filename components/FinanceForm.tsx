@@ -1,4 +1,5 @@
 import { LineItemsEditor } from "./LineItemsEditor";
+import { ClientSelect } from "./ClientSelect";
 import { Field, Select } from "./ui";
 
 type Opt = { value: string; label: string };
@@ -17,7 +18,7 @@ export function FinanceForm({ action, kind, id, opts, values, submit }: {
     <form action={action} className="space-y-5">
       {id && <input type="hidden" name="id" value={id} />}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Client"><Select name="contactId" defaultValue={values.contactId} placeholder="—" options={opts.contacts} /></Field>
+        <ClientSelect name="contactId" defaultValue={values.contactId} options={opts.contacts} />
         <Field label="Project"><Select name="projectId" defaultValue={values.projectId} placeholder="—" options={opts.projects} /></Field>
         <Field label={kind === "quote" ? "Valid until" : "Due date"}>
           <input name={kind === "quote" ? "validUntil" : "dueDate"} type="date" defaultValue={values.date} className="input" />
