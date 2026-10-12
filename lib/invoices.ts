@@ -35,13 +35,17 @@ export async function recalcPaid(tx: Tx, invoiceId: string) {
     data: { amountPaid: paid, status, paidAt: status === "PAID" ? inv.paidAt ?? new Date() : null },
   });
   const b = inv.depositBooking;
+  // Set when this payment just confirmed a booking, so the caller can email the client.
+  let confirmedBookingId: string | null = null;
   if (b && status === "PAID" && !b.depositPaidAt) {
+    const confirms = ["REQUESTED", "HOLD"].includes(b.status);
     await tx.booking.update({
       where: { id: b.id },
-      data: { depositPaidAt: new Date(), status: ["REQUESTED", "HOLD"].includes(b.status) ? "CONFIRMED" : b.status },
+      data: { depositPaidAt: new Date(), status: confirms ? "CONFIRMED" : b.status },
     });
+    if (confirms) confirmedBookingId = b.id;
   }
-  return updated;
+  return { ...updated, confirmedBookingId };
 }
 
 export async function createInvoice(

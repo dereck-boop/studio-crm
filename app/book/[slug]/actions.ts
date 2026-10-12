@@ -3,6 +3,10 @@ import { db } from "@/lib/db";
 import { findConflicts } from "@/lib/bookings";
 import { logActivity } from "@/lib/activity";
 import { date, int, req, str } from "@/lib/form";
+import { emailBooking } from "@/lib/bookingEmails";
+import { notifyStudio } from "@/lib/email";
+import { fmtDateTime } from "@/lib/format";
+import { appUrl } from "@/lib/stripe";
 
 export type RequestResult = { ok?: boolean; error?: string } | null;
 
@@ -52,6 +56,12 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
       data: admins.map((u) => ({ studioId: studio.id, userId: u.id, title: `Booking request from ${name}`, href: `/bookings/${booking.id}` })),
     });
     await logActivity({ studioId: studio.id, entityType: "booking", entityId: booking.id, action: "requested", summary: `Online booking request from ${name}` });
+    await emailBooking(booking.id, "booking_requested");
+    await notifyStudio(
+      studio.id,
+      `Booking request: ${name}, ${fmtDateTime(startsAt)}`,
+      `${name} (${email}${booking.requestPhone ? `, ${booking.requestPhone}` : ""}) requested ${room.name} on ${fmtDateTime(startsAt)} for ${hours} hours.${booking.requestNotes ? `\n\n${booking.requestNotes}` : ""}\n\n${appUrl()}/bookings/${booking.id}`,
+    );
     return { ok: true };
   } catch (e) {
     return { error: (e as Error).message };

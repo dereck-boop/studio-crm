@@ -40,6 +40,18 @@ Set `STUDIO_TIMEZONE` (default `America/New_York`). Dates are stored in UTC and 
 
 Invoice and deposit links then show a **Pay by card** button. Payments are recorded automatically, invoices flip to Paid, and paid deposits confirm their booking. Until the keys are set, you can still record cash / check / Venmo payments by hand.
 
+### Turn on email (Resend)
+
+1. Create a free account at [resend.com](https://resend.com). Under **Domains**, add your domain (e.g. `quiethouserecording.com`) and add the DNS records it shows you. Wait until it says **Verified**.
+2. Under **API Keys**, create a key with sending access.
+3. In Vercel → Environment Variables (Production) add:
+   - `RESEND_API_KEY`: the key (`re_…`)
+   - `EMAIL_FROM`: e.g. `Quiet House Recording <studio@quiethouserecording.com>` (must be on the verified domain)
+   - `CRON_SECRET`: any long random string. Vercel uses it to run the daily reminders job.
+4. Redeploy, then open **Administration → Emails** and click **Send me a test email**.
+
+Client replies go to the studio email in **Studio Settings**, which also receives new-lead and booking-request alerts. Each automated email can be edited or turned off on the Emails page. Session reminders and to-do reminders go out each morning at 9am Eastern (`vercel.json`).
+
 Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → Domains**. Your public booking page is `/book/<studio-slug>`.
 
 ## What's built (phase 1)
@@ -67,10 +79,10 @@ The database already models every module below; these phases add the screens and
 - Milestone billing from projects, deposit invoices from bookings
 - Stripe Checkout pay links, webhook-recorded payments and refunds, paid deposits auto-confirm bookings
 
-**Phase 2b — deliver**
-- Automated emails (templates already seeded): booking requested / confirmed / 24h reminder / changed / cancelled, invoice sent
-- File storage (S3 / Cloudflare R2): upload mixes, versioned review links with waveform player and timestamped client comments, large final deliveries with download tracking and "hold until paid"
-- Custom lead web forms with an embeddable one-line snippet
+**Phase 2b — automate ✅**
+- Automated, editable emails: booking requested / confirmed / day-before reminder / changed / cancelled, deposit request, quote, invoice, card payment receipt, web form auto-reply; studio alerts for new leads, booking requests and payments; daily to-do reminder emails
+- Web forms: build questions, choose where each answer lands on the lead, share a link or embed with a self-resizing snippet
+- File review and delivery stay in the studio's own review site (review.quiet.house), linked from the sidebar
 
 **Phase 3 — run the business**
 - Time tracking (timers, billable hours onto invoices)

@@ -5,11 +5,11 @@ import { ago, fullName, money, titleCase } from "@/lib/format";
 import { LEAD_STATUSES, leadTone } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
 
-export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ view?: string; form?: string }> }) {
   const user = await requireUser();
-  const { view } = await searchParams;
+  const { view, form } = await searchParams;
   const leads = await db.lead.findMany({
-    where: { studioId: user.studioId },
+    where: { studioId: user.studioId, ...(form ? { formId: form } : {}) },
     orderBy: { createdAt: "desc" },
     include: { contact: true, artist: true, owner: { select: { name: true } } },
   });

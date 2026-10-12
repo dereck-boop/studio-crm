@@ -10,12 +10,13 @@ import { appUrl } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
-import { Badge, Card, PageHeader } from "@/components/ui";
-import { convertQuote, deleteQuote, setQuoteStatus, updateQuote } from "../actions";
+import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
+import { convertQuote, deleteQuote, emailQuote, setQuoteStatus, updateQuote } from "../actions";
 
-export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const flash = await searchParams;
   const q = await db.quote.findFirst({
     where: { id, studioId: user.studioId },
     include: { contact: true, items: { orderBy: { sortOrder: "asc" } }, invoice: true, studio: true },
@@ -33,6 +34,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         actions={
           <>
             <CopyLink url={`${appUrl()}/q/${q.publicToken}`} />
+            {!q.invoice && <form action={emailQuote}><input type="hidden" name="id" value={id} /><button className="btn-secondary">Email to client</button></form>}
             {q.status === "DRAFT" && status("SENT", "Mark as sent")}
             {q.invoice ? (
               <Link href={`/invoices/${q.invoice.id}`} className="btn-primary">Open invoice {q.invoice.number}</Link>
@@ -42,6 +44,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           </>
         }
       />
+      <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Preview">
           <DocumentView kind="Quote" studio={q.studio} number={q.number} contact={q.contact} issueDate={q.issueDate} secondDate={q.validUntil}

@@ -11,12 +11,13 @@ import { appUrl, stripe } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
-import { Badge, Card, PageHeader } from "@/components/ui";
-import { deleteInvoice, deletePayment, markSent, recordPayment, updateInvoice, voidInvoice } from "../actions";
+import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
+import { deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, updateInvoice, voidInvoice } from "../actions";
 
-export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const flash = await searchParams;
   const inv = await db.invoice.findFirst({
     where: { id, studioId: user.studioId },
     include: { contact: true, project: true, quote: true, depositBooking: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, studio: true },
@@ -42,11 +43,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           inv.status !== "VOID" && (
             <>
               <CopyLink url={`${appUrl()}/i/${inv.publicToken}`} label={stripe() ? "Copy pay link" : "Copy client link"} />
-              {inv.status === "DRAFT" && <form action={markSent}>{hidden}<button className="btn-primary">Mark as sent</button></form>}
+              {inv.status !== "PAID" && <form action={emailInvoice}>{hidden}<button className="btn-primary">Email to client</button></form>}
+              {inv.status === "DRAFT" && <form action={markSent}>{hidden}<button className="btn-secondary">Mark as sent</button></form>}
             </>
           )
         }
       />
+      <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       {!stripe() && inv.status !== "PAID" && inv.status !== "VOID" && (
         <p className="mb-4 rounded-md bg-amber-50 px-4 py-2 text-sm text-amber-900">Online card payments turn on once Stripe keys are added (see README). You can record payments manually below.</p>
       )}
