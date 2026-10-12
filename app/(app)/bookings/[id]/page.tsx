@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { bookingOptions } from "@/lib/bookingOptions";
+import { fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput } from "@/lib/format";
+import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
+import { BookingForm } from "@/components/BookingForm";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { deleteBooking, markDepositPaid, setBookingStatus, updateBooking } from "../actions";
+
+export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const b = await db.booking.findFirst({
+    where: { id, studioId: user.studioId },
+    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, _count: { select: { timeEntries: true } } },
+  });
+  if (!b) notFound();
+  const opts = await bookingOptions(user.studioId);
+  const seriesCount = b.seriesId ? await db.booking.count({ where: { seriesId: b.seriesId } }) : 0;
+  const centsStr = (c: number | null) => (c != null ? String(c / 100) : "");
+  const quick = (status: string, label: string, cls = "btn-secondary") => (
+    <form action={setBookingStatus}>
+      <input type="hidden" name="id" value={id} /><input type="hidden" name="status" value={status} />
+      <button className={cls}>{label}</button>
+    </form>
+  );
+  return (
+    <>
+      <PageHeader
+        title={b.title}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={bookingTone[b.status]}>{titleCase(b.status)}</Badge>{fmtDateTime(b.startsAt)} – {fmtTime(b.endsAt)} · {b.room.name}{b.type && ` · ${b.type.name}`}</span>}
+        actions={
+          <>
+            {b.status === "REQUESTED" && <>{quick("HOLD", "Accept as hold")}{quick("CONFIRMED", "Confirm", "btn-primary")}{quick("DECLINED", "Decline", "btn-danger")}</>}
+            {b.status === "HOLD" && quick("CONFIRMED", "Confirm", "btn-primary")}
+            {b.status === "CONFIRMED" && quick("COMPLETED", "Mark completed", "btn-primary")}
+            {!["CANCELLED", "DECLINED", "COMPLETED"].includes(b.status) && quick("CANCELLED", "Cancel", "btn-danger")}
+          </>
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          {b.requestName && (
+            <Card title="Online booking request">
+              <dl className="grid gap-2 text-sm sm:grid-cols-3">
+                <div><dt className="label">Name</dt><dd>{b.requestName}</dd></div>
+                <div><dt className="label">Email</dt><dd>{b.requestEmail}</dd></div>
+                <div><dt className="label">Phone</dt><dd>{b.requestPhone ?? "—"}</dd></div>
+              </dl>
+              {b.service && <p className="mt-3 text-sm">Package: <strong>{b.service.name}</strong></p>}
+              {b.requestNotes && <p className="mt-3 whitespace-pre-wrap rounded-md bg-gray-50 p-3 text-sm">{b.requestNotes}</p>}
+            </Card>
+          )}
+          <Card title="Edit booking">
+            <BookingForm
+              action={updateBooking}
+              {...opts}
+              statuses={BOOKING_STATUSES}
+              submit="Save changes"
+              defaults={{
+                id: b.id, title: b.title, roomId: b.roomId, typeId: b.typeId, contactId: b.contactId, projectId: b.projectId, engineerId: b.engineerId,
+                status: b.status, startsAt: toLocalInput(b.startsAt), endsAt: toLocalInput(b.endsAt), rate: centsStr(b.rate), depositAmount: centsStr(b.depositAmount), notes: b.notes,
+              }}
+            />
+          </Card>
+        </div>
+        <div className="space-y-6">
+          <Card title="At a glance">
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between"><dt className="text-gray-500">Client</dt><dd>{b.contact ? <Link className="link" href={`/contacts/${b.contact.id}`}>{fullName(b.contact)}</Link> : b.requestName ?? "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-gray-500">Project</dt><dd>{b.project ? <Link className="link" href={`/projects/${b.project.id}`}>{b.project.name}</Link> : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-gray-500">Engineer</dt><dd>{b.engineer?.name ?? "Unassigned"}</dd></div>
+              <div className="flex justify-between"><dt className="text-gray-500">Session total</dt><dd>{b.rate != null ? money(b.rate) : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-gray-500">Deposit</dt><dd>{b.depositAmount ? <>{money(b.depositAmount)} {b.depositPaidAt ? <Badge tone="green">paid</Badge> : <Badge tone="amber">due</Badge>}</> : "—"}</dd></div>
+              {seriesCount > 1 && <div className="flex justify-between"><dt className="text-gray-500">Recurring</dt><dd>{seriesCount} sessions in series</dd></div>}
+            </dl>
+            {b.depositAmount && !b.depositPaidAt && (
+              <form action={markDepositPaid} className="mt-4">
+                <input type="hidden" name="id" value={id} />
+                <button className="btn-secondary btn-sm">Record deposit as paid</button>
+                <p className="mt-1 text-xs text-gray-500">Stripe deposit links arrive in phase 2.</p>
+              </form>
+            )}
+          </Card>
+          <Card title="Delete">
+            <form action={deleteBooking} className="space-y-2">
+              <input type="hidden" name="id" value={id} />
+              {b.seriesId && (
+                <select name="scope" className="input"><option value="one">Only this session</option><option value="future">This and following sessions</option></select>
+              )}
+              <button className="btn-danger btn-sm">Delete booking</button>
+            </form>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

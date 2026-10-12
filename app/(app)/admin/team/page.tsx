@@ -1,0 +1,49 @@
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { money, titleCase } from "@/lib/format";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { inviteUser, setUserActive } from "../actions";
+
+export default async function TeamPage() {
+  const user = await requireUser();
+  const team = await db.user.findMany({ where: { studioId: user.studioId }, orderBy: { createdAt: "asc" } });
+  return (
+    <>
+      <PageHeader title="Team" subtitle="Engineers, assistants and admins who can sign in." />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="card overflow-x-auto lg:col-span-2">
+          <table className="data-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Rate</th><th></th></tr></thead>
+            <tbody>
+              {team.map((u) => (
+                <tr key={u.id}>
+                  <td className="font-medium">{u.name}</td><td>{u.email}</td>
+                  <td><Badge tone={u.role === "OWNER" ? "teal" : "gray"}>{titleCase(u.role)}</Badge></td>
+                  <td>{u.hourlyRate ? `${money(u.hourlyRate)}/hr` : ""}</td>
+                  <td>
+                    {u.role !== "OWNER" && u.id !== user.id && (
+                      <form action={setUserActive}>
+                        <input type="hidden" name="id" value={u.id} /><input type="hidden" name="active" value={String(!u.active)} />
+                        <button className="text-xs link">{u.active ? "Deactivate" : "Reactivate"}</button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Card title="Add team member">
+          <form action={inviteUser} className="space-y-3">
+            <input name="name" required placeholder="Name" className="input" />
+            <input name="email" type="email" required placeholder="Email" className="input" />
+            <select name="role" className="input"><option value="ENGINEER">Engineer</option><option value="ASSISTANT">Assistant</option><option value="ADMIN">Admin</option></select>
+            <input name="hourlyRate" placeholder="Hourly rate $ (for time tracking)" className="input" />
+            <input name="password" required minLength={10} placeholder="Temporary password" className="input" />
+            <button className="btn-primary">Add</button>
+          </form>
+        </Card>
+      </div>
+    </>
+  );
+}

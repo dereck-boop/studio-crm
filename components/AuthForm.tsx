@@ -1,0 +1,29 @@
+"use client";
+import { useActionState } from "react";
+
+type Action = (prev: string | null, fd: FormData) => Promise<string | null>;
+
+export function AuthForm({ action, submit, children }: { action: Action; submit: string; children: React.ReactNode }) {
+  const [error, formAction, pending] = useActionState(action, null);
+  return (
+    <form action={formAction} className="space-y-4">
+      {children}
+      {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <button className="btn-primary w-full" disabled={pending}>
+        {pending ? "Please wait…" : submit}
+      </button>
+    </form>
+  );
+}
+
+export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-side px-4">
+      <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow-xl">
+        <div className="mb-1 text-lg font-bold tracking-wide text-brand-600">STUDIO CRM</div>
+        <h1 className="mb-6 text-sm text-gray-500">{title}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}

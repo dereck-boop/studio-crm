@@ -1,0 +1,69 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import type { Role } from "@prisma/client";
+import { db } from "@/lib/db";
+import { hashPassword, requireRole } from "@/lib/auth";
+import { toCents } from "@/lib/format";
+import { int, req, str } from "@/lib/form";
+
+export async function saveRoom(fd: FormData) {
+  const user = await requireRole("ADMIN");
+  const id = str(fd, "id");
+  const data = {
+    name: req(fd, "name", "Name"),
+    description: str(fd, "description"),
+    color: str(fd, "color") ?? "#2f7d6d",
+    hourlyRate: toCents(fd.get("hourlyRate")),
+    dayRate: toCents(fd.get("dayRate")),
+    capacity: int(fd, "capacity"),
+    active: fd.get("active") !== null || !id,
+  };
+  if (id) await db.room.updateMany({ where: { id, studioId: user.studioId }, data });
+  else await db.room.create({ data: { ...data, studioId: user.studioId, sortOrder: await db.room.count({ where: { studioId: user.studioId } }) } });
+  revalidatePath("/admin/rooms");
+}
+
+export async function inviteUser(fd: FormData) {
+  const admin = await requireRole("ADMIN");
+  const role = (str(fd, "role") ?? "ENGINEER") as Role;
+  if (role === "OWNER" && admin.role !== "OWNER") throw new Error("Only the owner can add owners");
+  const password = req(fd, "password", "Temporary password");
+  if (password.length < 10) throw new Error("Temporary password must be at least 10 characters");
+  await db.user.create({
+    data: {
+      studioId: admin.studioId,
+      name: req(fd, "name", "Name"),
+      email: req(fd, "email", "Email").toLowerCase(),
+      role,
+      hourlyRate: toCents(fd.get("hourlyRate")),
+      passwordHash: await hashPassword(password),
+    },
+  });
+  revalidatePath("/admin/team");
+}
+
+export async function setUserActive(fd: FormData) {
+  const admin = await requireRole("ADMIN");
+  const id = req(fd, "id");
+  if (id === admin.id) throw new Error("You can't deactivate yourself");
+  await db.user.updateMany({ where: { id, studioId: admin.studioId, role: { not: "OWNER" } }, data: { active: fd.get("active") === "true" } });
+  revalidatePath("/admin/team");
+}
+
+export async function saveStudio(fd: FormData) {
+  const user = await requireRole("OWNER");
+  await db.studio.update({
+    where: { id: user.studioId },
+    data: {
+      name: req(fd, "name", "Studio name"),
+      email: str(fd, "email"),
+      phone: str(fd, "phone"),
+      address: str(fd, "address"),
+      invoicePrefix: str(fd, "invoicePrefix") ?? "INV-",
+      quotePrefix: str(fd, "quotePrefix") ?? "Q-",
+      depositPercent: int(fd, "depositPercent") ?? 50,
+      defaultTaxRate: Number(str(fd, "defaultTaxRate") ?? 0),
+    },
+  });
+  revalidatePath("/", "layout");
+}

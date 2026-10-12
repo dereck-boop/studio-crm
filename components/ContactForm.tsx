@@ -1,0 +1,28 @@
+import type { Contact } from "@prisma/client";
+import { db } from "@/lib/db";
+import { Field, Select } from "./ui";
+
+export async function ContactForm({ studioId, contact, action, submit }: {
+  studioId: string;
+  contact?: Contact;
+  action: (fd: FormData) => Promise<void>;
+  submit: string;
+}) {
+  const companies = await db.company.findMany({ where: { studioId }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  return (
+    <form action={action} className="grid gap-4 sm:grid-cols-2">
+      {contact && <input type="hidden" name="id" value={contact.id} />}
+      <Field label="First name"><input name="firstName" required defaultValue={contact?.firstName} className="input" /></Field>
+      <Field label="Last name"><input name="lastName" defaultValue={contact?.lastName ?? ""} className="input" /></Field>
+      <Field label="Email"><input name="email" type="email" defaultValue={contact?.email ?? ""} className="input" /></Field>
+      <Field label="Phone"><input name="phone" defaultValue={contact?.phone ?? ""} className="input" /></Field>
+      <Field label="Role"><input name="role" placeholder="Artist, producer, manager…" defaultValue={contact?.role ?? ""} className="input" /></Field>
+      <Field label="Company">
+        <Select name="companyId" defaultValue={contact?.companyId} placeholder="None" options={companies.map((c) => ({ value: c.id, label: c.name }))} />
+      </Field>
+      <Field label="Tags (comma separated)" className="sm:col-span-2"><input name="tags" defaultValue={contact?.tags.join(", ")} className="input" /></Field>
+      <Field label="Notes" className="sm:col-span-2"><textarea name="notes" rows={3} defaultValue={contact?.notes ?? ""} className="input" /></Field>
+      <div className="sm:col-span-2"><button className="btn-primary">{submit}</button></div>
+    </form>
+  );
+}

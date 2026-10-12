@@ -1,0 +1,924 @@
+// Studio CRM data model.
+// Every module is modeled here up front so later phases only add UI and logic.
+// Money is stored in integer cents. All tables carry a studioId so the app can
+// grow from one studio to many without a migration of existing data.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Tenancy & users ──────────────────────────────────────────────
+
+model Studio {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  timezone        String   @default("America/New_York")
+  currency        String   @default("USD")
+  email           String?
+  phone           String?
+  address         String?
+  logoUrl         String?
+  invoicePrefix   String   @default("INV-")
+  quotePrefix     String   @default("Q-")
+  nextInvoiceNo   Int      @default(1001)
+  nextQuoteNo     Int      @default(1001)
+  defaultTaxRate  Decimal  @default(0) @db.Decimal(5, 2)
+  depositPercent  Int      @default(50) // default booking deposit %
+  stripeAccountId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  users          User[]
+  contacts       Contact[]
+  companies      Company[]
+  artists        Artist[]
+  leads          Lead[]
+  leadForms      LeadForm[]
+  events         Event[]
+  rooms          Room[]
+  bookings       Booking[]
+  projects       Project[]
+  tasks          Task[]
+  services       Service[]
+  quotes         Quote[]
+  invoices       Invoice[]
+  payments       Payment[]
+  timeEntries    TimeEntry[]
+  equipment      Equipment[]
+  deliveries     Delivery[]
+  files          FileAsset[]
+  messages       BoardMessage[]
+  activities     Activity[]
+  noteLog        Note[]
+  bookingTypes   BookingType[]
+  bookingSeries  BookingSeries[]
+  reports        SavedReport[]
+  emailTemplates EmailTemplate[]
+  notifications  Notification[]
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  ENGINEER
+  ASSISTANT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  studioId     String
+  studio       Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(ENGINEER)
+  hourlyRate   Int? // cents, for time tracking cost
+  color        String   @default("#2f7d6d") // calendar color
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ownedLeads       Lead[]              @relation("LeadOwner")
+  engineerBookings Booking[]           @relation("BookingEngineer")
+  managedProjects  Project[]           @relation("ProjectManager")
+  assignedTasks    Task[]              @relation("TaskAssignee")
+  timeEntries      TimeEntry[]
+  checkouts        EquipmentCheckout[]
+  messages         BoardMessage[]
+  comments         ReviewComment[]
+  activities       Activity[]
+  noteLog          Note[]
+  notifications    Notification[]
+  createdTasks     Task[]              @relation("TaskCreator")
+}
+
+// ─── CRM ──────────────────────────────────────────────────────────
+
+model Company {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  type      String? // label, publisher, agency, brand…
+  website   String?
+  phone     String?
+  email     String?
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contacts Contact[]
+  projects Project[]
+  noteLog  Note[]
+
+  @@index([studioId, name])
+}
+
+model Contact {
+  id               String   @id @default(cuid())
+  studioId         String
+  studio           Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  firstName        String
+  lastName         String?
+  email            String?
+  phone            String?
+  role             String? // artist, producer, manager, A&R…
+  companyId        String?
+  company          Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  stripeCustomerId String?
+  portalToken      String?  @unique // client portal access (file delivery/review)
+  notes            String?
+  tags             String[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  artists   ArtistMember[]
+  leads     Lead[]
+  bookings  Booking[]
+  projects  Project[]           @relation("ProjectClient")
+  quotes    Quote[]
+  invoices  Invoice[]
+  checkouts EquipmentCheckout[]
+  noteLog   Note[]
+  tasks     Task[]
+
+  @@index([studioId, lastName])
+  @@index([studioId, email])
+}
+
+model Artist {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  kind      String   @default("Artist") // Artist, Band, Group, Choir…
+  genre     String?
+  website   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members  ArtistMember[]
+  projects Project[]
+  leads    Lead[]
+  noteLog  Note[]
+
+  @@index([studioId, name])
+}
+
+model ArtistMember {
+  artistId  String
+  artist    Artist  @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  role      String?
+
+  @@id([artistId, contactId])
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  WON
+  LOST
+}
+
+model Lead {
+  id          String     @id @default(cuid())
+  studioId    String
+  studio      Studio     @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title       String
+  status      LeadStatus @default(NEW)
+  source      String? // web form, referral, instagram…
+  contactId   String?
+  contact     Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  // Raw details as submitted, before a contact exists
+  name        String?
+  email       String?
+  phone       String?
+  artistId    String? // band / group the lead is for
+  artist      Artist?    @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  projectType String? // Single, EP, Album, Podcast…
+  serviceType String?
+  budget      Int? // cents
+  desiredDate DateTime?
+  message     String?
+  formId      String?
+  form        LeadForm?  @relation(fields: [formId], references: [id], onDelete: SetNull)
+  formData    Json?
+  ownerId     String?
+  owner       User?      @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  lostReason  String?
+  convertedAt DateTime?
+  projectId   String?    @unique
+  project     Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  noteLog Note[]
+  tasks   Task[]
+
+  @@index([studioId, status])
+}
+
+// Custom web forms that create leads (embeddable on the studio website)
+model LeadForm {
+  id          String   @id @default(cuid())
+  studioId    String
+  studio      Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String
+  description String?
+  fields      Json // [{ key, label, type, required, options? }]
+  successText String   @default("Thanks! We'll be in touch shortly.")
+  notifyEmail String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads Lead[]
+
+  @@unique([studioId, slug])
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title     String
+  kind      String   @default("Meeting") // Meeting, Showcase, Release, Holiday…
+  startsAt  DateTime
+  endsAt    DateTime
+  allDay    Boolean  @default(false)
+  location  String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studioId, startsAt])
+}
+
+// ─── Studio: rooms, bookings, projects, tasks ─────────────────────
+
+model Room {
+  id          String   @id @default(cuid())
+  studioId    String
+  studio      Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  color       String   @default("#2f7d6d")
+  hourlyRate  Int? // cents
+  dayRate     Int? // cents
+  capacity    Int?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bookings Booking[]
+}
+
+enum BookingStatus {
+  REQUESTED // came in through the online booking form
+  HOLD // penciled in, awaiting deposit
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  DECLINED
+}
+
+model Booking {
+  id               String         @id @default(cuid())
+  studioId         String
+  studio           Studio         @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title            String
+  status           BookingStatus  @default(HOLD)
+  typeId           String?
+  type             BookingType?   @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  seriesId         String? // set for recurring bookings
+  series           BookingSeries? @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  serviceId        String? // package chosen on the online booking form
+  service          Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  reminderSentAt   DateTime?
+  roomId           String
+  room             Room           @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  startsAt         DateTime
+  endsAt           DateTime
+  contactId        String?
+  contact          Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId        String?
+  project          Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  engineerId       String?
+  engineer         User?          @relation("BookingEngineer", fields: [engineerId], references: [id], onDelete: SetNull)
+  // Online booking request details
+  requestName      String?
+  requestEmail     String?
+  requestPhone     String?
+  requestNotes     String?
+  // Deposit
+  rate             Int? // cents, total quoted for the session
+  depositAmount    Int? // cents
+  depositPaidAt    DateTime?
+  depositInvoiceId String?        @unique
+  depositInvoice   Invoice?       @relation("BookingDeposit", fields: [depositInvoiceId], references: [id], onDelete: SetNull)
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  equipment    EquipmentCheckout[]
+  reservations EquipmentReservation[]
+  tracks       BookingTrack[]
+  timeEntries  TimeEntry[]
+
+  @@index([studioId, startsAt])
+  @@index([roomId, startsAt])
+}
+
+// Custom session/event types (Tracking, Mixing, Rehearsal, Podcast, Maintenance…)
+model BookingType {
+  id        String @id @default(cuid())
+  studioId  String
+  studio    Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  color     String @default("#2f7d6d")
+  sortOrder Int    @default(0)
+
+  bookings Booking[]
+}
+
+// Recurring bookings: one series expands into concrete Booking rows
+model BookingSeries {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  rrule     String // RFC 5545, e.g. FREQ=WEEKLY;BYDAY=TU;COUNT=8
+  createdAt DateTime @default(now())
+
+  bookings Booking[]
+}
+
+// Project songs worked on in a session
+model BookingTrack {
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  trackId   String
+  track     Track   @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([bookingId, trackId])
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  REVIEW
+  DELIVERED
+  CLOSED
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  studioId    String
+  studio      Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name        String
+  type        String? // Single, EP, Album, Podcast, Mix only, Master only…
+  status      ProjectStatus @default(PLANNING)
+  clientId    String?
+  client      Contact?      @relation("ProjectClient", fields: [clientId], references: [id], onDelete: SetNull)
+  artistId    String?
+  artist      Artist?       @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  companyId   String?
+  company     Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  managerId   String?
+  manager     User?         @relation("ProjectManager", fields: [managerId], references: [id], onDelete: SetNull)
+  startDate   DateTime?
+  dueDate     DateTime?
+  budget      Int? // cents
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  lead        Lead?
+  milestones  Milestone[]
+  tasks       Task[]
+  bookings    Booking[]
+  quotes      Quote[]
+  invoices    Invoice[]
+  timeEntries TimeEntry[]
+  files       FileAsset[]
+  deliveries  Delivery[]
+  tracks      Track[]
+  noteLog     Note[]
+
+  @@index([studioId, status])
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  dueDate     DateTime?
+  completedAt DateTime?
+  sortOrder   Int       @default(0)
+  // Optional billing tie-in: invoice this amount when the milestone is hit
+  billAmount  Int? // cents
+  createdAt   DateTime  @default(now())
+
+  tasks Task[]
+}
+
+// Songs / episodes inside a project, each moving through production stages
+model Track {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  stage     String   @default("Tracking") // Pre-pro, Tracking, Editing, Mixing, Mastering, Done
+  bpm       Int?
+  key       String?
+  notes     String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  files    FileAsset[]
+  bookings BookingTrack[]
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+model Task {
+  id             String     @id @default(cuid())
+  studioId       String
+  studio         Studio     @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title          String
+  status         TaskStatus @default(TODO)
+  priority       Int        @default(2) // 1 high, 2 normal, 3 low
+  dueDate        DateTime?
+  projectId      String?
+  project        Project?   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId    String?
+  milestone      Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  leadId         String?
+  lead           Lead?      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contactId      String?
+  contact        Contact?   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assigneeId     String?
+  assignee       User?      @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdBy      User?      @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  remindAt       DateTime?
+  reminderSentAt DateTime?
+  notes          String?
+  completedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([studioId, status])
+}
+
+model TimeEntry {
+  id            String       @id @default(cuid())
+  studioId      String
+  studio        Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId     String?
+  project       Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  bookingId     String?
+  booking       Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  activity      String       @default("Engineering") // Tracking, Editing, Mixing, Mastering, Admin…
+  startedAt     DateTime
+  endedAt       DateTime? // null while a timer is running
+  billable      Boolean      @default(true)
+  rate          Int? // cents per hour
+  notes         String?
+  invoiceItemId String?
+  invoiceItem   InvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
+
+  @@index([studioId, startedAt])
+}
+
+// ─── Equipment ────────────────────────────────────────────────────
+
+enum EquipmentStatus {
+  AVAILABLE
+  CHECKED_OUT
+  REPAIR
+  RETIRED
+}
+
+model Equipment {
+  id            String          @id @default(cuid())
+  studioId      String
+  studio        Studio          @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name          String
+  category      String? // Microphone, Preamp, Instrument, Cable…
+  make          String?
+  model         String?
+  serialNumber  String?
+  assetTag      String?
+  barcode       String? // scanned at check in/out
+  photoUrl      String?
+  status        EquipmentStatus @default(AVAILABLE)
+  location      String?
+  purchaseDate  DateTime?
+  purchasePrice Int? // cents
+  rentalRate    Int? // cents per day, when rented out
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  checkouts    EquipmentCheckout[]
+  reservations EquipmentReservation[]
+  issues       EquipmentIssue[]
+
+  @@unique([studioId, barcode])
+  @@index([studioId, category])
+}
+
+// Gear reserved on a booking (conflict-checked against overlapping bookings)
+model EquipmentReservation {
+  equipmentId   String
+  equipment     Equipment    @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  bookingId     String
+  booking       Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  billable      Boolean      @default(false) // add to the client's invoice
+  invoiceItemId String?
+  invoiceItem   InvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+
+  @@id([equipmentId, bookingId])
+}
+
+// Damage / maintenance log
+model EquipmentIssue {
+  id          String    @id @default(cuid())
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  checkoutId  String?
+  description String
+  photoUrls   String[]
+  repairCost  Int? // cents
+  chargeTo    String? // contactId to bill for damage
+  resolvedAt  DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model EquipmentCheckout {
+  id           String    @id @default(cuid())
+  equipmentId  String
+  equipment    Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  userId       String? // staff member who handled it
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  contactId    String? // client who has it, if rented out
+  contact      Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  bookingId    String?
+  booking      Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  checkedOutAt DateTime  @default(now())
+  dueBackAt    DateTime?
+  checkedInAt  DateTime?
+  conditionOut String?
+  conditionIn  String?
+  notes        String?
+}
+
+// ─── Financials ───────────────────────────────────────────────────
+
+// Price list: hourly room rates, mix per song, mastering per track…
+model Service {
+  id             String   @id @default(cuid())
+  studioId       String
+  studio         Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  unit           String   @default("hour") // hour, day, song, track, flat
+  unitPrice      Int // cents
+  taxable        Boolean  @default(true)
+  active         Boolean  @default(true)
+  bookable       Boolean  @default(false) // offered on the online booking form
+  durationMin    Int? // default session length for bookable packages
+  depositPercent Int? // overrides the studio default
+  roomIds        String[] // rooms this package can be booked in (empty = all)
+  createdAt      DateTime @default(now())
+
+  bookings Booking[]
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+model Quote {
+  id          String      @id @default(cuid())
+  studioId    String
+  studio      Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  number      String
+  status      QuoteStatus @default(DRAFT)
+  contactId   String?
+  contact     Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId   String?
+  project     Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  issueDate   DateTime    @default(now())
+  validUntil  DateTime?
+  notes       String?
+  terms       String?
+  taxRate     Decimal     @default(0) @db.Decimal(5, 2)
+  discount    Int         @default(0) // cents
+  publicToken String      @unique @default(cuid()) // client view/accept link
+  acceptedAt  DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  items   QuoteItem[]
+  invoice Invoice?
+
+  @@unique([studioId, number])
+}
+
+model QuoteItem {
+  id          String  @id @default(cuid())
+  quoteId     String
+  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unitPrice   Int // cents
+  taxable     Boolean @default(true)
+  sortOrder   Int     @default(0)
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIAL
+  PAID
+  VOID
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  studioId    String
+  studio      Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  number      String
+  status      InvoiceStatus @default(DRAFT)
+  contactId   String?
+  contact     Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  quoteId     String?       @unique
+  quote       Quote?        @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  issueDate   DateTime      @default(now())
+  dueDate     DateTime?
+  notes       String?
+  terms       String?
+  taxRate     Decimal       @default(0) @db.Decimal(5, 2)
+  discount    Int           @default(0) // cents
+  total       Int           @default(0) // cents, denormalized for reporting
+  amountPaid  Int           @default(0) // cents, denormalized
+  publicToken String        @unique @default(cuid()) // client pay link
+  isDeposit   Boolean       @default(false)
+  sentAt      DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  items          InvoiceItem[]
+  payments       Payment[]
+  depositBooking Booking?      @relation("BookingDeposit")
+
+  @@unique([studioId, number])
+  @@index([studioId, status])
+}
+
+model InvoiceItem {
+  id          String                 @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice                @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Decimal                @default(1) @db.Decimal(10, 2)
+  unitPrice   Int // cents
+  taxable     Boolean                @default(true)
+  sortOrder   Int                    @default(0)
+  timeEntries TimeEntry[]
+  equipment   EquipmentReservation[]
+}
+
+enum PaymentMethod {
+  STRIPE
+  CASH
+  CHECK
+  BANK_TRANSFER
+  VENMO
+  PAYPAL
+  OTHER
+}
+
+model Payment {
+  id                      String        @id @default(cuid())
+  studioId                String
+  studio                  Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  invoiceId               String
+  invoice                 Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount                  Int // cents
+  method                  PaymentMethod @default(STRIPE)
+  receivedAt              DateTime      @default(now())
+  reference               String?
+  stripePaymentIntentId   String?       @unique
+  stripeCheckoutSessionId String?       @unique
+  refundedAmount          Int           @default(0)
+  notes                   String?
+  createdAt               DateTime      @default(now())
+
+  @@index([studioId, receivedAt])
+}
+
+// ─── Files: delivery & collaborative review ───────────────────────
+
+model FileAsset {
+  id           String   @id @default(cuid())
+  studioId     String
+  studio       Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  trackId      String?
+  track        Track?   @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  name         String
+  storageKey   String   @unique // object key in S3-compatible storage
+  mimeType     String
+  sizeBytes    BigInt
+  durationSec  Float?
+  version      Int      @default(1)
+  label        String? // "Mix v3", "Master", "Stems"
+  waveform     Json? // precomputed peaks for the review player
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  comments      ReviewComment[]
+  deliveryItems DeliveryItem[]
+
+  @@index([projectId])
+}
+
+model ReviewComment {
+  id           String          @id @default(cuid())
+  fileId       String
+  file         FileAsset       @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  parentId     String?
+  parent       ReviewComment?  @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      ReviewComment[] @relation("Replies")
+  userId       String? // staff author
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestName    String? // client author via review link
+  timestampSec Float? // position in the audio the note refers to
+  body         String
+  resolvedAt   DateTime?
+  createdAt    DateTime        @default(now())
+}
+
+model Delivery {
+  id           String    @id @default(cuid())
+  studioId     String
+  studio       Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  projectId    String?
+  project      Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title        String
+  message      String?
+  token        String    @unique @default(cuid()) // public link
+  allowReview  Boolean   @default(true) // clients can leave timestamped notes
+  requirePaid  Boolean   @default(false) // hold downloads until invoices are paid
+  passwordHash String?
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  items     DeliveryItem[]
+  downloads DeliveryDownload[]
+}
+
+model DeliveryItem {
+  deliveryId String
+  delivery   Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  fileId     String
+  file       FileAsset @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  sortOrder  Int       @default(0)
+
+  @@id([deliveryId, fileId])
+}
+
+model DeliveryDownload {
+  id         String   @id @default(cuid())
+  deliveryId String
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  fileId     String?
+  ip         String?
+  createdAt  DateTime @default(now())
+}
+
+// ─── Team ─────────────────────────────────────────────────────────
+
+model BoardMessage {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Activity {
+  id         String   @id @default(cuid())
+  studioId   String
+  studio     Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  entityType String // lead, contact, project, booking, invoice…
+  entityId   String
+  action     String // created, updated, status_changed, paid…
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([studioId, entityType, entityId])
+  @@index([studioId, createdAt])
+}
+
+// Conversation log on leads, contacts, artists, companies and projects
+model Note {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind      String   @default("note") // note, call, email, meeting, text
+  body      String
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  artistId  String?
+  artist    Artist?  @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([studioId, createdAt])
+}
+
+// Custom report builder: saved query definitions
+model SavedReport {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  config    Json // { source, filters, groupBy, metrics, chart }
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Editable automated emails (booking confirmation, 24h reminder, reschedule, cancel, invoice…)
+model EmailTemplate {
+  id       String  @id @default(cuid())
+  studioId String
+  studio   Studio  @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  key      String // booking_confirmed, booking_reminder, booking_changed, booking_cancelled…
+  subject  String
+  body     String // supports {{placeholders}}
+  enabled  Boolean @default(true)
+
+  @@unique([studioId, key])
+}
+
+// In-app notifications (task reminders, new leads, booking requests, payments)
+model Notification {
+  id        String    @id @default(cuid())
+  studioId  String
+  studio    Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}

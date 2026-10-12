@@ -1,0 +1,105 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import type { LeadStatus } from "@prisma/client";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { toCents } from "@/lib/format";
+import { date, req, str } from "@/lib/form";
+import { LEAD_STATUSES } from "@/lib/status";
+
+function fields(fd: FormData) {
+  return {
+    title: req(fd, "title", "Title"),
+    name: str(fd, "name"),
+    email: str(fd, "email")?.toLowerCase() ?? null,
+    phone: str(fd, "phone"),
+    contactId: str(fd, "contactId"),
+    artistId: str(fd, "artistId"),
+    projectType: str(fd, "projectType"),
+    serviceType: str(fd, "serviceType"),
+    budget: toCents(fd.get("budget")),
+    desiredDate: date(fd, "desiredDate"),
+    source: str(fd, "source"),
+    message: str(fd, "message"),
+    ownerId: str(fd, "ownerId"),
+  };
+}
+
+export async function createLead(fd: FormData) {
+  const user = await requireUser();
+  const lead = await db.lead.create({ data: { studioId: user.studioId, ...fields(fd), ownerId: str(fd, "ownerId") ?? user.id } });
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "lead", entityId: lead.id, action: "created", summary: `New lead: ${lead.title}` });
+  redirect(`/leads/${lead.id}`);
+}
+
+export async function updateLead(fd: FormData) {
+  const user = await requireUser();
+  const id = req(fd, "id");
+  await db.lead.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
+  revalidatePath(`/leads/${id}`);
+}
+
+export async function setLeadStatus(fd: FormData) {
+  const user = await requireUser();
+  const id = req(fd, "id");
+  const status = req(fd, "status") as LeadStatus;
+  if (!LEAD_STATUSES.includes(status)) throw new Error("Unknown status");
+  await db.lead.updateMany({
+    where: { id, studioId: user.studioId },
+    data: { status, lostReason: status === "LOST" ? str(fd, "lostReason") : null },
+  });
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "lead", entityId: id, action: "status_changed", summary: `Lead moved to ${status}` });
+  revalidatePath(`/leads/${id}`);
+  revalidatePath("/leads");
+}
+
+/** Win the lead: ensure a contact exists, create the project, link everything. */
+export async function convertLead(fd: FormData) {
+  const user = await requireUser();
+  const lead = await db.lead.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
+  if (!lead) throw new Error("Lead not found");
+  if (lead.projectId) redirect(`/projects/${lead.projectId}`);
+
+  const project = await db.$transaction(async (tx) => {
+    let contactId = lead.contactId;
+    if (!contactId && (lead.name || lead.email)) {
+      const existing = lead.email
+        ? await tx.contact.findFirst({ where: { studioId: user.studioId, email: lead.email } })
+        : null;
+      const [firstName, ...rest] = (lead.name ?? lead.email ?? "Client").split(" ");
+      contactId = existing?.id ?? (
+        await tx.contact.create({
+          data: { studioId: user.studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: lead.email, phone: lead.phone },
+        })
+      ).id;
+    }
+    const p = await tx.project.create({
+      data: {
+        studioId: user.studioId,
+        name: str(fd, "projectName") ?? lead.title,
+        type: lead.projectType,
+        clientId: contactId,
+        artistId: lead.artistId,
+        managerId: lead.ownerId ?? user.id,
+        budget: lead.budget,
+        startDate: lead.desiredDate,
+        description: lead.message,
+        status: "PLANNING",
+      },
+    });
+    await tx.lead.update({ where: { id: lead.id }, data: { status: "WON", convertedAt: new Date(), projectId: p.id, contactId } });
+    // carry open to-dos over to the new project
+    await tx.task.updateMany({ where: { leadId: lead.id, status: { not: "DONE" } }, data: { projectId: p.id } });
+    return p;
+  });
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "lead", entityId: lead.id, action: "converted", summary: `Converted lead to project ${project.name}` });
+  redirect(`/projects/${project.id}`);
+}
+
+export async function deleteLead(fd: FormData) {
+  const user = await requireUser();
+  await db.lead.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
+  redirect("/leads");
+}
