@@ -22,12 +22,17 @@ Without seed data, the first visit to `/setup` creates your studio and owner acc
 
 Set `STUDIO_TIMEZONE` (default `America/New_York`). Dates are stored in UTC and shown/entered in that zone.
 
-## Deploy
+## Deploy to Vercel
 
-Any Node host with Postgres works. Two easy options:
+1. In Vercel, **Add New → Project** and import `dereck-boop/studio-crm`. Framework is detected as Next.js; leave build settings as they are (the `vercel-build` script runs `prisma migrate deploy` before `next build`, so the database schema updates on every deploy).
+2. Before the first deploy finishes, open the project's **Storage** tab → **Create Database → Neon (Postgres)** and connect it to all environments. This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. In **Settings → Environment Variables** add:
+   - `AUTH_SECRET`: a long random string (`openssl rand -hex 32`)
+   - `APP_URL`: your site URL, e.g. `https://studio-crm.vercel.app` (or your custom domain)
+   - `STUDIO_TIMEZONE`: e.g. `America/New_York`
+4. **Redeploy**, then visit `/setup` to create your studio and owner login. Setup locks itself after the first account.
 
-- **Vercel + Neon/Supabase Postgres:** import the repo, add `DATABASE_URL`, `AUTH_SECRET`, `APP_URL`, `STUDIO_TIMEZONE`, and set the build command to `prisma migrate deploy && next build`.
-- **Railway / Render / Fly:** one web service plus a managed Postgres; same env vars; start command `npm start`.
+Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → Domains**. Your public booking page is `/book/<studio-slug>`.
 
 ## What's built (phase 1)
 
