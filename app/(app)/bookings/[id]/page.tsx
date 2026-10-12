@@ -34,7 +34,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     <>
       <PageHeader
         title={b.title}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={bookingTone[b.status]}>{titleCase(b.status)}</Badge>{fmtDateTime(b.startsAt)} – {fmtTime(b.endsAt)} · {b.room.name}{b.type && ` · ${b.type.name}`}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={bookingTone[b.status]}>{titleCase(b.status)}</Badge>{fmtDateTime(b.startsAt)} – {fmtTime(b.endsAt)} · {b.room.name}{b.type && ` · ${b.type.name}`}{b.room.address && <a href={`https://maps.google.com/?q=${encodeURIComponent(b.room.address)}`} target="_blank" rel="noreferrer" className="link">{b.room.address}</a>}</span>}
         actions={
           <>
             {b.status === "REQUESTED" && <>{quick("HOLD", "Accept as hold")}{quick("CONFIRMED", "Confirm", "btn-primary")}{quick("DECLINED", "Decline", "btn-danger")}</>}

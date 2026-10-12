@@ -30,7 +30,7 @@ export function BookingForm({ action, defaults, rooms, types, contacts, projects
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
       {defaults.id && <input type="hidden" name="id" value={defaults.id} />}
       <label className="sm:col-span-2"><span className="label">Title</span><input name="title" required defaultValue={v.title} placeholder="e.g. Wildflowers – drums" className="input" /></label>
-      <label><span className="label">Room</span>{sel("roomId", rooms, v.roomId, undefined, true)}</label>
+      <label><span className="label">Studio</span>{sel("roomId", rooms, v.roomId, undefined, true)}</label>
       <label><span className="label">Session type</span>{sel("typeId", types, v.typeId, "—")}</label>
       <label><span className="label">Starts</span><input name="startsAt" type="datetime-local" required defaultValue={v.startsAt} className="input" /></label>
       <label><span className="label">Ends</span><input name="endsAt" type="datetime-local" required defaultValue={v.endsAt} className="input" /></label>
@@ -52,7 +52,7 @@ export function BookingForm({ action, defaults, rooms, types, contacts, projects
       )}
       <label className="sm:col-span-2"><span className="label">Notes</span><textarea name="notes" rows={3} defaultValue={v.notes ?? ""} className="input" /></label>
       {defaults.id && defaults.status === "CONFIRMED" && (
-        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="notifyClient" defaultChecked /> Email the client if the time or room changes</label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="notifyClient" defaultChecked /> Email the client if the time or studio changes</label>
       )}
       {state?.notice && <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800 sm:col-span-2">{state.notice}</p>}
       {state?.error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{state.error}</p>}

@@ -16,12 +16,14 @@ export async function saveRoom(fd: FormData) {
   const id = str(fd, "id");
   const data = {
     name: req(fd, "name", "Name"),
+    address: str(fd, "address"),
     description: str(fd, "description"),
     color: str(fd, "color") ?? "#2f7d6d",
     hourlyRate: toCents(fd.get("hourlyRate")),
     dayRate: toCents(fd.get("dayRate")),
     capacity: int(fd, "capacity"),
     active: fd.get("active") !== null || !id,
+    onlineBooking: fd.get("onlineBooking") !== null,
   };
   if (id) await db.room.updateMany({ where: { id, studioId: user.studioId }, data });
   else await db.room.create({ data: { ...data, studioId: user.studioId, sortOrder: await db.room.count({ where: { studioId: user.studioId } }) } });
@@ -84,6 +86,7 @@ export async function saveService(fd: FormData) {
     taxable: fd.get("taxable") !== null,
     bookable: fd.get("bookable") !== null,
     active: fd.get("active") !== null || !id,
+    onlineBooking: fd.get("onlineBooking") !== null,
     durationMin: int(fd, "durationHours") ? int(fd, "durationHours")! * 60 : null,
     depositPercent: int(fd, "depositPercent"),
   };

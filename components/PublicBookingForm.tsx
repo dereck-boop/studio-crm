@@ -23,7 +23,7 @@ export function PublicBookingForm({ slug, rooms, services }: { slug: string; roo
           <select name="serviceId" className="input"><option value="">Choose a package…</option>{services.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
         </label>
       )}
-      <label><span className="label">Room</span>
+      <label><span className="label">Studio</span>
         <select name="roomId" required className="input">{rooms.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
       </label>
       <label><span className="label">Hours</span><input name="hours" type="number" min={1} max={16} defaultValue={4} className="input" /></label>

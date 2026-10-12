@@ -23,6 +23,6 @@ export async function emailBooking(bookingId: string, key: TemplateKey, userId?:
     to: client.email,
     userId,
     entity: { type: "booking", id: b.id },
-    vars: { client_name: client.name, room: b.room.name, date: fmtDate(b.startsAt), time: fmtTime(b.startsAt), end_time: fmtTime(b.endsAt), ...extra },
+    vars: { client_name: client.name, room: b.room.name, address: b.room.address ?? "", date: fmtDate(b.startsAt), time: fmtTime(b.startsAt), end_time: fmtTime(b.endsAt), ...extra },
   });
 }

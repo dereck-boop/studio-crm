@@ -55,7 +55,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
     title: "Administration",
     collapsible: true,
     items: [
-      { href: "/admin/rooms", label: "Rooms", icon: DoorOpen },
+      { href: "/admin/rooms", label: "Studios", icon: DoorOpen },
       { href: "/admin/services", label: "Price List", icon: Tag },
       { href: "/admin/forms", label: "Web Forms", icon: ClipboardList },
       { href: "/admin/emails", label: "Emails", icon: Mail },
