@@ -1,24 +1,47 @@
 import Link from "next/link";
-import { addDays, startOfWeek } from "date-fns";
+import { cookies } from "next/headers";
+import { addDays, addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from "date-fns";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { format, fmtDateTime, inTz, parseLocal } from "@/lib/format";
 import { bookingTone } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
+import { RememberView } from "./RememberView";
 
 const START_HOUR = 8;
 const END_HOUR = 24;
 const HOUR_PX = 44;
 
+const VIEWS = [
+  { key: "day", label: "Day" },
+  { key: "week", label: "Week" },
+  { key: "month", label: "Month" },
+  { key: "3month", label: "3 Months" },
+] as const;
+type View = (typeof VIEWS)[number]["key"];
+const isView = (v: string | undefined): v is View => VIEWS.some((x) => x.key === v);
+
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ date?: string; view?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const view = sp.view === "day" ? "day" : "week";
+  // No view in the URL → the one last used (remembered in a cookie), else week.
+  const saved = (await cookies()).get("bookingsView")?.value;
+  const view: View = isView(sp.view) ? sp.view : isView(saved) ? saved : "week";
   const anchor = inTz((sp.date && parseLocal(sp.date)) || Date.now());
   anchor.setHours(0, 0, 0, 0);
-  const first = view === "week" ? startOfWeek(anchor, { weekStartsOn: 1 }) : anchor;
+
+  const monthCount = view === "3month" ? 3 : 1;
+  const firstMonth = startOfMonth(anchor);
+  const months = Array.from({ length: monthCount }, (_, i) => addMonths(firstMonth, i));
+  const first =
+    view === "day" ? anchor
+    : view === "week" ? startOfWeek(anchor, { weekStartsOn: 1 })
+    : startOfWeek(firstMonth, { weekStartsOn: 1 });
+  const rangeEnd =
+    view === "day" ? addDays(first, 1)
+    : view === "week" ? addDays(first, 7)
+    : addDays(endOfWeek(endOfMonth(months[months.length - 1]!), { weekStartsOn: 1 }), 1);
   const days = view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(first, i)) : [first];
-  const rangeEnd = addDays(first, days.length);
 
   const [rooms, bookings, requests] = await Promise.all([
     db.room.findMany({ where: { studioId: user.studioId, active: true }, orderBy: { sortOrder: "asc" } }),
@@ -36,7 +59,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     : days.map((d) => ({ key: d.toISOString(), label: format(d, "EEE d"), items: bookings.filter((b) => inTz(b.startsAt).getDate() === d.getDate() && b.startsAt < addDays(d, 1)), day: d }));
 
   const ymd = (d: Date) => format(d, "yyyy-MM-dd");
-  const step = view === "week" ? 7 : 1;
+  const prev = view === "day" ? addDays(anchor, -1) : view === "week" ? addDays(first, -7) : addMonths(firstMonth, -monthCount);
+  const next = view === "day" ? addDays(anchor, 1) : view === "week" ? addDays(first, 7) : addMonths(firstMonth, monthCount);
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
   const top = (d: Date, day: Date) => {
     const t = inTz(d);
@@ -44,22 +68,34 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     return Math.max(0, (mins / 60) * HOUR_PX);
   };
   const today = ymd(new Date());
+  const subtitle =
+    view === "day" ? format(first, "EEEE, MMMM d, yyyy")
+    : view === "week" ? `${format(first, "MMM d")} – ${format(addDays(first, 6), "MMM d, yyyy")}`
+    : view === "month" ? format(firstMonth, "MMMM yyyy")
+    : `${format(months[0]!, "MMMM")} – ${format(months[2]!, "MMMM yyyy")}`;
 
   return (
     <>
+      <RememberView view={view} />
       <PageHeader
         title="Bookings"
-        subtitle={view === "week" ? `${format(first, "MMM d")} – ${format(addDays(first, 6), "MMM d, yyyy")}` : format(first, "EEEE, MMMM d, yyyy")}
+        subtitle={subtitle}
         actions={
           <>
             <div className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
-              <Link href={`/bookings?view=${view}&date=${ymd(addDays(first, -step))}`} className="px-3 py-2 hover:bg-gray-50">‹</Link>
+              <Link href={`/bookings?view=${view}&date=${ymd(prev)}`} className="px-3 py-2 hover:bg-gray-50" aria-label="Previous">‹</Link>
               <Link href={`/bookings?view=${view}`} className="border-x border-gray-300 px-3 py-2 hover:bg-gray-50">Today</Link>
-              <Link href={`/bookings?view=${view}&date=${ymd(addDays(first, step))}`} className="px-3 py-2 hover:bg-gray-50">›</Link>
+              <Link href={`/bookings?view=${view}&date=${ymd(next)}`} className="px-3 py-2 hover:bg-gray-50" aria-label="Next">›</Link>
             </div>
+            <form action="/bookings" className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
+              <input type="hidden" name="view" value={view} />
+              <input type="date" name="date" defaultValue={ymd(anchor)} className="border-0 px-2 py-1.5 text-sm" aria-label="Jump to date" />
+              <button className="border-l border-gray-300 px-3 py-2 hover:bg-gray-50">Go</button>
+            </form>
             <div className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
-              <Link href={`/bookings?view=day&date=${ymd(first)}`} className={`px-3 py-2 ${view === "day" ? "bg-brand-600 text-white" : ""}`}>Rooms</Link>
-              <Link href={`/bookings?view=week&date=${ymd(first)}`} className={`px-3 py-2 ${view === "week" ? "bg-brand-600 text-white" : ""}`}>Week</Link>
+              {VIEWS.map((v) => (
+                <Link key={v.key} href={`/bookings?view=${v.key}&date=${ymd(anchor)}`} className={`px-3 py-2 ${view === v.key ? "bg-brand-600 text-white" : "hover:bg-gray-50"}`}>{v.label}</Link>
+              ))}
             </div>
             <Link href="/bookings/new" className="btn-primary">New booking</Link>
           </>
@@ -77,64 +113,139 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      {view === "week" && rooms.length > 1 && (
+      {view !== "day" && rooms.length > 1 && (
         <div className="mb-3 flex flex-wrap gap-3 text-xs text-gray-600">
           {rooms.map((r) => <span key={r.id} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: r.color }} />{r.name}</span>)}
         </div>
       )}
 
-      <div className="card overflow-x-auto">
-        <div className="grid min-w-[720px]" style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(0, 1fr))` }}>
-          <div className="border-b border-gray-200" />
-          {columns.map((c) => (
-            <div key={c.key} className={`border-b border-l border-gray-200 px-2 py-2 text-center text-sm font-medium ${view === "week" && ymd(c.day) === today ? "bg-brand-50 text-brand-700" : "text-gray-700"}`}>
-              {view === "week" ? <Link href={`/bookings?view=day&date=${ymd(c.day)}`}>{c.label}</Link> : c.label}
-            </div>
+      {view === "month" || view === "3month" ? (
+        <div className="space-y-4">
+          {months.map((m) => (
+            <MonthGrid key={m.toISOString()} month={m} bookings={bookings} today={today} compact={view === "3month"} />
           ))}
-          <div className="relative">
-            {hours.map((h) => (
-              <div key={h} className="pr-2 text-right text-[11px] text-gray-400" style={{ height: HOUR_PX }}>
-                {h % 12 === 0 ? 12 : h % 12}{h < 12 ? "am" : "pm"}
+        </div>
+      ) : (
+        <div className="card overflow-x-auto">
+          <div className="grid min-w-[720px]" style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(0, 1fr))` }}>
+            <div className="border-b border-gray-200" />
+            {columns.map((c) => (
+              <div key={c.key} className={`border-b border-l border-gray-200 px-2 py-2 text-center text-sm font-medium ${view === "week" && ymd(c.day) === today ? "bg-brand-50 text-brand-700" : "text-gray-700"}`}>
+                {view === "week" ? <Link href={`/bookings?view=day&date=${ymd(c.day)}`}>{c.label}</Link> : c.label}
+              </div>
+            ))}
+            <div className="relative">
+              {hours.map((h) => (
+                <div key={h} className="pr-2 text-right text-[11px] text-gray-400" style={{ height: HOUR_PX }}>
+                  {h % 12 === 0 ? 12 : h % 12}{h < 12 ? "am" : "pm"}
+                </div>
+              ))}
+            </div>
+            {columns.map((c) => (
+              <div key={c.key} className="relative border-l border-gray-200" style={{ height: hours.length * HOUR_PX }}>
+                {hours.map((h) => (
+                  <Link
+                    key={h}
+                    href={`/bookings/new?start=${ymd(c.day)}T${String(h).padStart(2, "0")}:00${view === "day" ? `&roomId=${c.key}` : ""}`}
+                    className="block border-b border-gray-100 hover:bg-brand-50/50"
+                    style={{ height: HOUR_PX }}
+                    aria-label="New booking"
+                  />
+                ))}
+                {withLanes(c.items).map(({ item: b, lane, lanes }) => {
+                  const y = top(b.startsAt, c.day);
+                  const bottom = b.endsAt >= addDays(c.day, 1) ? hours.length * HOUR_PX : top(b.endsAt, c.day);
+                  const h = Math.max(22, bottom - y);
+                  const color = view === "day" ? b.type?.color ?? b.room.color : b.room.color;
+                  return (
+                    <Link
+                      key={b.id}
+                      href={`/bookings/${b.id}`}
+                      className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs text-white shadow-sm hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-70 ring-2 ring-white ring-inset [background-image:repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(255,255,255,.15)_6px,rgba(255,255,255,.15)_12px)]" : ""}`}
+                      style={{ top: y, height: h, background: color, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
+                    >
+                      <div className="truncate font-semibold">{b.title}</div>
+                      <div className="truncate opacity-90">{format(b.startsAt, "h:mma")}–{format(b.endsAt, "h:mma")}{view === "week" && ` · ${b.room.name}`}</div>
+                      {b.engineer && <div className="truncate opacity-80">{b.engineer.name}</div>}
+                    </Link>
+                  );
+                })}
               </div>
             ))}
           </div>
-          {columns.map((c) => (
-            <div key={c.key} className="relative border-l border-gray-200" style={{ height: hours.length * HOUR_PX }}>
-              {hours.map((h) => (
-                <Link
-                  key={h}
-                  href={`/bookings/new?start=${ymd(c.day)}T${String(h).padStart(2, "0")}:00${view === "day" ? `&roomId=${c.key}` : ""}`}
-                  className="block border-b border-gray-100 hover:bg-brand-50/50"
-                  style={{ height: HOUR_PX }}
-                  aria-label="New booking"
-                />
-              ))}
-              {withLanes(c.items).map(({ item: b, lane, lanes }) => {
-                const y = top(b.startsAt, c.day);
-                const bottom = b.endsAt >= addDays(c.day, 1) ? hours.length * HOUR_PX : top(b.endsAt, c.day);
-                const h = Math.max(22, bottom - y);
-                const color = view === "day" ? b.type?.color ?? b.room.color : b.room.color;
-                return (
+        </div>
+      )}
+      <p className="mt-3 text-xs text-gray-500">
+        {view === "day" || view === "week" ? "Click an empty slot to book it." : "Hover a day and click + to book it, or click the date to open that day."} Faded blocks are holds or requests. <Badge tone={bookingTone.CONFIRMED}>Confirmed</Badge>
+      </p>
+    </>
+  );
+}
+
+type CalBooking = {
+  id: string;
+  title: string;
+  status: string;
+  startsAt: Date;
+  endsAt: Date;
+  room: { name: string; color: string };
+};
+
+/** One month as a Mon–Sun grid. Each day lists its bookings; the date opens that day. */
+function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings: CalBooking[]; today: string; compact: boolean }) {
+  const ymd = (d: Date) => format(d, "yyyy-MM-dd");
+  const end = endOfWeek(endOfMonth(month), { weekStartsOn: 1 });
+  const cells: Date[] = [];
+  for (let d = startOfWeek(month, { weekStartsOn: 1 }); d <= end; d = addDays(d, 1)) cells.push(d);
+  const max = compact ? 3 : 5;
+
+  return (
+    <div className="card overflow-hidden">
+      {compact && (
+        <Link href={`/bookings?view=month&date=${ymd(month)}`} className="block border-b border-gray-200 px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50">
+          {format(month, "MMMM yyyy")}
+        </Link>
+      )}
+      <div className="grid grid-cols-7 border-b border-gray-200 text-center text-[11px] font-medium uppercase tracking-wide text-gray-500">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="py-1.5">{d}</div>)}
+      </div>
+      <div className="grid grid-cols-7">
+        {cells.map((d, i) => {
+          const key = ymd(d);
+          const inMonth = d.getMonth() === month.getMonth();
+          const dayEnd = addDays(d, 1);
+          // In the 3-month view the spill-over days belong to the next/previous grid, so leave them empty there.
+          const items = compact && !inMonth ? [] : bookings.filter((b) => b.startsAt < dayEnd && b.endsAt > d);
+          return (
+            <div key={key} className={`group min-w-0 border-b border-gray-100 p-1 ${i % 7 ? "border-l" : ""} ${compact ? "min-h-16" : "min-h-28"} ${inMonth ? "" : "bg-gray-50/70"}`}>
+              <div className="flex items-center justify-between">
+                <Link href={`/bookings?view=day&date=${key}`} className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs ${key === today ? "bg-brand-600 font-semibold text-white" : inMonth ? "text-gray-700 hover:bg-gray-200" : "text-gray-400 hover:bg-gray-200"}`}>
+                  {d.getDate()}
+                </Link>
+                <Link href={`/bookings/new?start=${key}T10:00`} className="rounded px-1.5 text-sm leading-5 text-gray-400 opacity-0 hover:bg-brand-50 hover:text-brand-700 group-hover:opacity-100 focus:opacity-100" aria-label={`New booking on ${key}`}>+</Link>
+              </div>
+              <div className="mt-0.5 space-y-0.5">
+                {items.slice(0, max).map((b) => (
                   <Link
                     key={b.id}
                     href={`/bookings/${b.id}`}
-                    className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs text-white shadow-sm hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-70 ring-2 ring-white ring-inset [background-image:repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(255,255,255,.15)_6px,rgba(255,255,255,.15)_12px)]" : ""}`}
-                    style={{ top: y, height: h, background: color, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
+                    title={`${b.title} · ${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")} · ${b.room.name}`}
+                    className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-white hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-60" : ""}`}
+                    style={{ background: b.room.color }}
                   >
-                    <div className="truncate font-semibold">{b.title}</div>
-                    <div className="truncate opacity-90">{format(b.startsAt, "h:mma")}–{format(b.endsAt, "h:mma")}{view === "week" && ` · ${b.room.name}`}</div>
-                    {b.engineer && <div className="truncate opacity-80">{b.engineer.name}</div>}
+                    {!compact && <span className="opacity-90">{format(b.startsAt, "h:mma").toLowerCase()} </span>}
+                    {b.title}
                   </Link>
-                );
-              })}
+                ))}
+                {items.length > max && (
+                  <Link href={`/bookings?view=day&date=${key}`} className="block px-1 text-[11px] text-gray-500 hover:text-brand-700">+{items.length - max} more</Link>
+                )}
+              </div>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
-      <p className="mt-3 text-xs text-gray-500">
-        Click an empty slot to book it. Striped blocks are holds or requests. <Badge tone={bookingTone.CONFIRMED}>Confirmed</Badge>
-      </p>
-    </>
+    </div>
   );
 }
 
