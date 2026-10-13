@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/db";
+import { findArtist } from "@/lib/artists";
 import { logActivity } from "@/lib/activity";
 import { notifyStudio, sendTemplate } from "@/lib/email";
 import { parseLocal, toCents } from "@/lib/format";
@@ -34,17 +35,21 @@ export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<Sub
   const email = mapped.email?.toLowerCase() ?? null;
   const name = mapped.name ?? email ?? mapped.phone ?? "Website visitor";
   const contact = email ? await db.contact.findFirst({ where: { studioId: form.studioId, email: { equals: email, mode: "insensitive" } } }) : null;
+  const artistName = mapped.artistName?.trim() || null;
+  const artist = artistName ? await findArtist(db, form.studioId, artistName) : null;
   const desired = mapped.desiredDate ? parseLocal(`${mapped.desiredDate}T12:00`) : null;
 
   const lead = await db.lead.create({
     data: {
       studioId: form.studioId,
       formId: form.id,
-      title: `${mapped.projectType ?? mapped.serviceType ?? "Inquiry"}: ${name}`,
+      title: `${mapped.projectType ?? mapped.serviceType ?? "Inquiry"}: ${artistName ?? name}`,
       source: `Web form: ${form.name}`,
       contactId: contact?.id,
       name,
       email,
+      artistId: artist?.id,
+      artistName,
       phone: mapped.phone,
       message: mapped.message,
       projectType: mapped.projectType,

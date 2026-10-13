@@ -20,6 +20,7 @@ export async function ContactForm({ studioId, contact, action, submit }: {
       <Field label="Company">
         <Select name="companyId" defaultValue={contact?.companyId} placeholder="None" options={companies.map((c) => ({ value: c.id, label: c.name }))} />
       </Field>
+      <Field label="Title at company"><input name="title" placeholder="A&R, Label manager…" defaultValue={contact?.title ?? ""} className="input" /></Field>
       <Field label="Tags (comma separated)" className="sm:col-span-2"><input name="tags" defaultValue={contact?.tags.join(", ")} className="input" /></Field>
       <Field label="Notes" className="sm:col-span-2"><textarea name="notes" rows={3} defaultValue={contact?.notes ?? ""} className="input" /></Field>
       <div className="sm:col-span-2"><button className="btn-primary">{submit}</button></div>

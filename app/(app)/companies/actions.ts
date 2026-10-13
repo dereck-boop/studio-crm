@@ -15,10 +15,28 @@ const fields = (fd: FormData) => ({
   notes: str(fd, "notes"),
 });
 
+/** The person at the company, from the "contact" fields of a form (none if no first name). */
+async function addPerson(fd: FormData, studioId: string, companyId: string) {
+  const firstName = str(fd, "firstName");
+  if (!firstName) return;
+  await db.contact.create({
+    data: { studioId, companyId, firstName, lastName: str(fd, "lastName"), title: str(fd, "title"), email: str(fd, "personEmail")?.toLowerCase() ?? null, phone: str(fd, "personPhone") },
+  });
+}
+
 export async function createCompany(fd: FormData) {
   const user = await requireUser();
   const c = await db.company.create({ data: { studioId: user.studioId, ...fields(fd) } });
+  await addPerson(fd, user.studioId, c.id);
   redirect(`/companies/${c.id}`);
+}
+
+export async function addCompanyPerson(fd: FormData) {
+  const user = await requireUser();
+  const id = req(fd, "id");
+  if (!(await db.company.findFirst({ where: { id, studioId: user.studioId } }))) return;
+  await addPerson(fd, user.studioId, id);
+  revalidatePath(`/companies/${id}`);
 }
 
 export async function updateCompany(fd: FormData) {
