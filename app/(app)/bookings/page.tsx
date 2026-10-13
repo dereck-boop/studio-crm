@@ -7,6 +7,7 @@ import { format, fmtDateTime, inTz, parseLocal } from "@/lib/format";
 import { bookingTone } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
 import { RememberView } from "./RememberView";
+import { BookingPageLink } from "@/components/BookingPageLink";
 
 const START_HOUR = 8;
 const END_HOUR = 24;
@@ -101,6 +102,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           </>
         }
       />
+
+      <div className="mb-4"><BookingPageLink slug={user.studio.slug} compact /></div>
 
       {requests.length > 0 && (
         <div className="card mb-6 border-violet-200 p-4">

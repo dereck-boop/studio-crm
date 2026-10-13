@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { TZ } from "@/lib/format";
 import { Card, Field, PageHeader } from "@/components/ui";
 import { saveStudio } from "../admin/actions";
+import { BookingPageLink } from "@/components/BookingPageLink";
 
 export default async function SettingsPage() {
   const { studio } = await requireUser();
@@ -18,7 +19,8 @@ export default async function SettingsPage() {
           <Field label="Quote prefix"><input name="quotePrefix" defaultValue={studio.quotePrefix} className="input" /></Field>
           <Field label="Default booking deposit %"><input name="depositPercent" type="number" min={0} max={100} defaultValue={studio.depositPercent} className="input" /></Field>
           <Field label="Default tax rate %"><input name="defaultTaxRate" inputMode="decimal" defaultValue={studio.defaultTaxRate.toString()} className="input" /></Field>
-          <p className="text-sm text-gray-500 sm:col-span-2">Public booking page: <code>/book/{studio.slug}</code> · Timezone: {TZ} (set STUDIO_TIMEZONE to change)</p>
+          <div className="sm:col-span-2"><BookingPageLink slug={studio.slug} /></div>
+          <p className="text-sm text-gray-500 sm:col-span-2">Only studios with &ldquo;Clients can request this studio online&rdquo; ticked (Administration → Studios) appear there. Timezone: {TZ} (set STUDIO_TIMEZONE to change)</p>
           <div className="sm:col-span-2"><button className="btn-primary">Save settings</button></div>
         </form>
       </Card>
