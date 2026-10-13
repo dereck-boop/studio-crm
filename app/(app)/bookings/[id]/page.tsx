@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { bookingOptions } from "@/lib/bookingOptions";
-import { fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput } from "@/lib/format";
 import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
@@ -34,11 +34,11 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     <>
       <PageHeader
         title={b.title}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={bookingTone[b.status]}>{titleCase(b.status)}</Badge>{fmtDateTime(b.startsAt)} – {fmtTime(b.endsAt)} · {b.room.name}{b.type && ` · ${b.type.name}`}{b.room.address && <a href={`https://maps.google.com/?q=${encodeURIComponent(b.room.address)}`} target="_blank" rel="noreferrer" className="link">{b.room.address}</a>}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={bookingTone[b.status]}>{titleCase(b.status)}</Badge>{b.timeTbd ? <>{fmtDate(b.startsAt)} · <Badge tone="amber">hours not set</Badge></> : <>{fmtDateTime(b.startsAt)} – {fmtTime(b.endsAt)}</>} · {b.room.name}{b.type && ` · ${b.type.name}`}{b.room.address && <a href={`https://maps.google.com/?q=${encodeURIComponent(b.room.address)}`} target="_blank" rel="noreferrer" className="link">{b.room.address}</a>}</span>}
         actions={
           <>
-            {b.status === "REQUESTED" && <>{quick("HOLD", "Accept as hold")}{quick("CONFIRMED", "Confirm", "btn-primary")}{quick("DECLINED", "Decline", "btn-danger")}</>}
-            {b.status === "HOLD" && quick("CONFIRMED", "Confirm", "btn-primary")}
+            {b.status === "REQUESTED" && <>{quick("HOLD", "Accept as hold")}{!b.timeTbd && quick("CONFIRMED", "Confirm", "btn-primary")}{quick("DECLINED", "Decline", "btn-danger")}</>}
+            {b.status === "HOLD" && !b.timeTbd && quick("CONFIRMED", "Confirm", "btn-primary")}
             {b.status === "CONFIRMED" && quick("COMPLETED", "Mark completed", "btn-primary")}
             {!["CANCELLED", "DECLINED", "COMPLETED"].includes(b.status) && quick("CANCELLED", "Cancel", "btn-danger")}
           </>
@@ -55,6 +55,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                 <div><dt className="label">Phone</dt><dd>{b.requestPhone ?? "—"}</dd></div>
               </dl>
               {b.service && <p className="mt-3 text-sm">Package: <strong>{b.service.name}</strong></p>}
+              {b.timeTbd && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">The client picked {fmtDate(b.startsAt)}. Set the start and end times under Edit booking and save, then confirm.</p>}
               {b.requestNotes && <p className="mt-3 whitespace-pre-wrap rounded-md bg-gray-50 p-3 text-sm">{b.requestNotes}</p>}
             </Card>
           )}

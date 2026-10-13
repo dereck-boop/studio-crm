@@ -17,6 +17,7 @@ export async function findConflicts(opts: {
       studioId: opts.studioId,
       id: opts.excludeId ? { not: opts.excludeId } : undefined,
       status: { notIn: [...INACTIVE] },
+      timeTbd: false, // a day-only request has no real hours yet
       startsAt: { lt: opts.endsAt },
       endsAt: { gt: opts.startsAt },
       OR: [{ roomId: opts.roomId }, ...(opts.engineerId ? [{ engineerId: opts.engineerId }] : [])],

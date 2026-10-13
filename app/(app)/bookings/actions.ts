@@ -82,7 +82,8 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
   const before = await db.booking.findFirst({ where: { id, studioId: user.studioId } });
   if (!before) return { error: "Booking not found" };
-  await db.booking.update({ where: { id }, data });
+  // Saving the form sets the hours on a day-only online request.
+  await db.booking.update({ where: { id }, data: { ...data, timeTbd: false } });
   revalidatePath(`/bookings/${id}`);
   const moved = before.startsAt.getTime() !== data.startsAt.getTime() || before.endsAt.getTime() !== data.endsAt.getTime() || before.roomId !== data.roomId;
   if (moved && data.status === "CONFIRMED" && fd.get("notifyClient") === "on") {
@@ -99,6 +100,7 @@ export async function setBookingStatus(fd: FormData) {
   if (!BOOKING_STATUSES.includes(status)) throw new Error("Unknown status");
   const before = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true } });
   if (!before) throw new Error("Booking not found");
+  if (status === "CONFIRMED" && before.timeTbd) throw new Error("Set the session hours (Edit booking) before confirming");
   await db.booking.update({ where: { id }, data: { status } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `Booking ${status.toLowerCase()}` });
   revalidatePath(`/bookings/${id}`);

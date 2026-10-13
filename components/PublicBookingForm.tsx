@@ -4,13 +4,13 @@ import { requestBooking } from "@/app/book/[slug]/actions";
 
 type Opt = { value: string; label: string };
 
-export function PublicBookingForm({ slug, rooms, services }: { slug: string; rooms: Opt[]; services: Opt[] }) {
+export function PublicBookingForm({ slug, rooms, services, today }: { slug: string; rooms: Opt[]; services: Opt[]; today: string }) {
   const [state, action, pending] = useActionState(requestBooking, null);
   if (state?.ok) {
     return (
       <div className="rounded-lg bg-brand-50 p-6 text-center">
         <p className="text-lg font-semibold text-brand-700">Request received!</p>
-        <p className="mt-1 text-sm text-gray-600">We&apos;ll confirm your session by email shortly.</p>
+        <p className="mt-1 text-sm text-gray-600">We&apos;ll confirm your day and session details by email shortly.</p>
       </div>
     );
   }
@@ -26,8 +26,7 @@ export function PublicBookingForm({ slug, rooms, services }: { slug: string; roo
       <label><span className="label">Studio</span>
         <select name="roomId" required className="input">{rooms.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
       </label>
-      <label><span className="label">Hours</span><input name="hours" type="number" min={1} max={16} defaultValue={4} className="input" /></label>
-      <label className="sm:col-span-2"><span className="label">Preferred start</span><input name="startsAt" type="datetime-local" required className="input" /></label>
+      <label><span className="label">Preferred day</span><input name="date" type="date" min={today} required className="input" /></label>
       <label><span className="label">Your name</span><input name="name" required className="input" /></label>
       <label><span className="label">Email</span><input name="email" type="email" required className="input" /></label>
       <label className="sm:col-span-2"><span className="label">Phone</span><input name="phone" className="input" /></label>

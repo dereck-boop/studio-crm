@@ -30,6 +30,7 @@ model Studio {
   nextQuoteNo     Int      @default(1001)
   defaultTaxRate  Decimal  @default(0) @db.Decimal(5, 2)
   depositPercent  Int      @default(50) // default booking deposit %
+  depositMinimum  Int      @default(100000) // cents; no automatic deposit on sessions under this
   stripeAccountId String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -335,6 +336,7 @@ model Booking {
   // Deposit
   rate             Int? // cents, total quoted for the session
   depositAmount    Int? // cents
+  timeTbd          Boolean        @default(false) // online request: client picked the day, studio sets the hours
   depositPaidAt    DateTime?
   depositInvoiceId String?        @unique
   depositInvoice   Invoice?       @relation("BookingDeposit", fields: [depositInvoiceId], references: [id], onDelete: SetNull)
@@ -649,7 +651,7 @@ model Service {
   active         Boolean  @default(true)
   bookable       Boolean  @default(false) // offered on the online booking form
   durationMin    Int? // default session length for bookable packages
-  depositPercent Int? // overrides the studio default
+  depositPercent Int? // overrides the studio default; 0 = never take a deposit
   roomIds        String[] // rooms this package can be booked in (empty = all)
   createdAt      DateTime @default(now())
 
