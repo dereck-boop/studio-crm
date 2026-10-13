@@ -15,8 +15,8 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
   try {
     const studio = await db.studio.findUnique({ where: { slug: req(fd, "slug") } });
     if (!studio) return { error: "Studio not found." };
-    const room = await db.room.findFirst({ where: { id: req(fd, "roomId", "Room"), studioId: studio.id, active: true } });
-    if (!room) return { error: "Please choose a room." };
+    const room = await db.room.findFirst({ where: { id: req(fd, "roomId", "Room"), studioId: studio.id, active: true, onlineBooking: true } });
+    if (!room) return { error: "Please choose a studio." };
     const service = str(fd, "serviceId")
       ? await db.service.findFirst({ where: { id: str(fd, "serviceId")!, studioId: studio.id, bookable: true, active: true } })
       : null;
@@ -25,7 +25,7 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     const hours = Math.min(Math.max(int(fd, "hours") ?? (service?.durationMin ? service.durationMin / 60 : 4), 1), 16);
     const endsAt = new Date(startsAt.getTime() + hours * 36e5);
     if ((await findConflicts({ studioId: studio.id, roomId: room.id, startsAt, endsAt })).length) {
-      return { error: `${room.name} is already booked at that time. Please pick another time or room.` };
+      return { error: `${room.name} is already booked at that time. Please pick another time or studio.` };
     }
     const name = req(fd, "name", "Your name");
     const email = req(fd, "email", "Email").toLowerCase();

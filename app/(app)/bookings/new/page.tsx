@@ -25,7 +25,7 @@ export default async function NewBookingPage({ searchParams }: {
       <PageHeader title="New booking" />
       <Card>
         {opts.rooms.length === 0 ? (
-          <p className="text-sm text-gray-600">Add a room under Administration → Rooms first.</p>
+          <p className="text-sm text-gray-600">Add a studio under Administration → Studios first.</p>
         ) : (
           <BookingForm
             action={createBooking}

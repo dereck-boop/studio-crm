@@ -269,12 +269,15 @@ model Event {
 
 // ─── Studio: rooms, bookings, projects, tasks ─────────────────────
 
+// Shown as "Studios" in the app: each place sessions happen, your own room or another studio you book.
 model Room {
-  id          String   @id @default(cuid())
-  studioId    String
-  studio      Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
+  id            String   @id @default(cuid())
+  studioId      String
+  studio        Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name          String
+  address       String?
+  onlineBooking Boolean  @default(true) // offered on the public booking page
+  description   String?
   color       String   @default("#2f7d6d")
   hourlyRate  Int? // cents
   dayRate     Int? // cents

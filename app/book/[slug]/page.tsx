@@ -8,7 +8,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
   const studio = await db.studio.findUnique({
     where: { slug },
     include: {
-      rooms: { where: { active: true }, orderBy: { sortOrder: "asc" } },
+      rooms: { where: { active: true, onlineBooking: true }, orderBy: { sortOrder: "asc" } },
       services: { where: { active: true, bookable: true }, orderBy: { name: "asc" } },
     },
   });
