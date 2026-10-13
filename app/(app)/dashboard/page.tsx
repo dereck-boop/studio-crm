@@ -127,7 +127,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <span className="h-8 w-1 rounded" style={{ background: b.room.color }} />
                   <div className="flex-1">
                     <Link href={`/bookings/${b.id}`} className="font-medium link">{b.title}</Link>
-                    <div className="text-xs text-gray-500">{fmtTime(b.startsAt)}–{fmtTime(b.endsAt)} · {b.room.name}{b.engineer && ` · ${b.engineer.name}`}{b.contact && ` · ${fullName(b.contact)}`}</div>
+                    <div className="text-xs text-gray-500">{b.timeTbd ? "Hours not set" : `${fmtTime(b.startsAt)}–${fmtTime(b.endsAt)}`} · {b.room.name}{b.engineer && ` · ${b.engineer.name}`}{b.contact && ` · ${fullName(b.contact)}`}</div>
                   </div>
                   <Badge tone={bookingTone[b.status]}>{b.status.toLowerCase()}</Badge>
                 </li>

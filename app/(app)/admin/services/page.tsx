@@ -34,7 +34,7 @@ function ServiceForm({ s }: { s?: Service }) {
         <select name="unit" defaultValue={s?.unit ?? "hour"} className="input">{["hour", "day", "song", "track", "session", "flat"].map((u) => <option key={u}>{u}</option>)}</select>
       </label>
       <label><span className="label">Booking length (hrs)</span><input name="durationHours" type="number" min={1} defaultValue={s?.durationMin ? s.durationMin / 60 : ""} className="input" /></label>
-      <label><span className="label">Deposit % (override)</span><input name="depositPercent" type="number" min={0} max={100} defaultValue={s?.depositPercent ?? ""} className="input" /></label>
+      <label><span className="label">Deposit % (override, 0 = never)</span><input name="depositPercent" type="number" min={0} max={100} defaultValue={s?.depositPercent ?? ""} className="input" /></label>
       <div className="col-span-2 flex flex-wrap gap-4">
         <label className="flex items-center gap-2"><input type="checkbox" name="taxable" defaultChecked={s?.taxable ?? true} /> Taxable</label>
         <label className="flex items-center gap-2"><input type="checkbox" name="bookable" defaultChecked={s?.bookable ?? false} /> Offer on booking page</label>

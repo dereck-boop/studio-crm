@@ -69,6 +69,7 @@ export async function saveStudio(fd: FormData) {
       invoicePrefix: str(fd, "invoicePrefix") ?? "INV-",
       quotePrefix: str(fd, "quotePrefix") ?? "Q-",
       depositPercent: int(fd, "depositPercent") ?? 50,
+      depositMinimum: toCents(fd.get("depositMinimum")) ?? 0,
       defaultTaxRate: Number(str(fd, "defaultTaxRate") ?? 0),
     },
   });

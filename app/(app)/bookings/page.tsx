@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { addDays, addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from "date-fns";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { format, fmtDateTime, inTz, parseLocal } from "@/lib/format";
+import { format, fmtDate, fmtDateTime, inTz, parseLocal } from "@/lib/format";
 import { bookingTone } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
 import { RememberView } from "./RememberView";
@@ -110,7 +110,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           <div className="mb-2 text-sm font-semibold text-violet-800">{requests.length} booking request{requests.length > 1 && "s"} waiting</div>
           <ul className="space-y-1 text-sm">
             {requests.map((r) => (
-              <li key={r.id}><Link href={`/bookings/${r.id}`} className="link">{r.requestName ?? r.title}</Link> · {fmtDateTime(r.startsAt)} · {r.room.name}</li>
+              <li key={r.id}><Link href={`/bookings/${r.id}`} className="link">{r.requestName ?? r.title}</Link> · {r.timeTbd ? `${fmtDate(r.startsAt)}, hours not set` : fmtDateTime(r.startsAt)} · {r.room.name}</li>
             ))}
           </ul>
         </div>
@@ -168,7 +168,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                       style={{ top: y, height: h, background: color, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
                     >
                       <div className="truncate font-semibold">{b.title}</div>
-                      <div className="truncate opacity-90">{format(b.startsAt, "h:mma")}–{format(b.endsAt, "h:mma")}{view === "week" && ` · ${b.room.name}`}</div>
+                      <div className="truncate opacity-90">{b.timeTbd ? "Hours not set" : `${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")}`}{view === "week" && ` · ${b.room.name}`}</div>
                       {b.engineer && <div className="truncate opacity-80">{b.engineer.name}</div>}
                     </Link>
                   );
@@ -191,6 +191,7 @@ type CalBooking = {
   status: string;
   startsAt: Date;
   endsAt: Date;
+  timeTbd: boolean;
   room: { name: string; color: string };
 };
 
@@ -232,11 +233,11 @@ function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings:
                   <Link
                     key={b.id}
                     href={`/bookings/${b.id}`}
-                    title={`${b.title} · ${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")} · ${b.room.name}`}
+                    title={`${b.title} · ${b.timeTbd ? "hours not set" : `${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")}`} · ${b.room.name}`}
                     className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-white hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-60" : ""}`}
                     style={{ background: b.room.color }}
                   >
-                    {!compact && <span className="opacity-90">{format(b.startsAt, "h:mma").toLowerCase()} </span>}
+                    {!compact && !b.timeTbd && <span className="opacity-90">{format(b.startsAt, "h:mma").toLowerCase()} </span>}
                     {b.title}
                   </Link>
                 ))}

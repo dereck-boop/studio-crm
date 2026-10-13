@@ -5,7 +5,7 @@ export const EMAIL_TEMPLATES = {
     when: "A client requests a session on your online booking page.",
     vars: ["client_name", "room", "address", "date", "time", "end_time"],
     subject: "We received your booking request",
-    body: "Hi {{client_name}},\n\nThanks for requesting {{room}} on {{date}} at {{time}}. We'll confirm shortly.\n\n{{studio_name}}",
+    body: "Hi {{client_name}},\n\nThanks for requesting {{room}} on {{date}}. We'll confirm your session time shortly.\n\n{{studio_name}}",
   },
   booking_confirmed: {
     label: "Session confirmed",
