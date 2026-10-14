@@ -25,7 +25,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   });
   return (
     <>
-      <PageHeader title="Contacts" subtitle={`${contacts.length} shown`} actions={<Link href="/contacts/new" className="btn-primary">New contact</Link>} />
+      <PageHeader title="Contacts" subtitle={`${contacts.length} shown`} actions={<><Link href="/contacts/import" className="btn-secondary">Import CSV</Link><Link href="/contacts/new" className="btn-primary">New contact</Link></>} />
       <form className="mb-4"><input name="q" defaultValue={q} placeholder="Search name, email or phone…" className="input max-w-md" /></form>
       <div className="card overflow-x-auto">
         {contacts.length === 0 ? (

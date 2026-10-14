@@ -8,6 +8,7 @@ import { req, str } from "@/lib/form";
 import { fullName } from "@/lib/format";
 import { findOrCreateArtist, linkMember } from "@/lib/artists";
 import { mergeContacts } from "@/lib/mergeContacts";
+import { planContactImport } from "@/lib/contactImport";
 
 function fields(fd: FormData) {
   return {
@@ -68,4 +69,25 @@ export async function mergeContact(fd: FormData) {
   const { keep, dupName } = await mergeContacts(user.studioId, keepId, req(fd, "dupId", "Contact to merge"));
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "contact", entityId: keepId, action: "merged", summary: `Merged ${dupName} into ${fullName(keep)}` });
   redirect(`/contacts/${keepId}?merged=${encodeURIComponent(dupName)}`);
+}
+
+/** Imports first name, last name and email from an uploaded CSV, skipping emails already here. */
+export async function importContacts(fd: FormData) {
+  const user = await requireUser();
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CSV file to import");
+  const [existing, studio, users] = await Promise.all([
+    db.contact.findMany({ where: { studioId: user.studioId, email: { not: null } }, select: { email: true } }),
+    db.studio.findUnique({ where: { id: user.studioId }, select: { email: true } }),
+    db.user.findMany({ where: { studioId: user.studioId }, select: { email: true } }),
+  ]);
+  const own = [studio?.email, ...users.map((u) => u.email)].filter(Boolean) as string[];
+  const plan = planContactImport(await file.text(), existing.map((c) => c.email!), own);
+  if (plan.create.length) {
+    await db.contact.createMany({ data: plan.create.map((c) => ({ studioId: user.studioId, ...c })) });
+    await logActivity({ studioId: user.studioId, userId: user.id, entityType: "contact", entityId: "import", action: "imported", summary: `Imported ${plan.create.length} contacts from ${file.name}` });
+  }
+  revalidatePath("/contacts");
+  const { existing: ex, duplicate, yours, noName } = plan.skipped;
+  redirect(`/contacts/import?added=${plan.create.length}&existing=${ex}&duplicate=${duplicate}&yours=${yours}&noName=${noName}`);
 }
