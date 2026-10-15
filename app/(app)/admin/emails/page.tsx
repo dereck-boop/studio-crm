@@ -38,7 +38,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
                 <label className="block"><span className="label">Subject</span><input name="subject" required defaultValue={t.subject} className="input" /></label>
                 <label className="block"><span className="label">Message</span><textarea name="body" required rows={6} defaultValue={t.body} className="input font-mono text-sm" /></label>
                 <p className="text-xs text-gray-500">
-                  Placeholders: {[...def.vars, "studio_name", "studio_email", "studio_phone"].map((v) => <code key={v} className="mr-2">{`{{${v}}}`}</code>)}
+                  Placeholders: {[...def.vars, "sign_off", "studio_name", "studio_email", "studio_phone"].map((v) => <code key={v} className="mr-2">{`{{${v}}}`}</code>)}
                 </p>
                 <div className="flex gap-2">
                   <button className="btn-primary btn-sm">Save</button>

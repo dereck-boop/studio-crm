@@ -13,6 +13,7 @@ export default async function SettingsPage() {
         <form action={saveStudio} className="grid gap-4 sm:grid-cols-2">
           <Field label="Studio name"><input name="name" required defaultValue={studio.name} className="input" /></Field>
           <Field label="Email"><input name="email" defaultValue={studio.email ?? ""} className="input" /></Field>
+          <Field label="Email sign-off (under &ldquo;Thank you,&rdquo;)"><input name="emailSignOff" placeholder={studio.name} defaultValue={studio.emailSignOff ?? ""} className="input" /></Field>
           <Field label="Phone"><input name="phone" defaultValue={studio.phone ?? ""} className="input" /></Field>
           <Field label="Address"><input name="address" defaultValue={studio.address ?? ""} className="input" /></Field>
           <Field label="Invoice prefix"><input name="invoicePrefix" defaultValue={studio.invoicePrefix} className="input" /></Field>
