@@ -6,8 +6,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { fmtDate, fmtDateTime, money, toCents } from "@/lib/format";
-import { date, req, str } from "@/lib/form";
-import { balance, createInvoice as create, recalcPaid, recalcTotal } from "@/lib/invoices";
+import { date, int, req, str } from "@/lib/form";
+import { balance, createInvoice as create, dueNow, recalcPaid, recalcTotal } from "@/lib/invoices";
 import { parseItems } from "@/lib/money";
 import { emailBooking } from "@/lib/bookingEmails";
 import { sendTemplate } from "@/lib/email";
@@ -81,18 +81,20 @@ export async function emailInvoice(fd: FormData) {
   if (!inv) throw new Error("Invoice not found");
   const to = inv.contact?.email;
   const link = `${appUrl()}/i/${inv.publicToken}`;
+  const now = dueNow(inv);
   const result = !to
     ? { sent: false, error: "the client has no email address. Add one to the contact first." }
     : await sendTemplate({
         studioId: user.studioId,
-        key: inv.depositBooking ? "deposit_requested" : "invoice_sent",
+        key: inv.depositBooking ? "deposit_requested" : now.deposit ? "invoice_deposit" : "invoice_sent",
         to,
         userId: user.id,
         entity: { type: "invoice", id: inv.id },
         vars: {
           client_name: inv.contact?.firstName,
           number: inv.number,
-          amount: money(balance(inv)),
+          amount: money(now.amount),
+          total: money(inv.total),
           due_date: fmtDate(inv.dueDate),
           date: inv.depositBooking ? fmtDate(inv.depositBooking.startsAt) : "",
           link,
@@ -101,6 +103,17 @@ export async function emailInvoice(fd: FormData) {
   if (result.sent) await db.invoice.update({ where: { id: inv.id }, data: { sentAt: inv.sentAt ?? new Date(), status: inv.status === "DRAFT" ? "SENT" : inv.status } });
   revalidatePath(`/invoices/${inv.id}`);
   redirect(`${str(fd, "back") ?? `/invoices/${inv.id}`}${emailFlash(result, to)}`);
+}
+
+/** Ask for a deposit (a % of the total) on the pay link before the rest, or clear it to ask for the full balance. */
+export async function setInvoiceDeposit(fd: FormData) {
+  const user = await requireUser();
+  const inv = await own(user.studioId, req(fd, "id"));
+  const percent = fd.get("clear") ? null : int(fd, "depositPercent");
+  if (percent != null && (percent < 1 || percent > 99)) throw new Error("Deposit must be between 1% and 99%");
+  await db.invoice.update({ where: { id: inv.id }, data: { depositPercent: percent } });
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "updated", summary: percent ? `Asked for a ${percent}% deposit on ${inv.number}` : `Removed the deposit on ${inv.number}` });
+  revalidatePath(`/invoices/${inv.id}`);
 }
 
 export async function recordPayment(fd: FormData) {

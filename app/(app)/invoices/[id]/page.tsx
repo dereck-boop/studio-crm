@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { financeOptions } from "@/lib/financeOptions";
 import { fmtDate, money, titleCase, toDateInput } from "@/lib/format";
-import { balance, isOverdue } from "@/lib/invoices";
+import { balance, depositAmount, dueNow, isOverdue } from "@/lib/invoices";
 import { editorRows, fromRows } from "@/lib/money";
 import { invoiceTone } from "@/lib/status";
 import { appUrl, stripe } from "@/lib/stripe";
@@ -12,7 +12,7 @@ import { CopyLink } from "@/components/CopyLink";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
-import { deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, updateInvoice, voidInvoice } from "../actions";
+import { deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, setInvoiceDeposit, updateInvoice, voidInvoice } from "../actions";
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
@@ -25,6 +25,12 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   if (!inv) notFound();
   const opts = await financeOptions(user.studioId);
   const due = balance(inv);
+  const now = dueNow(inv);
+  const deposit = depositAmount(inv);
+  // Dereck's usual rules only explain the default; he can still ask for a deposit on any invoice.
+  const skipReason = inv.total < inv.studio.depositMinimum
+    ? `under your ${money(inv.studio.depositMinimum)} no-deposit amount`
+    : inv.items.some((i) => /master/i.test(i.description)) ? "a mastering job" : null;
   const hidden = <input type="hidden" name="id" value={id} />;
   return (
     <>
@@ -78,7 +84,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             {inv.status !== "VOID" && due > 0 && (
               <form action={recordPayment} className="grid gap-2 sm:grid-cols-4">
                 {hidden}
-                <input name="amount" required defaultValue={String(due / 100)} inputMode="decimal" className="input" aria-label="Amount" />
+                <input name="amount" required defaultValue={String(now.amount / 100)} inputMode="decimal" className="input" aria-label="Amount" />
                 <select name="method" defaultValue="CASH" className="input">
                   {["CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "STRIPE", "OTHER"].map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}
                 </select>
@@ -89,6 +95,40 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             )}
             {due === 0 && inv.status === "PAID" && <p className="text-sm text-emerald-700">Paid in full{inv.paidAt && ` on ${fmtDate(inv.paidAt)}`}.</p>}
           </Card>
+          {inv.status !== "VOID" && !inv.isDeposit && (inv.depositPercent || due > 0) && (
+            <Card title="Deposit">
+              {inv.depositPercent ? (
+                <div className="space-y-3 text-sm">
+                  <p>
+                    The pay link asks for a <strong>{inv.depositPercent}% deposit ({money(deposit)})</strong> first, then the remaining {money(Math.max(0, inv.total - deposit))}.{" "}
+                    {now.deposit ? <Badge tone="amber">deposit {inv.amountPaid > 0 ? `${money(now.amount)} still due` : "due"}</Badge> : <Badge tone="green">deposit paid</Badge>}
+                  </p>
+                  {now.deposit && (
+                    <div className="flex flex-wrap gap-2">
+                      <form action={setInvoiceDeposit} className="flex items-center gap-2">
+                        {hidden}
+                        <input name="depositPercent" type="number" min={1} max={99} required defaultValue={inv.depositPercent} className="input w-20" aria-label="Deposit percent" />
+                        <span>%</span>
+                        <button className="btn-secondary btn-sm">Change</button>
+                      </form>
+                      <form action={setInvoiceDeposit}>{hidden}<input type="hidden" name="clear" value="1" /><button className="btn-secondary btn-sm">Ask for the full amount instead</button></form>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <form action={setInvoiceDeposit} className="space-y-2 text-sm">
+                  {hidden}
+                  <p className="text-gray-600">The pay link asks for the full {money(due)}. To take a deposit first, set a percentage. Once it's paid, the same link charges the rest.</p>
+                  <div className="flex items-center gap-2">
+                    <input name="depositPercent" type="number" min={1} max={99} required defaultValue={inv.studio.depositPercent || 50} className="input w-20" aria-label="Deposit percent" />
+                    <span>%</span>
+                    <button className="btn-primary btn-sm">Ask for a deposit</button>
+                  </div>
+                  {skipReason && <p className="text-xs text-gray-500">Your booking rules usually skip deposits here ({skipReason}), but you can still ask for one.</p>}
+                </form>
+              )}
+            </Card>
+          )}
           {inv.status !== "VOID" && (
             <Card title="Edit">
               <FinanceForm kind="invoice" id={id} action={updateInvoice} opts={opts} submit="Save invoice"

@@ -93,6 +93,18 @@ export function balance(inv: { total: number; amountPaid: number }) {
   return Math.max(0, inv.total - inv.amountPaid);
 }
 
+/** The deposit an invoice asks for, in cents, or 0 when it asks for the full balance. */
+export function depositAmount(inv: { total: number; depositPercent: number | null }) {
+  return inv.depositPercent ? Math.round((inv.total * inv.depositPercent) / 100) : 0;
+}
+
+/** What the pay link charges now: the unpaid part of the deposit until it's covered, then the remaining balance. */
+export function dueNow(inv: { total: number; amountPaid: number; depositPercent: number | null }) {
+  const deposit = depositAmount(inv);
+  if (deposit && inv.amountPaid < deposit) return { amount: Math.min(balance(inv), deposit - inv.amountPaid), deposit: true };
+  return { amount: balance(inv), deposit: false };
+}
+
 export function isOverdue(inv: { status: string; dueDate: Date | null }) {
   return ["SENT", "PARTIAL"].includes(inv.status) && !!inv.dueDate && inv.dueDate < new Date();
 }

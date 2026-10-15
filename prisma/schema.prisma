@@ -734,6 +734,7 @@ model Invoice {
   amountPaid  Int           @default(0) // cents, denormalized
   publicToken String        @unique @default(cuid()) // client pay link
   isDeposit   Boolean       @default(false)
+  depositPercent Int? // ask for this % first on the pay link, then the rest; null = full balance
   sentAt      DateTime?
   paidAt      DateTime?
   createdAt   DateTime      @default(now())

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { fmtDate, money } from "@/lib/format";
-import { balance } from "@/lib/invoices";
+import { balance, dueNow } from "@/lib/invoices";
 import { fromRows } from "@/lib/money";
 import { stripe } from "@/lib/stripe";
 import { DocumentView } from "@/components/DocumentView";
@@ -34,6 +34,7 @@ export default async function PublicInvoice({ params, searchParams }: { params: 
     }
   }
   const due = balance(inv);
+  const now = dueNow(inv);
   if (due === 0) processing = false;
   return (
     <>
@@ -53,15 +54,16 @@ export default async function PublicInvoice({ params, searchParams }: { params: 
         {due === 0 ? (
           <p className="text-emerald-700">Paid in full{inv.paidAt && ` on ${fmtDate(inv.paidAt)}`}.{received == null && " Thank you!"}</p>
         ) : processing ? null : received != null ? (
-          <p className="text-gray-600">Remaining balance: <strong>{money(due)}</strong></p>
+          <p className="text-gray-600">{now.deposit ? <>Deposit still due: <strong>{money(now.amount)}</strong></> : <>Remaining balance: <strong>{money(due)}</strong></>}</p>
         ) : s ? (
           <form action={payInvoice}>
             <input type="hidden" name="token" value={token} />
-            <button className="btn-primary px-8 py-3 text-base">Pay {money(due)} by card</button>
+            {now.deposit && <p className="mb-3 text-gray-600">A {inv.depositPercent}% deposit of <strong>{money(now.amount)}</strong> is due now. The remaining {money(due - now.amount)} can be paid here later.</p>}
+            <button className="btn-primary px-8 py-3 text-base">Pay {money(now.amount)}{now.deposit ? " deposit" : ""} by card</button>
             <p className="mt-2 text-xs text-gray-500">Secure payment by Stripe</p>
           </form>
         ) : (
-          <p className="text-gray-600">Balance due: <strong>{money(due)}</strong>. Contact {inv.studio.email ?? inv.studio.name} for payment options.</p>
+          <p className="text-gray-600">{now.deposit ? <>Deposit due now: <strong>{money(now.amount)}</strong> of {money(due)}</> : <>Balance due: <strong>{money(due)}</strong></>}. Contact {inv.studio.email ?? inv.studio.name} for payment options.</p>
         )}
       </div>
     </>
