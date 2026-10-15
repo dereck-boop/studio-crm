@@ -56,6 +56,13 @@ export const EMAIL_TEMPLATES = {
     subject: "Invoice {{number}} from {{studio_name}}",
     body: "Hi {{client_name}},\n\nInvoice {{number}} for {{amount}} is due {{due_date}}. You can view and pay it here:\n{{link}}\n\nThank you,\n{{studio_name}}",
   },
+  invoice_deposit: {
+    label: "Invoice with deposit",
+    when: "You click \"Email to client\" on an invoice that asks for a deposit first.",
+    vars: ["client_name", "number", "amount", "total", "due_date", "link"],
+    subject: "Deposit for invoice {{number}} from {{studio_name}}",
+    body: "Hi {{client_name}},\n\nInvoice {{number}} totals {{total}}. To get started, please pay the {{amount}} deposit here:\n{{link}}\n\nThe remaining balance is due {{due_date}} and can be paid from the same link.\n\nThank you,\n{{studio_name}}",
+  },
   payment_receipt: {
     label: "Payment receipt",
     when: "A client pays an invoice by card.",
