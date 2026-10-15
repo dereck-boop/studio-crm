@@ -78,7 +78,7 @@ export async function sendTemplate(opts: {
     if (!opts.to) return { sent: false, error: "No email address" };
     const [tpl, studio] = await Promise.all([getTemplate(opts.studioId, opts.key), db.studio.findUnique({ where: { id: opts.studioId } })]);
     if (!tpl.enabled) return { sent: false, error: "Template is turned off" };
-    const vars = { studio_name: studio?.name, studio_email: studio?.email, studio_phone: studio?.phone, ...opts.vars };
+    const vars = { studio_name: studio?.name, sign_off: studio?.emailSignOff || studio?.name, studio_email: studio?.email, studio_phone: studio?.phone, ...opts.vars };
     const result = await sendEmail({ to: opts.to, subject: render(tpl.subject, vars), text: render(tpl.body, vars), replyTo: studio?.email });
     if (result.sent && opts.entity) {
       await logActivity({

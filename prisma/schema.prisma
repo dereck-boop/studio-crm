@@ -31,6 +31,7 @@ model Studio {
   defaultTaxRate  Decimal  @default(0) @db.Decimal(5, 2)
   depositPercent  Int      @default(50) // default booking deposit %
   depositMinimum  Int      @default(100000) // cents; no automatic deposit on sessions under this
+  emailSignOff    String? // name under "Thank you," in client emails; falls back to the studio name
   stripeAccountId String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

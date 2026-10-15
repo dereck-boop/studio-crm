@@ -64,6 +64,7 @@ export async function saveStudio(fd: FormData) {
     data: {
       name: req(fd, "name", "Studio name"),
       email: str(fd, "email"),
+      emailSignOff: str(fd, "emailSignOff"),
       phone: str(fd, "phone"),
       address: str(fd, "address"),
       invoicePrefix: str(fd, "invoicePrefix") ?? "INV-",
