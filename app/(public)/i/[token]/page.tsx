@@ -6,6 +6,7 @@ import { fromRows } from "@/lib/money";
 import { stripe } from "@/lib/stripe";
 import { DocumentView } from "@/components/DocumentView";
 import { recordCheckoutPayment } from "@/lib/payments";
+import { recordInvoiceView } from "@/lib/invoiceViews";
 import { payInvoice } from "../../actions";
 
 export const metadata = { robots: { index: false } };
@@ -16,6 +17,8 @@ export default async function PublicInvoice({ params, searchParams }: { params: 
   const load = () => db.invoice.findUnique({ where: { publicToken: token }, include: { studio: true, contact: true, items: { orderBy: { sortOrder: "asc" } } } });
   let inv = await load();
   if (!inv || inv.status === "VOID") notFound();
+  // Coming back from Stripe or the auto-refresh while a payment clears isn't a fresh open.
+  if (!paid && !session_id) await recordInvoiceView(inv.id).catch(() => {});
 
   // Back from Stripe Checkout: confirm the payment right away instead of waiting for the webhook.
   let received: number | null = null;

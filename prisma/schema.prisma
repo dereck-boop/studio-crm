@@ -745,9 +745,21 @@ model Invoice {
   payments       Payment[]
   milestones     Milestone[]
   depositBooking Booking?      @relation("BookingDeposit")
+  views          InvoiceView[]
 
   @@unique([studioId, number])
   @@index([studioId, status])
+}
+
+/// A client opening the public /i/<token> page (signed-in team visits aren't counted).
+model InvoiceView {
+  id        String   @id @default(cuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  viewedAt  DateTime @default(now())
+  userAgent String?
+
+  @@index([invoiceId, viewedAt])
 }
 
 model InvoiceItem {
