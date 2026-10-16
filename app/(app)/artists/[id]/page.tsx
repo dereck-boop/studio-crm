@@ -7,7 +7,9 @@ import { hours, loggedSeconds } from "@/lib/time";
 import { projectTone } from "@/lib/status";
 import { NotesPanel } from "@/components/NotesPanel";
 import { Badge, Card, Field, PageHeader } from "@/components/ui";
+import { ClientSelect } from "@/components/ClientSelect";
 import { addMember, deleteArtist, removeMember, updateArtist } from "../actions";
+import { invoiceTime } from "../../invoices/actions";
 
 export default async function ArtistPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -17,7 +19,15 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
     include: { members: { include: { contact: true } }, projects: { orderBy: { createdAt: "desc" } }, timeTasks: { include: { entries: true }, orderBy: { updatedAt: "desc" } } },
   });
   if (!a) notFound();
-  const contacts = await db.contact.findMany({ where: { studioId: user.studioId }, orderBy: { firstName: "asc" } });
+  const [contacts, hourly] = await Promise.all([
+    db.contact.findMany({ where: { studioId: user.studioId }, orderBy: { firstName: "asc" } }),
+    db.service.findFirst({ where: { studioId: user.studioId, active: true, unit: "hour" }, orderBy: { createdAt: "asc" } }),
+  ]);
+  const unbilled = a.timeTasks.filter((t) => t.billable).flatMap((t) => t.entries.filter((e) => e.billable && e.endedAt && !e.invoiceItemId));
+  const unbilledSecs = loggedSeconds(unbilled);
+  const defaultRate = hourly?.unitPrice ?? null; // the first hourly price-list item
+  const memberIds = new Set(a.members.map((m) => m.contactId));
+  const clientOptions = [...contacts].sort((x, y) => Number(memberIds.has(y.id)) - Number(memberIds.has(x.id))).map((c) => ({ value: c.id, label: fullName(c) }));
   return (
     <>
       <PageHeader title={a.name} subtitle={[a.kind, a.genre].filter(Boolean).join(" · ")}
@@ -66,6 +76,26 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
                     <span className="tabular-nums">{hours(loggedSeconds(t.entries))}</span>
                   </div>
                 ))}
+                {unbilledSecs > 0 ? (
+                  <form action={invoiceTime} className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+                    <input type="hidden" name="artistId" value={id} />
+                    <p className="text-sm font-medium text-gray-800">{hours(unbilledSecs)} of billable time not invoiced yet</p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <Field label="Rate per hour ($)"><input name="rate" required inputMode="decimal" defaultValue={defaultRate != null ? String(defaultRate / 100) : ""} className="input" /></Field>
+                      <ClientSelect name="contactId" label="Bill to" options={clientOptions} defaultValue={a.members[0]?.contactId} />
+                      <Field label="Project">
+                        <select name="projectId" defaultValue={a.projects[0]?.id ?? ""} className="input">
+                          <option value="">—</option>
+                          {a.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </select>
+                      </Field>
+                    </div>
+                    <button className="btn-primary btn-sm">Invoice unbilled time</button>
+                    <p className="text-xs text-gray-500">One line per task with its hours. The time is marked billed so it can&apos;t go on another invoice.</p>
+                  </form>
+                ) : unbilled.length === 0 && a.timeTasks.some((t) => t.entries.some((e) => e.invoiceItemId)) && (
+                  <p className="mt-3 text-xs text-gray-500">All billable time has been invoiced.</p>
+                )}
               </>
             )}
           </Card>

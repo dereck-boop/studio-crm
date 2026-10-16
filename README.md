@@ -54,6 +54,17 @@ Client replies go to the studio email in **Studio Settings**, which also receive
 
 Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → Domains**. Your public booking page is `/book/<studio-slug>`.
 
+### Billing automation
+
+- **Payment reminders**: the daily job emails clients N days before an invoice is due, on the due date, then every N days while it's overdue (max 8). Set the days in Studio Settings; pause them on any invoice.
+- **Quote follow-up**: one nudge on a sent quote that hasn't been answered (3 days before it expires, or 5 days after sending).
+- **Quote acceptance**: the client types their name and agrees to the terms and studio policies; the name, time and terms are saved on the quote. Unless turned off in Settings, the invoice is then created (deposit % applied at or above the no-deposit amount, never on mastering) and emailed straight away.
+- **Deposits come off the final bill**: paid booking deposits are added as a "Deposit paid (INV-…)" credit line on the session's invoice, or the client's/project's next invoice.
+- **Bill from the work**: "Create invoice for this session" on a booking, and "Invoice unbilled time" on a band/artist page. Billed sessions and time can't be billed twice. The daily job emails the studio about yesterday's sessions not invoiced yet.
+- **Receipts and history**: clients see each payment on their invoice page, get a receipt for cash/check/Venmo payments you record, and a refund email when you refund in Stripe. Invoice and quote pages have a print / save-as-PDF button.
+- **Client page** (`/c/<token>`): one private link per client with upcoming sessions, what's owed and paid, quotes and project progress. Linked from invoice and quote pages; send it from the contact page.
+- **Reports**: who owes what and how late, payments by month and method, top clients and bands, and CSV exports of payments and invoices.
+
 ## What's built (phase 1)
 
 | Area | Status |

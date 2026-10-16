@@ -15,26 +15,33 @@ datasource db {
 // ─── Tenancy & users ──────────────────────────────────────────────
 
 model Studio {
-  id              String   @id @default(cuid())
-  name            String
-  slug            String   @unique
-  timezone        String   @default("America/New_York")
-  currency        String   @default("USD")
-  email           String?
-  phone           String?
-  address         String?
-  logoUrl         String?
-  invoicePrefix   String   @default("INV-")
-  quotePrefix     String   @default("Q-")
-  nextInvoiceNo   Int      @default(1001)
-  nextQuoteNo     Int      @default(1001)
-  defaultTaxRate  Decimal  @default(0) @db.Decimal(5, 2)
-  depositPercent  Int      @default(50) // default booking deposit %
-  depositMinimum  Int      @default(100000) // cents; no automatic deposit on sessions under this
-  emailSignOff    String? // name under "Thank you," in client emails; falls back to the studio name
-  stripeAccountId String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  timezone            String   @default("America/New_York")
+  currency            String   @default("USD")
+  email               String?
+  phone               String?
+  address             String?
+  logoUrl             String?
+  invoicePrefix       String   @default("INV-")
+  quotePrefix         String   @default("Q-")
+  nextInvoiceNo       Int      @default(1001)
+  nextQuoteNo         Int      @default(1001)
+  defaultTaxRate      Decimal  @default(0) @db.Decimal(5, 2)
+  depositPercent      Int      @default(50) // default booking deposit %
+  depositMinimum      Int      @default(100000) // cents; no automatic deposit on sessions under this
+  emailSignOff        String? // name under "Thank you," in client emails; falls back to the studio name
+  invoiceTerms        String? // default terms on new invoices
+  quoteTerms          String? // default terms on new quotes
+  paymentInstructions String? // other ways to pay (Venmo, Zelle, check), shown on invoices
+  policies            String? // cancellation / late policy, shown on quotes and invoices
+  autoInvoiceOnAccept Boolean  @default(true) // accepting a quote creates and emails the invoice
+  reminderDaysBefore  Int      @default(3) // payment reminder this many days before the due date (0 = off)
+  reminderEveryDays   Int      @default(7) // overdue reminders every N days (0 = off)
+  stripeAccountId     String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   users          User[]
   contacts       Contact[]
@@ -345,10 +352,13 @@ model Booking {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  equipment    EquipmentCheckout[]
-  reservations EquipmentReservation[]
-  tracks       BookingTrack[]
-  timeEntries  TimeEntry[]
+  equipment      EquipmentCheckout[]
+  reservations   EquipmentReservation[]
+  tracks         BookingTrack[]
+  timeEntries    TimeEntry[]
+  invoiceId      String? // the invoice this session was billed on
+  invoice        Invoice?               @relation("BookingInvoice", fields: [invoiceId], references: [id], onDelete: SetNull)
+  followUpSentAt DateTime?
 
   @@index([studioId, startsAt])
   @@index([roomId, startsAt])
@@ -668,25 +678,30 @@ enum QuoteStatus {
 }
 
 model Quote {
-  id          String      @id @default(cuid())
-  studioId    String
-  studio      Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  number      String
-  status      QuoteStatus @default(DRAFT)
-  contactId   String?
-  contact     Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  projectId   String?
-  project     Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  issueDate   DateTime    @default(now())
-  validUntil  DateTime?
-  notes       String?
-  terms       String?
-  taxRate     Decimal     @default(0) @db.Decimal(5, 2)
-  discount    Int         @default(0) // cents
-  publicToken String      @unique @default(cuid()) // client view/accept link
-  acceptedAt  DateTime?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id             String      @id @default(cuid())
+  studioId       String
+  studio         Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  number         String
+  status         QuoteStatus @default(DRAFT)
+  contactId      String?
+  contact        Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId      String?
+  project        Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  issueDate      DateTime    @default(now())
+  validUntil     DateTime?
+  notes          String?
+  terms          String?
+  taxRate        Decimal     @default(0) @db.Decimal(5, 2)
+  discount       Int         @default(0) // cents
+  publicToken    String      @unique @default(cuid()) // client view/accept link
+  acceptedAt     DateTime?
+  acceptedName   String? // name the client typed when accepting
+  acceptedTerms  String? // terms and policies text they agreed to
+  acceptedIp     String?
+  sentAt         DateTime?
+  reminderSentAt DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   items   QuoteItem[]
   invoice Invoice?
@@ -714,33 +729,41 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id          String        @id @default(cuid())
-  studioId    String
-  studio      Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  number      String
-  status      InvoiceStatus @default(DRAFT)
-  contactId   String?
-  contact     Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  projectId   String?
-  project     Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  quoteId     String?       @unique
-  quote       Quote?        @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  issueDate   DateTime      @default(now())
-  dueDate     DateTime?
-  notes       String?
-  terms       String?
-  taxRate     Decimal       @default(0) @db.Decimal(5, 2)
-  discount    Int           @default(0) // cents
-  total       Int           @default(0) // cents, denormalized for reporting
-  amountPaid  Int           @default(0) // cents, denormalized
-  publicToken String        @unique @default(cuid()) // client pay link
-  isDeposit   Boolean       @default(false)
-  depositPercent Int? // ask for this % first on the pay link, then the rest; null = full balance
-  sentAt      DateTime?
-  paidAt      DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id                 String        @id @default(cuid())
+  studioId           String
+  studio             Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  number             String
+  status             InvoiceStatus @default(DRAFT)
+  contactId          String?
+  contact            Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId          String?
+  project            Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  quoteId            String?       @unique
+  quote              Quote?        @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  issueDate          DateTime      @default(now())
+  dueDate            DateTime?
+  notes              String?
+  terms              String?
+  taxRate            Decimal       @default(0) @db.Decimal(5, 2)
+  discount           Int           @default(0) // cents
+  total              Int           @default(0) // cents, denormalized for reporting
+  amountPaid         Int           @default(0) // cents, denormalized
+  publicToken        String        @unique @default(cuid()) // client pay link
+  isDeposit          Boolean       @default(false)
+  depositPercent     Int? // ask for this % first on the pay link, then the rest; null = full balance
+  sentAt             DateTime?
+  paidAt             DateTime?
+  remindersPaused    Boolean       @default(false)
+  lastReminderAt     DateTime?
+  reminderCount      Int           @default(0)
+  // On a paid booking deposit: the invoice it was credited on
+  depositAppliedToId String?
+  depositAppliedTo   Invoice?      @relation("DepositCredit", fields: [depositAppliedToId], references: [id], onDelete: SetNull)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
+  depositCredits Invoice[]     @relation("DepositCredit")
+  bookings       Booking[]     @relation("BookingInvoice")
   items          InvoiceItem[]
   payments       Payment[]
   milestones     Milestone[]

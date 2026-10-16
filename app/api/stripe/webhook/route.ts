@@ -1,8 +1,11 @@
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
-import { recalcPaid } from "@/lib/invoices";
+import { balance, recalcPaid } from "@/lib/invoices";
+import { logActivity } from "@/lib/activity";
+import { sendTemplate } from "@/lib/email";
+import { money } from "@/lib/format";
 import { recordCheckoutPayment } from "@/lib/payments";
-import { stripe } from "@/lib/stripe";
+import { appUrl, stripe } from "@/lib/stripe";
 
 /**
  * Stripe webhook. Subscribe to: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded.
@@ -28,10 +31,21 @@ export async function POST(req: Request) {
     const charge = event.data.object;
     const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
     const payment = pi ? await db.payment.findUnique({ where: { stripePaymentIntentId: pi } }) : null;
-    if (payment) {
-      await db.$transaction(async (tx) => {
+    if (payment && charge.amount_refunded > payment.refundedAmount) {
+      const inv = await db.$transaction(async (tx) => {
         await tx.payment.update({ where: { id: payment.id }, data: { refundedAmount: charge.amount_refunded } });
-        await recalcPaid(tx, payment.invoiceId);
+        return recalcPaid(tx, payment.invoiceId);
+      });
+      // Only the newly refunded part, so a second partial refund reports its own amount.
+      const amount = money(charge.amount_refunded - payment.refundedAmount);
+      const contact = inv.contactId ? await db.contact.findUnique({ where: { id: inv.contactId } }) : null;
+      await logActivity({ studioId: inv.studioId, entityType: "invoice", entityId: inv.id, action: "refunded", summary: `Refunded ${amount} on ${inv.number}` });
+      await sendTemplate({
+        studioId: inv.studioId,
+        key: "refund_notice",
+        to: contact?.email ?? charge.billing_details?.email,
+        entity: { type: "invoice", id: inv.id },
+        vars: { client_name: contact?.firstName ?? charge.billing_details?.name?.split(" ")[0], number: inv.number, amount, balance: money(balance(inv)), link: `${appUrl()}/i/${inv.publicToken}` },
       });
     }
   }

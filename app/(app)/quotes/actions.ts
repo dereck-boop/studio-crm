@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { money, toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
-import { createInvoice } from "@/lib/invoices";
+import { invoiceFromQuote } from "@/lib/quotes";
 import { fromRows, parseItems, totals } from "@/lib/money";
 import { nextNumber } from "@/lib/numbering";
 import { resolveClient } from "@/lib/contacts";
@@ -83,7 +83,7 @@ export async function emailQuote(fd: FormData) {
           link: `${appUrl()}/q/${q.publicToken}`,
         },
       });
-  if (result.sent && q.status === "DRAFT") await db.quote.update({ where: { id: q.id }, data: { status: "SENT" } });
+  if (result.sent) await db.quote.update({ where: { id: q.id }, data: { status: q.status === "DRAFT" ? "SENT" : q.status, sentAt: q.sentAt ?? new Date() } });
   revalidatePath(`/quotes/${q.id}`);
   redirect(`/quotes/${q.id}${emailFlash(result, to)}`);
 }
@@ -94,22 +94,20 @@ export async function setQuoteStatus(fd: FormData) {
   const status = req(fd, "status") as QuoteStatus;
   if (!["DRAFT", "SENT", "DECLINED", "EXPIRED"].includes(status)) throw new Error("Unknown status");
   await db.quote.updateMany({ where: { id, studioId: user.studioId }, data: { status } });
+  if (status === "SENT") await db.quote.updateMany({ where: { id, studioId: user.studioId, sentAt: null }, data: { sentAt: new Date() } });
   revalidatePath(`/quotes/${id}`);
 }
 
 export async function convertQuote(fd: FormData) {
   const user = await requireUser();
-  const q = await db.quote.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { items: { orderBy: { sortOrder: "asc" } }, invoice: true } });
+  const q = await db.quote.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!q) throw new Error("Quote not found");
-  if (q.invoice) redirect(`/invoices/${q.invoice.id}`);
-  const inv = await createInvoice(
-    user.studioId,
-    { contactId: q.contactId, projectId: q.projectId, quoteId: q.id, notes: q.notes, terms: q.terms, taxRate: Number(q.taxRate), discount: q.discount, dueDate: new Date(Date.now() + 14 * 864e5) },
-    fromRows(q.items),
-  );
-  if (q.status !== "ACCEPTED") await db.quote.update({ where: { id: q.id }, data: { status: "ACCEPTED", acceptedAt: q.acceptedAt ?? new Date() } });
-  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Converted quote ${q.number} to invoice ${inv.number}` });
-  redirect(`/invoices/${inv.id}`);
+  const { invoice, created } = await invoiceFromQuote(q.id);
+  if (created) {
+    if (q.status !== "ACCEPTED") await db.quote.update({ where: { id: q.id }, data: { status: "ACCEPTED", acceptedAt: q.acceptedAt ?? new Date() } });
+    await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: invoice.id, action: "created", summary: `Converted quote ${q.number} to invoice ${invoice.number}` });
+  }
+  redirect(`/invoices/${invoice.id}`);
 }
 
 export async function deleteQuote(fd: FormData) {

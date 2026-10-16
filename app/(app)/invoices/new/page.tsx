@@ -14,7 +14,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       <PageHeader title="New invoice" />
       <Card>
         <FinanceForm kind="invoice" action={createInvoice} opts={opts} submit="Create invoice"
-          values={{ contactId: sp.contactId, projectId: sp.projectId, date: toDateInput(new Date(Date.now() + 14 * 864e5)), taxRate: opts.defaultTax, discount: "", items: [] }} />
+          values={{ contactId: sp.contactId, projectId: sp.projectId, date: toDateInput(new Date(Date.now() + 14 * 864e5)), terms: user.studio.invoiceTerms, taxRate: opts.defaultTax, discount: "", items: [] }} />
       </Card>
     </>
   );

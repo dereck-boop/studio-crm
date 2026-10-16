@@ -5,12 +5,15 @@ import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { fmtDate, fmtDateTime, money, toCents } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtTime, money, toCents } from "@/lib/format";
+import { hours, loggedSeconds } from "@/lib/time";
 import { date, int, req, str } from "@/lib/form";
-import { balance, createInvoice as create, dueNow, recalcPaid, recalcTotal } from "@/lib/invoices";
+import { applyPaidDeposits, balance, createInvoice as create, recalcPaid, recalcTotal, releaseRemovedCredits } from "@/lib/invoices";
 import { parseItems } from "@/lib/money";
 import { emailBooking } from "@/lib/bookingEmails";
 import { sendTemplate } from "@/lib/email";
+import { sendInvoiceEmail } from "@/lib/invoiceEmail";
+import { clientPageUrl } from "@/lib/clientPage";
 import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
@@ -39,7 +42,7 @@ export async function createInvoice(fd: FormData) {
   const user = await requireUser();
   const items = parseItems(str(fd, "items"));
   if (!items.length) throw new Error("Add at least one line item");
-  const inv = await create(user.studioId, await header(fd, user.studioId), items);
+  const inv = await create(user.studioId, { ...(await header(fd, user.studioId)), applyDeposits: true }, items);
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Created invoice ${inv.number}` });
   redirect(`/invoices/${inv.id}`);
 }
@@ -55,7 +58,26 @@ export async function updateInvoice(fd: FormData) {
     await tx.invoiceItem.deleteMany({ where: { invoiceId: inv.id } });
     await tx.invoice.update({ where: { id: inv.id }, data: { ...data, items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } });
     await recalcTotal(tx, inv.id);
+    await releaseRemovedCredits(tx, inv.id);
   });
+  revalidatePath(`/invoices/${inv.id}`);
+}
+
+/** Credit any paid booking deposits for this invoice's client or project. */
+export async function applyDeposits(fd: FormData) {
+  const user = await requireUser();
+  const inv = await own(user.studioId, req(fd, "id"));
+  if (inv.status === "VOID" || inv.isDeposit) throw new Error("Deposits can't be credited on this invoice");
+  const applied = await db.$transaction((tx) => applyPaidDeposits(tx, inv.id, { contactId: inv.contactId, projectId: inv.projectId, includeUpcoming: true }));
+  if (applied.length) await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "updated", summary: `Credited deposit ${applied.join(", ")} on ${inv.number}` });
+  revalidatePath(`/invoices/${inv.id}`);
+}
+
+/** Turn the automatic payment reminders off or back on for one invoice. */
+export async function setReminders(fd: FormData) {
+  const user = await requireUser();
+  const inv = await own(user.studioId, req(fd, "id"));
+  await db.invoice.update({ where: { id: inv.id }, data: { remindersPaused: fd.get("paused") === "1" } });
   revalidatePath(`/invoices/${inv.id}`);
 }
 
@@ -69,7 +91,13 @@ export async function markSent(fd: FormData) {
 export async function voidInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
-  await db.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } });
+  // A voided bill frees what it billed: credited deposits, sessions and timed work can go on a new one.
+  await db.$transaction([
+    db.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } }),
+    db.invoice.updateMany({ where: { depositAppliedToId: inv.id }, data: { depositAppliedToId: null } }),
+    db.booking.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } }),
+    db.timeEntry.updateMany({ where: { invoiceItem: { invoiceId: inv.id } }, data: { invoiceItemId: null } }),
+  ]);
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "voided", summary: `Voided invoice ${inv.number}` });
   revalidatePath(`/invoices/${inv.id}`);
 }
@@ -77,32 +105,10 @@ export async function voidInvoice(fd: FormData) {
 /** Emails the invoice (or booking deposit request) to the client and marks it sent. */
 export async function emailInvoice(fd: FormData) {
   const user = await requireUser();
-  const inv = await db.invoice.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true, depositBooking: true } });
-  if (!inv) throw new Error("Invoice not found");
-  const to = inv.contact?.email;
-  const link = `${appUrl()}/i/${inv.publicToken}`;
-  const now = dueNow(inv);
-  const result = !to
-    ? { sent: false, error: "the client has no email address. Add one to the contact first." }
-    : await sendTemplate({
-        studioId: user.studioId,
-        key: inv.depositBooking ? "deposit_requested" : now.deposit ? "invoice_deposit" : "invoice_sent",
-        to,
-        userId: user.id,
-        entity: { type: "invoice", id: inv.id },
-        vars: {
-          client_name: inv.contact?.firstName,
-          number: inv.number,
-          amount: money(now.amount),
-          total: money(inv.total),
-          due_date: fmtDate(inv.dueDate),
-          date: inv.depositBooking ? fmtDate(inv.depositBooking.startsAt) : "",
-          link,
-        },
-      });
-  if (result.sent) await db.invoice.update({ where: { id: inv.id }, data: { sentAt: inv.sentAt ?? new Date(), status: inv.status === "DRAFT" ? "SENT" : inv.status } });
+  const inv = await own(user.studioId, req(fd, "id"));
+  const result = await sendInvoiceEmail(inv.id, user.id);
   revalidatePath(`/invoices/${inv.id}`);
-  redirect(`${str(fd, "back") ?? `/invoices/${inv.id}`}${emailFlash(result, to)}`);
+  redirect(`${str(fd, "back") ?? `/invoices/${inv.id}`}${emailFlash(result, result.to)}`);
 }
 
 /** Ask for a deposit (a % of the total) on the pay link before the rest, or clear it to ask for the full balance. */
@@ -122,6 +128,7 @@ export async function recordPayment(fd: FormData) {
   const amount = toCents(fd.get("amount"));
   if (!amount || amount <= 0) throw new Error("Enter a payment amount");
   const method = (str(fd, "method") ?? "OTHER") as PaymentMethod;
+  const receivedAt = date(fd, "receivedAt") ?? new Date();
   const result = await db.$transaction(async (tx) => {
     await tx.payment.create({
       data: {
@@ -129,7 +136,7 @@ export async function recordPayment(fd: FormData) {
         invoiceId: inv.id,
         amount,
         method: METHODS.includes(method) ? method : "OTHER",
-        receivedAt: date(fd, "receivedAt") ?? new Date(),
+        receivedAt,
         reference: str(fd, "reference"),
       },
     });
@@ -137,6 +144,19 @@ export async function recordPayment(fd: FormData) {
   });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Recorded ${money(amount)} on ${inv.number}` });
   if (result.confirmedBookingId) await emailBooking(result.confirmedBookingId, "booking_confirmed", user.id);
+  if (fd.get("sendReceipt") !== null) {
+    const contact = inv.contactId ? await db.contact.findUnique({ where: { id: inv.contactId } }) : null;
+    const r = await sendTemplate({
+      studioId: user.studioId,
+      key: "payment_receipt",
+      to: contact?.email,
+      userId: user.id,
+      entity: { type: "invoice", id: inv.id },
+      vars: { client_name: contact?.firstName, number: inv.number, amount: money(amount), balance: money(balance(result)), link: `${appUrl()}/i/${inv.publicToken}`, client_page: await clientPageUrl(inv.contactId) },
+    });
+    revalidatePath(`/invoices/${inv.id}`);
+    redirect(`/invoices/${inv.id}${emailFlash(r, contact?.email)}`);
+  }
   revalidatePath(`/invoices/${inv.id}`);
 }
 
@@ -171,11 +191,20 @@ export async function invoiceMilestone(fd: FormData) {
   const studio = await db.studio.findUniqueOrThrow({ where: { id: user.studioId } });
   const inv = await create(
     user.studioId,
-    { contactId: m.project.clientId, projectId: m.projectId, dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(studio.defaultTaxRate) },
+    { contactId: m.project.clientId, projectId: m.projectId, dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(studio.defaultTaxRate), terms: studio.invoiceTerms },
     [{ description: `${m.project.name}: ${m.title}`, quantity: 1, unitPrice: m.billAmount, taxable: true }],
   );
   await db.milestone.update({ where: { id: m.id }, data: { invoiceId: inv.id } });
   redirect(`/invoices/${inv.id}`);
+}
+
+/** The booking's client contact, creating one from the online request details if needed. */
+async function bookingContact(studioId: string, b: { contactId: string | null; requestEmail: string | null; requestName: string | null; requestPhone: string | null }) {
+  if (b.contactId || !b.requestEmail) return b.contactId;
+  const existing = await db.contact.findFirst({ where: { studioId, email: b.requestEmail } });
+  if (existing) return existing.id;
+  const [firstName, ...rest] = (b.requestName ?? b.requestEmail).split(" ");
+  return (await db.contact.create({ data: { studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: b.requestEmail, phone: b.requestPhone } })).id;
 }
 
 /** Create (or open) the deposit invoice for a booking. Ensures the booking has a client contact. */
@@ -184,17 +213,71 @@ export async function createDepositInvoice(fd: FormData) {
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true } });
   if (!b || !b.depositAmount) throw new Error("Set a deposit amount on the booking first");
   if (b.depositInvoiceId) redirect(`/invoices/${b.depositInvoiceId}`);
-  let contactId = b.contactId;
-  if (!contactId && b.requestEmail) {
-    const existing = await db.contact.findFirst({ where: { studioId: user.studioId, email: b.requestEmail } });
-    const [firstName, ...rest] = (b.requestName ?? b.requestEmail).split(" ");
-    contactId = existing?.id ?? (await db.contact.create({ data: { studioId: user.studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: b.requestEmail, phone: b.requestPhone } })).id;
-  }
+  const contactId = await bookingContact(user.studioId, b);
   const inv = await create(
     user.studioId,
-    { contactId, projectId: b.projectId, isDeposit: true, sent: true, dueDate: b.startsAt, terms: "Deposit holds your session date. It is applied to your final invoice." },
+    { contactId, projectId: b.projectId, isDeposit: true, sent: true, dueDate: b.startsAt, terms: "Deposit holds your session date. It is taken off your final invoice." },
     [{ description: `Booking deposit: ${b.title} (${b.room.name}, ${fmtDateTime(b.startsAt)})`, quantity: 1, unitPrice: b.depositAmount, taxable: false }],
   );
   await db.booking.update({ where: { id: b.id }, data: { depositInvoiceId: inv.id, contactId } });
   redirect(`/bookings/${b.id}`);
+}
+
+/**
+ * Bill a session: a draft invoice priced from the booking (its quoted rate, else the package or
+ * studio rate × hours), with the session's paid deposit taken off. The booking is marked billed.
+ */
+export async function invoiceBooking(fd: FormData) {
+  const user = await requireUser();
+  const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true } });
+  if (!b) throw new Error("Booking not found");
+  if (b.invoiceId) redirect(`/invoices/${b.invoiceId}`);
+  const hrs = Math.round(((b.endsAt.getTime() - b.startsAt.getTime()) / 3_600_000) * 100) / 100;
+  const label = `${b.title}: ${b.room.name}, ${fmtDate(b.startsAt)}${b.timeTbd ? "" : `, ${fmtTime(b.startsAt)} to ${fmtTime(b.endsAt)}`}`;
+  const item = b.rate != null ? { quantity: 1, unitPrice: b.rate }
+    : b.service ? { quantity: b.service.unit === "hour" ? hrs : 1, unitPrice: b.service.unitPrice }
+    : b.room.hourlyRate ? { quantity: hrs, unitPrice: b.room.hourlyRate }
+    : { quantity: 1, unitPrice: b.room.dayRate ?? 0 };
+  const contactId = await bookingContact(user.studioId, b);
+  const studio = user.studio;
+  const inv = await create(
+    user.studioId,
+    { contactId, projectId: b.projectId, dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(studio.defaultTaxRate), terms: studio.invoiceTerms, applyDeposits: { bookingIds: [b.id] } },
+    [{ description: label, ...item, taxable: b.service?.taxable ?? true }],
+  );
+  await db.booking.update({ where: { id: b.id }, data: { invoiceId: inv.id, contactId } });
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Invoiced session “${b.title}” on ${inv.number}` });
+  redirect(`/invoices/${inv.id}`);
+}
+
+/** Bill a band/artist's unbilled time: one line per timed task (hours × rate). Entries are marked billed. */
+export async function invoiceTime(fd: FormData) {
+  const user = await requireUser();
+  const artist = await db.artist.findFirst({ where: { id: req(fd, "artistId"), studioId: user.studioId } });
+  if (!artist) throw new Error("Band / artist not found");
+  const rate = toCents(fd.get("rate"));
+  if (!rate || rate <= 0) throw new Error("Enter an hourly rate");
+  const entries = await db.timeEntry.findMany({
+    where: { studioId: user.studioId, billable: true, endedAt: { not: null }, invoiceItemId: null, timeTask: { artistId: artist.id, billable: true } },
+    include: { timeTask: true },
+    orderBy: { startedAt: "asc" },
+  });
+  if (!entries.length) throw new Error("No unbilled time for this band / artist");
+  const groups = new Map<string, typeof entries>();
+  for (const e of entries) groups.set(e.timeTaskId!, [...(groups.get(e.timeTaskId!) ?? []), e]);
+  const lines = [...groups.values()].map((list) => {
+    const t = list[0]!.timeTask!;
+    const secs = loggedSeconds(list);
+    return { ids: list.map((e) => e.id), item: { description: `${t.title} (${t.activity}, ${hours(secs)})`, quantity: Math.max(0.01, Math.round((secs / 3600) * 100) / 100), unitPrice: rate, taxable: true } };
+  });
+  const contactId = await resolveClient(fd, user.studioId, "contactId");
+  const inv = await create(
+    user.studioId,
+    { contactId, projectId: str(fd, "projectId"), dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(user.studio.defaultTaxRate), terms: user.studio.invoiceTerms, applyDeposits: true },
+    lines.map((l) => l.item),
+  );
+  const items = await db.invoiceItem.findMany({ where: { invoiceId: inv.id }, orderBy: { sortOrder: "asc" } });
+  await db.$transaction(lines.map((l, i) => db.timeEntry.updateMany({ where: { id: { in: l.ids } }, data: { invoiceItemId: items[i]!.id, rate } })));
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Invoiced ${hours(lines.reduce((s, l) => s + l.item.quantity * 3600, 0))} of time for ${artist.name} on ${inv.number}` });
+  redirect(`/invoices/${inv.id}`);
 }

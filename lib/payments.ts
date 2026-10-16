@@ -6,6 +6,7 @@ import { balance, recalcPaid } from "./invoices";
 import { notifyStudio, sendTemplate } from "./email";
 import { emailBooking } from "./bookingEmails";
 import { appUrl } from "./stripe";
+import { clientPageUrl } from "./clientPage";
 
 /**
  * Records a paid Stripe Checkout session against its invoice. Called from the webhook and from the
@@ -57,6 +58,7 @@ export async function recordCheckoutPayment(session: Stripe.Checkout.Session): P
       amount,
       balance: money(balance(result)),
       link: `${appUrl()}/i/${inv.publicToken}`,
+      client_page: await clientPageUrl(inv.contactId),
     },
   });
   await notifyStudio(inv.studioId, `Paid: ${amount} on ${inv.number}`, `${inv.contact ? fullName(inv.contact) : "A client"} paid ${amount} by card on invoice ${inv.number}.\n\n${appUrl()}/invoices/${inv.id}`);

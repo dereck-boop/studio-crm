@@ -8,7 +8,7 @@ import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
 import { appUrl } from "@/lib/stripe";
-import { createDepositInvoice, emailInvoice } from "../../invoices/actions";
+import { createDepositInvoice, emailInvoice, invoiceBooking } from "../../invoices/actions";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { deleteBooking, markDepositPaid, setBookingStatus, updateBooking } from "../actions";
 
@@ -18,7 +18,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const flash = await searchParams;
   const b = await db.booking.findFirst({
     where: { id, studioId: user.studioId },
-    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, _count: { select: { timeEntries: true } } },
+    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, _count: { select: { timeEntries: true } } },
   });
   if (!b) notFound();
   const opts = await bookingOptions(user.studioId);
@@ -109,6 +109,19 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               </div>
             )}
           </Card>
+          {!["CANCELLED", "DECLINED"].includes(b.status) && (
+            <Card title="Billing">
+              {b.invoice ? (
+                <p className="text-sm">Billed on <Link href={`/invoices/${b.invoice.id}`} className="link">invoice {b.invoice.number}</Link> ({money(b.invoice.total)}, {titleCase(b.invoice.status).toLowerCase()}).</p>
+              ) : (
+                <form action={invoiceBooking} className="space-y-2 text-sm">
+                  <input type="hidden" name="bookingId" value={id} />
+                  <p className="text-gray-600">Makes a draft invoice for this session{b.rate != null ? ` at ${money(b.rate)}` : " priced from the package or studio rate"}{b.depositPaidAt && b.depositInvoice ? ", with the paid deposit taken off" : ""}. You can edit it before sending.</p>
+                  <button className="btn-primary btn-sm">Create invoice for this session</button>
+                </form>
+              )}
+            </Card>
+          )}
           <Card title="Delete">
             <form action={deleteBooking} className="space-y-2">
               <input type="hidden" name="id" value={id} />

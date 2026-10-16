@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { financeOptions } from "@/lib/financeOptions";
 import { ago, fmtDate, fmtDateTime, money, titleCase, toDateInput } from "@/lib/format";
-import { balance, depositAmount, dueNow, isOverdue } from "@/lib/invoices";
+import { balance, depositAmount, dueNow, isOverdue, unappliedDeposits } from "@/lib/invoices";
+import { nextReminder } from "@/lib/reminders";
 import { editorRows, fromRows } from "@/lib/money";
 import { deviceName } from "@/lib/invoiceViews";
 import { invoiceTone } from "@/lib/status";
@@ -13,7 +14,7 @@ import { CopyLink } from "@/components/CopyLink";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
-import { deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, setInvoiceDeposit, updateInvoice, voidInvoice } from "../actions";
+import { applyDeposits, deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, setInvoiceDeposit, setReminders, updateInvoice, voidInvoice } from "../actions";
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
@@ -21,11 +22,15 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const flash = await searchParams;
   const inv = await db.invoice.findFirst({
     where: { id, studioId: user.studioId },
-    include: { contact: true, project: true, quote: true, depositBooking: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, views: { orderBy: { viewedAt: "desc" } }, studio: true },
+    include: { contact: true, project: true, quote: true, depositBooking: true, depositCredits: true, depositAppliedTo: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, views: { orderBy: { viewedAt: "desc" } }, studio: true },
   });
   if (!inv) notFound();
-  const opts = await financeOptions(user.studioId);
+  const [opts, deposits] = await Promise.all([
+    financeOptions(user.studioId),
+    inv.isDeposit || inv.status === "VOID" ? [] : unappliedDeposits(user.studioId, { contactId: inv.contactId, projectId: inv.projectId, excludeId: inv.id }),
+  ]);
   const due = balance(inv);
+  const reminder = nextReminder(inv, inv.studio);
   const now = dueNow(inv);
   const deposit = depositAmount(inv);
   // Dereck's usual rules only explain the default; he can still ask for a deposit on any invoice.
@@ -65,7 +70,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Preview">
           <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
-            items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} />
+            items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} payments={inv.payments} />
           <div className="mt-6 border-t border-dashed border-gray-200 pt-4 text-sm">
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Client opens · only you see this</p>
             {lastView && firstView ? (
@@ -112,11 +117,40 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 </select>
                 <input name="receivedAt" type="date" defaultValue={toDateInput(new Date())} className="input" aria-label="Date received" />
                 <button className="btn-secondary">Record payment</button>
-                <input name="reference" placeholder="Reference / check # (optional)" className="input sm:col-span-4" />
+                <input name="reference" placeholder="Reference / check # (optional)" className="input sm:col-span-3" />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sendReceipt" defaultChecked={!!inv.contact?.email} disabled={!inv.contact?.email} /> Email a receipt</label>
               </form>
             )}
             {due === 0 && inv.status === "PAID" && <p className="text-sm text-emerald-700">Paid in full{inv.paidAt && ` on ${fmtDate(inv.paidAt)}`}.</p>}
           </Card>
+          {deposits.length > 0 && (
+            <Card title="Paid deposit not credited yet">
+              <form action={applyDeposits} className="space-y-2 text-sm">
+                {hidden}
+                <p className="text-gray-600">
+                  {deposits.map((d) => <span key={d.id} className="mr-2"><Link href={`/invoices/${d.id}`} className="link">{d.number}</Link> ({money(d.amountPaid)})</span>)}
+                  {deposits.length === 1 ? "was" : "were"} paid by this client but {deposits.length === 1 ? "hasn't" : "haven't"} been taken off a bill yet.
+                </p>
+                <button className="btn-primary btn-sm">Take {deposits.length === 1 ? "it" : "them"} off this invoice</button>
+              </form>
+            </Card>
+          )}
+          {inv.depositAppliedTo && (
+            <p className="rounded-md bg-violet-50 px-4 py-2 text-sm text-violet-800">This deposit was credited on <Link href={`/invoices/${inv.depositAppliedTo.id}`} className="link">invoice {inv.depositAppliedTo.number}</Link>.</p>
+          )}
+          {["SENT", "PARTIAL"].includes(inv.status) && due > 0 && (
+            <Card title="Payment reminders">
+              <form action={setReminders} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                {hidden}
+                <p className="text-gray-600">
+                  {inv.remindersPaused ? "Paused for this invoice." : !inv.contact?.email ? "Off: the client has no email address." : reminder ? <>Next reminder: <strong>{reminder}</strong>.</> : "No more reminders scheduled."}
+                  {inv.reminderCount > 0 && ` ${inv.reminderCount} sent so far${inv.lastReminderAt ? `, last ${fmtDate(inv.lastReminderAt)}` : ""}.`}
+                </p>
+                <input type="hidden" name="paused" value={inv.remindersPaused ? "0" : "1"} />
+                <button className="btn-secondary btn-sm">{inv.remindersPaused ? "Turn reminders back on" : "Pause reminders"}</button>
+              </form>
+            </Card>
+          )}
           {inv.status !== "VOID" && !inv.isDeposit && (inv.depositPercent || due > 0) && (
             <Card title="Deposit">
               {inv.depositPercent ? (

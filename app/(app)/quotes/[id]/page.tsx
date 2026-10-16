@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { financeOptions } from "@/lib/financeOptions";
-import { titleCase, toDateInput } from "@/lib/format";
+import { fmtDateTime, titleCase, toDateInput } from "@/lib/format";
 import { editorRows, fromRows } from "@/lib/money";
 import { quoteTone } from "@/lib/status";
 import { appUrl } from "@/lib/stripe";
@@ -49,6 +49,17 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         <Card title="Preview">
           <DocumentView kind="Quote" studio={q.studio} number={q.number} contact={q.contact} issueDate={q.issueDate} secondDate={q.validUntil}
             items={fromRows(q.items)} taxRate={Number(q.taxRate)} discount={q.discount} notes={q.notes} terms={q.terms} />
+          {q.status === "ACCEPTED" && (
+            <div className="mt-6 border-t border-dashed border-gray-200 pt-4 text-sm">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">Acceptance record</p>
+              {q.acceptedName ? (
+                <>
+                  <p>Accepted by <strong>{q.acceptedName}</strong>{q.acceptedAt && ` on ${fmtDateTime(q.acceptedAt)}`}{q.acceptedIp && ` from ${q.acceptedIp}`}.</p>
+                  {q.acceptedTerms && <details className="mt-2"><summary className="cursor-pointer text-gray-600">Terms they agreed to</summary><p className="mt-2 whitespace-pre-wrap rounded bg-gray-50 p-3 text-gray-700">{q.acceptedTerms}</p></details>}
+                </>
+              ) : <p className="text-gray-500">Marked accepted{q.acceptedAt && ` on ${fmtDateTime(q.acceptedAt)}`} (not signed on the client page).</p>}
+            </div>
+          )}
         </Card>
         <div className="space-y-6">
           {q.status !== "ACCEPTED" && (
