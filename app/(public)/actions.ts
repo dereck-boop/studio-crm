@@ -38,10 +38,16 @@ export async function respondToQuote(fd: FormData) {
 
   let invoiceNote = "";
   if (accept && q.studio.autoInvoiceOnAccept) {
-    const { invoice, created } = await invoiceFromQuote(q.id);
-    if (created) await logActivity({ studioId: q.studioId, entityType: "invoice", entityId: invoice.id, action: "created", summary: `Invoice ${invoice.number} created automatically from accepted quote ${q.number}` });
-    const r = await sendInvoiceEmail(invoice.id);
-    invoiceNote = `\n\nInvoice ${invoice.number} was created${r.sent ? ` and emailed to ${r.to}` : `, but not emailed (${r.error})`}:\n${appUrl()}/invoices/${invoice.id}`;
+    // The acceptance is already saved; a problem making the invoice must not show the client an error.
+    try {
+      const { invoice, created } = await invoiceFromQuote(q.id);
+      if (created) await logActivity({ studioId: q.studioId, entityType: "invoice", entityId: invoice.id, action: "created", summary: `Invoice ${invoice.number} created automatically from accepted quote ${q.number}` });
+      const r = await sendInvoiceEmail(invoice.id);
+      invoiceNote = `\n\nInvoice ${invoice.number} was created${r.sent ? ` and emailed to ${r.to}` : `, but not emailed (${r.error})`}:\n${appUrl()}/invoices/${invoice.id}`;
+    } catch (e) {
+      console.error("Auto-invoice failed", e);
+      invoiceNote = `\n\nThe invoice couldn't be created automatically (${(e as Error).message}). Use "Convert to invoice" on the quote.`;
+    }
   }
   await notifyStudio(
     q.studioId,

@@ -91,7 +91,13 @@ export async function markSent(fd: FormData) {
 export async function voidInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
-  await db.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } });
+  // A voided bill frees what it billed: credited deposits, sessions and timed work can go on a new one.
+  await db.$transaction([
+    db.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } }),
+    db.invoice.updateMany({ where: { depositAppliedToId: inv.id }, data: { depositAppliedToId: null } }),
+    db.booking.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } }),
+    db.timeEntry.updateMany({ where: { invoiceItem: { invoiceId: inv.id } }, data: { invoiceItemId: null } }),
+  ]);
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "voided", summary: `Voided invoice ${inv.number}` });
   revalidatePath(`/invoices/${inv.id}`);
 }
