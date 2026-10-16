@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { financeOptions } from "@/lib/financeOptions";
-import { fmtDate, money, titleCase, toDateInput } from "@/lib/format";
+import { ago, fmtDate, fmtDateTime, money, titleCase, toDateInput } from "@/lib/format";
 import { balance, depositAmount, dueNow, isOverdue } from "@/lib/invoices";
 import { editorRows, fromRows } from "@/lib/money";
+import { deviceName } from "@/lib/invoiceViews";
 import { invoiceTone } from "@/lib/status";
 import { appUrl, stripe } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
@@ -20,7 +21,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const flash = await searchParams;
   const inv = await db.invoice.findFirst({
     where: { id, studioId: user.studioId },
-    include: { contact: true, project: true, quote: true, depositBooking: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, studio: true },
+    include: { contact: true, project: true, quote: true, depositBooking: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, views: { orderBy: { viewedAt: "desc" } }, studio: true },
   });
   if (!inv) notFound();
   const opts = await financeOptions(user.studioId);
@@ -32,6 +33,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     ? `under your ${money(inv.studio.depositMinimum)} no-deposit amount`
     : inv.items.some((i) => /master/i.test(i.description)) ? "a mastering job" : null;
   const hidden = <input type="hidden" name="id" value={id} />;
+  const firstView = inv.views.at(-1);
+  const lastView = inv.views[0];
   return (
     <>
       <PageHeader
@@ -63,6 +66,25 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <Card title="Preview">
           <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
             items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} />
+          <div className="mt-6 border-t border-dashed border-gray-200 pt-4 text-sm">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Client opens · only you see this</p>
+            {lastView && firstView ? (
+              <>
+                <p>
+                  Opened <strong>{inv.views.length} {inv.views.length === 1 ? "time" : "times"}</strong>. Last opened {fmtDateTime(lastView.viewedAt)} ({ago(lastView.viewedAt)})
+                  {inv.views.length > 1 && <>, first opened {fmtDateTime(firstView.viewedAt)}</>}.
+                </p>
+                {inv.views.length > 1 && (
+                  <ul className="mt-2 space-y-1 text-xs text-gray-500">
+                    {inv.views.slice(0, 10).map((v) => <li key={v.id}>{fmtDateTime(v.viewedAt)} · {deviceName(v.userAgent)}</li>)}
+                    {inv.views.length > 10 && <li>…and {inv.views.length - 10} earlier</li>}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-500">Not opened yet. Opens are counted when the client loads the invoice link, not when you're signed in.</p>
+            )}
+          </div>
         </Card>
         <div className="space-y-6">
           <Card title={`Payments · ${money(inv.amountPaid)} of ${money(inv.total)}`}>
