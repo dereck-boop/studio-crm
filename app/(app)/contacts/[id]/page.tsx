@@ -7,14 +7,16 @@ import { bookingTone, projectTone } from "@/lib/status";
 import { ContactForm } from "@/components/ContactForm";
 import { NotesPanel } from "@/components/NotesPanel";
 import { TasksPanel } from "@/components/TasksPanel";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { nameDistance } from "@/lib/mergeContacts";
-import { addContactToArtist, deleteContact, mergeContact, removeContactFromArtist, updateContact } from "../actions";
+import { clientPageUrl } from "@/lib/clientPage";
+import { CopyLink } from "@/components/CopyLink";
+import { addContactToArtist, deleteContact, emailClientPage, mergeContact, removeContactFromArtist, resetClientPage, updateContact } from "../actions";
 
-export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string }> }) {
+export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string; emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const { merged } = await searchParams;
+  const { merged, emailed, email_error } = await searchParams;
   const contact = await db.contact.findFirst({
     where: { id, studioId: user.studioId },
     include: {
@@ -27,6 +29,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   });
   if (!contact) notFound();
   const path = `/contacts/${id}`;
+  const clientPage = await clientPageUrl(id);
   const [others, artists] = await Promise.all([
     db.contact.findMany({ where: { studioId: user.studioId, id: { not: id } }, select: { id: true, firstName: true, lastName: true, email: true } }),
     db.artist.findMany({ where: { studioId: user.studioId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -49,9 +52,19 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
           </>
         }
       />
+      <EmailFlash emailed={emailed} error={email_error} />
       {merged && <div className="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">Merged {merged} into this contact. Their bookings, invoices, projects and notes are all here now.</div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <Card title="Client page">
+            <p className="mb-3 text-sm text-gray-600">A private page for {contact.firstName}: upcoming sessions, quotes, invoices with what&apos;s been paid, and project progress. Linked from every invoice and quote they get.</p>
+            <div className="flex flex-wrap gap-2">
+              <CopyLink url={clientPage} label="Copy client page link" />
+              <a href={clientPage} target="_blank" rel="noreferrer" className="btn-secondary">Open it</a>
+              <form action={emailClientPage}><input type="hidden" name="id" value={id} /><button className="btn-secondary" disabled={!contact.email}>Email it to {contact.firstName}</button></form>
+              <form action={resetClientPage}><input type="hidden" name="id" value={id} /><button className="text-xs link">Make a new link (old one stops working)</button></form>
+            </div>
+          </Card>
           <Card title="Project history">
             {contact.projects.length === 0 ? <p className="text-sm text-gray-500">No projects yet.</p> : (
               <ul className="divide-y divide-gray-100">

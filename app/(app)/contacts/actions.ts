@@ -9,6 +9,9 @@ import { fullName } from "@/lib/format";
 import { findOrCreateArtist, linkMember } from "@/lib/artists";
 import { mergeContacts } from "@/lib/mergeContacts";
 import { planContactImport } from "@/lib/contactImport";
+import { sendTemplate } from "@/lib/email";
+import { emailFlash } from "@/lib/flash";
+import { clientPageUrl } from "@/lib/clientPage";
 
 function fields(fd: FormData) {
   return {
@@ -90,4 +93,22 @@ export async function importContacts(fd: FormData) {
   revalidatePath("/contacts");
   const { existing: ex, duplicate, yours, noName } = plan.skipped;
   redirect(`/contacts/import?added=${plan.create.length}&existing=${ex}&duplicate=${duplicate}&yours=${yours}&noName=${noName}`);
+}
+
+/** Emails the client their private page link (upcoming sessions, invoices, project progress). */
+export async function emailClientPage(fd: FormData) {
+  const user = await requireUser();
+  const c = await db.contact.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
+  if (!c) throw new Error("Contact not found");
+  const result = !c.email
+    ? { sent: false, error: "this contact has no email address" }
+    : await sendTemplate({ studioId: user.studioId, key: "client_page", to: c.email, userId: user.id, entity: { type: "contact", id: c.id }, vars: { client_name: c.firstName, client_page: await clientPageUrl(c.id) } });
+  redirect(`/contacts/${c.id}${emailFlash(result, c.email)}`);
+}
+
+/** New private link for the client page; the old one stops working. */
+export async function resetClientPage(fd: FormData) {
+  const user = await requireUser();
+  await db.contact.updateMany({ where: { id: req(fd, "id"), studioId: user.studioId }, data: { portalToken: null } });
+  revalidatePath(`/contacts/${req(fd, "id")}`);
 }

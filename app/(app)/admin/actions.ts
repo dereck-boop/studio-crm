@@ -57,8 +57,21 @@ export async function setUserActive(fd: FormData) {
   revalidatePath("/admin/team");
 }
 
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+
+/** The uploaded logo as a data URL (kept in the database, so no file storage is needed). */
+async function logoField(fd: FormData): Promise<{ logoUrl?: string | null }> {
+  if (fd.get("removeLogo") !== null) return { logoUrl: null };
+  const file = fd.get("logo");
+  if (!(file instanceof File) || file.size === 0) return {};
+  if (!LOGO_TYPES.includes(file.type)) throw new Error("Logo must be a PNG, JPG, WebP or SVG image");
+  if (file.size > 300_000) throw new Error("Logo must be under 300 KB");
+  return { logoUrl: `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}` };
+}
+
 export async function saveStudio(fd: FormData) {
   const user = await requireRole("OWNER");
+  const days = (k: string, max: number, d: number) => Math.min(Math.max(int(fd, k) ?? d, 0), max);
   await db.studio.update({
     where: { id: user.studioId },
     data: {
@@ -72,6 +85,14 @@ export async function saveStudio(fd: FormData) {
       depositPercent: int(fd, "depositPercent") ?? 50,
       depositMinimum: toCents(fd.get("depositMinimum")) ?? 0,
       defaultTaxRate: Number(str(fd, "defaultTaxRate") ?? 0),
+      invoiceTerms: str(fd, "invoiceTerms"),
+      quoteTerms: str(fd, "quoteTerms"),
+      paymentInstructions: str(fd, "paymentInstructions"),
+      policies: str(fd, "policies"),
+      autoInvoiceOnAccept: fd.get("autoInvoiceOnAccept") !== null,
+      reminderDaysBefore: days("reminderDaysBefore", 30, 3),
+      reminderEveryDays: days("reminderEveryDays", 60, 7),
+      ...(await logoField(fd)),
     },
   });
   revalidatePath("/", "layout");
