@@ -4,20 +4,50 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { fullName } from "@/lib/format";
-import { req } from "@/lib/form";
+import { headers } from "next/headers";
+import { req, str } from "@/lib/form";
 import { dueNow } from "@/lib/invoices";
+import { invoiceFromQuote, quoteAgreement } from "@/lib/quotes";
+import { sendInvoiceEmail } from "@/lib/invoiceEmail";
+import { notifyStudio } from "@/lib/email";
 import { appUrl, stripe } from "@/lib/stripe";
 
+/**
+ * The client accepts or declines a quote. Accepting records the name they typed and the terms they
+ * agreed to; then, unless the studio turned it off, the invoice is created and emailed right away.
+ */
 export async function respondToQuote(fd: FormData) {
   const token = req(fd, "token");
   const accept = fd.get("decision") === "accept";
-  const q = await db.quote.findUnique({ where: { publicToken: token } });
+  const q = await db.quote.findUnique({ where: { publicToken: token }, include: { studio: true, contact: true } });
   if (!q || !["SENT", "DRAFT"].includes(q.status)) return;
   if (q.validUntil && q.validUntil < new Date() && accept) throw new Error("This quote has expired. Please contact the studio.");
-  await db.quote.update({ where: { id: q.id }, data: accept ? { status: "ACCEPTED", acceptedAt: new Date() } : { status: "DECLINED" } });
-  await logActivity({ studioId: q.studioId, entityType: "quote", entityId: q.id, action: accept ? "accepted" : "declined", summary: `Client ${accept ? "accepted" : "declined"} quote ${q.number}` });
+  const agreed = quoteAgreement(q.terms, q.studio.policies);
+  const name = str(fd, "acceptedName");
+  if (accept && !name) throw new Error("Please type your name to accept.");
+  if (accept && agreed && fd.get("agree") === null) throw new Error("Please tick the box to agree to the terms.");
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  await db.quote.update({
+    where: { id: q.id },
+    data: accept ? { status: "ACCEPTED", acceptedAt: new Date(), acceptedName: name, acceptedTerms: agreed, acceptedIp: ip } : { status: "DECLINED" },
+  });
+  const who = name ?? (q.contact ? fullName(q.contact) : "The client");
+  await logActivity({ studioId: q.studioId, entityType: "quote", entityId: q.id, action: accept ? "accepted" : "declined", summary: accept ? `${who} accepted quote ${q.number}` : `Client declined quote ${q.number}` });
   const admins = await db.user.findMany({ where: { studioId: q.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
   await db.notification.createMany({ data: admins.map((u) => ({ studioId: q.studioId, userId: u.id, title: `Quote ${q.number} ${accept ? "accepted" : "declined"}`, href: `/quotes/${q.id}` })) });
+
+  let invoiceNote = "";
+  if (accept && q.studio.autoInvoiceOnAccept) {
+    const { invoice, created } = await invoiceFromQuote(q.id);
+    if (created) await logActivity({ studioId: q.studioId, entityType: "invoice", entityId: invoice.id, action: "created", summary: `Invoice ${invoice.number} created automatically from accepted quote ${q.number}` });
+    const r = await sendInvoiceEmail(invoice.id);
+    invoiceNote = `\n\nInvoice ${invoice.number} was created${r.sent ? ` and emailed to ${r.to}` : `, but not emailed (${r.error})`}:\n${appUrl()}/invoices/${invoice.id}`;
+  }
+  await notifyStudio(
+    q.studioId,
+    `Quote ${q.number} ${accept ? "accepted" : "declined"}`,
+    `${accept ? `${who} accepted` : `${q.contact ? fullName(q.contact) : "The client"} declined`} quote ${q.number}.${invoiceNote}\n\n${appUrl()}/quotes/${q.id}`,
+  );
   revalidatePath(`/q/${token}`);
 }
 

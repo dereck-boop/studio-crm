@@ -1,14 +1,19 @@
 import { addDays } from "date-fns";
 import { db } from "@/lib/db";
-import { emailBooking } from "@/lib/bookingEmails";
-import { sendEmail } from "@/lib/email";
-import { fmtDate, fmtTime, inTz } from "@/lib/format";
+import { bookingClient, emailBooking } from "@/lib/bookingEmails";
+import { notifyStudio, sendEmail, sendTemplate } from "@/lib/email";
+import { fmtDate, fmtTime, fullName, inTz, money } from "@/lib/format";
+import { balance } from "@/lib/invoices";
+import { reminderToday } from "@/lib/reminders";
+import { fromRows, totals } from "@/lib/money";
+import { clientPageUrl } from "@/lib/clientPage";
 import { appUrl } from "@/lib/stripe";
 
 /**
  * Daily job (Vercel Cron, see vercel.json): emails clients a reminder for tomorrow's confirmed
- * sessions and emails each team member their to-do reminders that are due. Safe to run more than
- * once a day: reminderSentAt stops repeats.
+ * sessions, payment reminders for unpaid invoices, one follow-up on unanswered quotes and a thank-you
+ * after yesterday's sessions; tells the studio about finished sessions not invoiced yet; and emails
+ * each team member their due to-do reminders. Safe to run more than once a day: sent-at stamps stop repeats.
  */
 export const dynamic = "force-dynamic";
 
@@ -62,5 +67,103 @@ export async function GET(req: Request) {
     }
   }
 
-  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests });
+  const billing = await billingReminders();
+  const sessions = await sessionFollowUps(today);
+
+  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions });
+}
+
+/** Payment reminders (before due, on the due date, then every few days overdue) and quote follow-ups. */
+async function billingReminders() {
+  const now = new Date();
+  const invoices = await db.invoice.findMany({
+    where: { status: { in: ["SENT", "PARTIAL"] }, remindersPaused: false, dueDate: { not: null }, sentAt: { not: null }, contact: { email: { not: null } } },
+    include: { contact: true, studio: true },
+  });
+  let invoiceReminders = 0;
+  for (const inv of invoices) {
+    const r = reminderToday(inv, inv.studio, now);
+    if (!r) continue;
+    const res = await sendTemplate({
+      studioId: inv.studioId,
+      key: r.kind === "overdue" ? "invoice_overdue" : "invoice_reminder",
+      to: inv.contact!.email,
+      entity: { type: "invoice", id: inv.id },
+      vars: {
+        client_name: inv.contact!.firstName,
+        number: inv.number,
+        amount: money(balance(inv)),
+        due_date: fmtDate(inv.dueDate),
+        when: r.kind === "due" ? "today" : `in ${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"}`,
+        days_late: String(r.daysLate),
+        link: `${appUrl()}/i/${inv.publicToken}`,
+        client_page: await clientPageUrl(inv.contactId),
+      },
+    });
+    // Count it even if the template is turned off, so a turned-off email isn't retried every morning.
+    if (res.sent || res.error === "Template is turned off") {
+      await db.invoice.update({ where: { id: inv.id }, data: { lastReminderAt: now, reminderCount: { increment: 1 } } });
+      if (res.sent) invoiceReminders++;
+    }
+  }
+
+  // One follow-up per quote: 3 days before it expires, or 5 days after sending if it never expires.
+  const quotes = await db.quote.findMany({
+    where: {
+      status: "SENT",
+      reminderSentAt: null,
+      sentAt: { not: null, lt: new Date(now.getTime() - 2 * 864e5) },
+      contact: { email: { not: null } },
+      OR: [{ validUntil: { gt: now, lt: new Date(now.getTime() + 3 * 864e5) } }, { validUntil: null, sentAt: { lt: new Date(now.getTime() - 5 * 864e5) } }],
+    },
+    include: { contact: true, items: true },
+  });
+  let quoteReminders = 0;
+  for (const q of quotes) {
+    const res = await sendTemplate({
+      studioId: q.studioId,
+      key: "quote_reminder",
+      to: q.contact!.email,
+      entity: { type: "quote", id: q.id },
+      vars: { client_name: q.contact!.firstName, number: q.number, total: money(totals(fromRows(q.items), Number(q.taxRate), q.discount).total), valid_until: fmtDate(q.validUntil), link: `${appUrl()}/q/${q.publicToken}` },
+    });
+    await db.quote.update({ where: { id: q.id }, data: { reminderSentAt: now } });
+    if (res.sent) quoteReminders++;
+  }
+  return { invoiceReminders, quoteReminders };
+}
+
+/** Thank-you emails for yesterday's sessions, and a note to the studio about any not invoiced yet. */
+async function sessionFollowUps(today: Date) {
+  const yesterday = addDays(today, -1);
+  const sessions = await db.booking.findMany({
+    where: { status: { in: ["CONFIRMED", "COMPLETED"] }, endsAt: { gte: yesterday, lt: today } },
+    include: { contact: true, room: true, studio: true, project: { include: { invoices: { where: { status: { not: "VOID" } }, select: { createdAt: true } } } } },
+    orderBy: { startsAt: "asc" },
+  });
+  let followUps = 0;
+  const unbilled = new Map<string, typeof sessions>();
+  for (const b of sessions) {
+    if (!b.followUpSentAt) {
+      const client = bookingClient(b);
+      const res = await sendTemplate({
+        studioId: b.studioId,
+        key: "session_followup",
+        to: client.email,
+        entity: { type: "booking", id: b.id },
+        vars: { client_name: client.name, room: b.room.name, date: fmtDate(b.startsAt), booking_link: `${appUrl()}/book/${b.studio.slug}`, client_page: await clientPageUrl(b.contactId) },
+      });
+      await db.booking.update({ where: { id: b.id }, data: { followUpSentAt: new Date() } });
+      if (res.sent) followUps++;
+    }
+    // Billed on its own invoice, or its project was invoiced after the session started: nothing to flag.
+    if (!b.contactId && !b.requestEmail) continue; // internal time (maintenance, own projects)
+    const billed = b.invoiceId || b.project?.invoices.some((i) => i.createdAt >= b.startsAt);
+    if (!billed) unbilled.set(b.studioId, [...(unbilled.get(b.studioId) ?? []), b]);
+  }
+  for (const [studioId, list] of unbilled) {
+    const lines = list.map((b) => `• ${b.title} (${b.room.name}${b.contact ? `, ${fullName(b.contact)}` : ""}): ${appUrl()}/bookings/${b.id}`);
+    await notifyStudio(studioId, `${list.length} session${list.length > 1 ? "s" : ""} from yesterday not invoiced yet`, `These finished yesterday and aren't on an invoice yet. Open one and click "Create invoice for this session":\n\n${lines.join("\n")}`);
+  }
+  return { sessionFollowUps: followUps, unbilledSessions: [...unbilled.values()].reduce((n, l) => n + l.length, 0) };
 }

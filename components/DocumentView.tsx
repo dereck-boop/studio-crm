@@ -1,9 +1,9 @@
 import type { Contact, Studio } from "@prisma/client";
-import { fmtDate, fullName, money } from "@/lib/format";
+import { fmtDate, fullName, money, titleCase } from "@/lib/format";
 import { totals, type LineItem } from "@/lib/money";
 
 /** Printable quote / invoice body, used in the app and on the public client pages. */
-export function DocumentView({ kind, studio, number, contact, issueDate, secondDate, items, taxRate, discount, notes, terms, amountPaid }: {
+export function DocumentView({ kind, studio, number, contact, issueDate, secondDate, items, taxRate, discount, notes, terms, amountPaid, payments }: {
   kind: "Quote" | "Invoice";
   studio: Studio;
   number: string;
@@ -16,12 +16,16 @@ export function DocumentView({ kind, studio, number, contact, issueDate, secondD
   notes: string | null;
   terms: string | null;
   amountPaid?: number;
+  /** Shown as a payment history under the totals (client page and in-app preview). */
+  payments?: { receivedAt: Date; method: string; amount: number; refundedAmount: number }[];
 }) {
   const t = totals(items, taxRate, discount);
   return (
     <div className="text-sm text-gray-800">
       <div className="flex flex-wrap justify-between gap-6">
         <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {studio.logoUrl && <img src={studio.logoUrl} alt="" className="mb-2 max-h-16 max-w-[200px] object-contain" />}
           <div className="text-xl font-bold text-brand-600">{studio.name}</div>
           <div className="mt-1 whitespace-pre-line text-gray-500">{[studio.address, studio.email, studio.phone].filter(Boolean).join("\n")}</div>
         </div>
@@ -70,10 +74,25 @@ export function DocumentView({ kind, studio, number, contact, issueDate, secondD
           </>
         )}
       </div>
-      {(notes || terms) && (
+      {payments && payments.length > 0 && (
+        <div className="mt-6">
+          <div className="label">Payment history</div>
+          <ul className="divide-y divide-gray-100">
+            {payments.map((p, i) => (
+              <li key={i} className="flex justify-between py-1.5 tabular-nums">
+                <span>{fmtDate(p.receivedAt)} · {p.method === "STRIPE" ? "Card" : titleCase(p.method)}</span>
+                <span>{money(p.amount)}{p.refundedAmount > 0 && <span className="ml-2 text-amber-700">({money(p.refundedAmount)} refunded)</span>}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(notes || terms || (kind === "Invoice" && studio.paymentInstructions) || studio.policies) && (
         <div className="mt-8 grid gap-6 sm:grid-cols-2">
           {notes && <div><div className="label">Notes</div><p className="whitespace-pre-wrap">{notes}</p></div>}
           {terms && <div><div className="label">Terms</div><p className="whitespace-pre-wrap">{terms}</p></div>}
+          {kind === "Invoice" && studio.paymentInstructions && <div><div className="label">Other ways to pay</div><p className="whitespace-pre-wrap">{studio.paymentInstructions}</p></div>}
+          {studio.policies && <div><div className="label">Studio policies</div><p className="whitespace-pre-wrap">{studio.policies}</p></div>}
         </div>
       )}
     </div>

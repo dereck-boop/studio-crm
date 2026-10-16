@@ -14,7 +14,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       <PageHeader title="New quote" />
       <Card>
         <FinanceForm kind="quote" action={createQuote} opts={opts} submit="Create quote"
-          values={{ contactId: sp.contactId, projectId: sp.projectId, date: toDateInput(new Date(Date.now() + 30 * 864e5)), taxRate: opts.defaultTax, discount: "", items: [] }} />
+          values={{ contactId: sp.contactId, projectId: sp.projectId, date: toDateInput(new Date(Date.now() + 30 * 864e5)), terms: user.studio.quoteTerms, taxRate: opts.defaultTax, discount: "", items: [] }} />
       </Card>
     </>
   );
