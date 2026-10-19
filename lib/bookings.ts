@@ -1,9 +1,10 @@
 import { db } from "./db";
 import { fmtDateTime, inTz } from "./format";
+import { closedBetween, eventWhen } from "./events";
 
 const INACTIVE = ["CANCELLED", "DECLINED"] as const;
 
-/** Bookings that overlap [start, end) in the same room or with the same engineer. */
+/** Bookings that overlap [start, end) in the same room or with the same engineer, and closed days on Events. */
 export async function findConflicts(opts: {
   studioId: string;
   roomId: string;
@@ -24,11 +25,15 @@ export async function findConflicts(opts: {
     },
     include: { room: true, engineer: true },
   });
-  return conflicts.map((c) =>
-    c.roomId === opts.roomId
-      ? `${c.room.name} is booked ${fmtDateTime(c.startsAt)} (“${c.title}”)`
-      : `${c.engineer?.name} is engineering “${c.title}” at ${fmtDateTime(c.startsAt)}`,
-  );
+  const closed = await closedBetween(opts.studioId, opts.startsAt, opts.endsAt);
+  return [
+    ...closed.map((e) => `The studio is closed ${eventWhen(e)} (“${e.title}” on Events)`),
+    ...conflicts.map((c) =>
+      c.roomId === opts.roomId
+        ? `${c.room.name} is booked ${fmtDateTime(c.startsAt)} (“${c.title}”)`
+        : `${c.engineer?.name} is engineering “${c.title}” at ${fmtDateTime(c.startsAt)}`,
+    ),
+  ];
 }
 
 /** Expand a simple repeat rule into occurrence start times, keeping the studio wall-clock time across DST. */

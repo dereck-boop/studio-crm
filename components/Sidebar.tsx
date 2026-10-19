@@ -65,7 +65,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
   { title: "Settings", collapsible: true, items: [{ href: "/settings", label: "Studio Settings", icon: Settings }] },
 ];
 
-export function Sidebar({ studio, user }: { studio: string; user: { name: string; role: string } }) {
+export function Sidebar({ studio, user, unread }: { studio: string; user: { name: string; role: string }; unread: number }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -120,7 +120,7 @@ export function Sidebar({ studio, user }: { studio: string; user: { name: string
           <div className="text-base font-bold tracking-wide text-brand-500">{studio.toUpperCase()}</div>
           <div className="text-[10px] uppercase tracking-widest text-gray-500">studio crm</div>
         </div>
-        <Bell className="h-4 w-4 text-gray-400" />
+        <BellLink unread={unread} onClick={() => setOpen(false)} />
       </div>
       {nav}
       <div className="flex items-center gap-3 border-t border-white/10 px-4 py-3">
@@ -144,6 +144,7 @@ export function Sidebar({ studio, user }: { studio: string; user: { name: string
     <>
       <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 py-3 lg:hidden">
         <span className="font-bold tracking-wide text-brand-500">{studio.toUpperCase()}</span>
+        <span className="ml-auto mr-4"><BellLink unread={unread} /></span>
         <button onClick={() => setOpen(true)} className="text-gray-300" aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </button>
@@ -158,5 +159,16 @@ export function Sidebar({ studio, user }: { studio: string; user: { name: string
         </div>
       )}
     </>
+  );
+}
+
+function BellLink({ unread, onClick }: { unread: number; onClick?: () => void }) {
+  return (
+    <Link href="/notifications" onClick={onClick} className="relative text-gray-400 hover:text-white" aria-label={unread ? `${unread} new notification${unread === 1 ? "" : "s"}` : "Notifications"}>
+      <Bell className="h-4 w-4" />
+      {unread > 0 && (
+        <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
+      )}
+    </Link>
   );
 }

@@ -1,11 +1,6 @@
-import { requireUser } from "@/lib/auth";
-import { ComingSoon } from "@/components/ui";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  await requireUser();
-  return (
-    <ComingSoon title="Files & Review" phase={2}>
-      Upload mixes and masters to S3-compatible storage, share protected review links where clients leave timestamped comments on a waveform, manage versions, and send large final deliveries.
-    </ComingSoon>
-  );
+// Mix review and delivery live in the studio's own review site (the sidebar links there too).
+export default function Page() {
+  redirect("https://review.quiet.house");
 }

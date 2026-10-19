@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { format, fmtDate, fmtDateTime, inTz, parseLocal } from "@/lib/format";
 import { bookingTone } from "@/lib/status";
+import { eventColor, eventsBetween } from "@/lib/events";
 import { Badge, PageHeader } from "@/components/ui";
 import { RememberView } from "./RememberView";
 import { BookingPageLink } from "@/components/BookingPageLink";
@@ -44,7 +45,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     : addDays(endOfWeek(endOfMonth(months[months.length - 1]!), { weekStartsOn: 1 }), 1);
   const days = view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(first, i)) : [first];
 
-  const [rooms, bookings, requests] = await Promise.all([
+  const [rooms, bookings, requests, events] = await Promise.all([
     db.room.findMany({ where: { studioId: user.studioId, active: true }, orderBy: { sortOrder: "asc" } }),
     db.booking.findMany({
       where: { studioId: user.studioId, startsAt: { lt: rangeEnd }, endsAt: { gt: first }, status: { notIn: ["CANCELLED", "DECLINED"] } },
@@ -52,7 +53,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
       orderBy: { startsAt: "asc" },
     }),
     db.booking.findMany({ where: { studioId: user.studioId, status: "REQUESTED" }, orderBy: { startsAt: "asc" }, include: { room: true } }),
+    eventsBetween(user.studioId, first, rangeEnd),
   ]);
+  const eventsOn = (d: Date) => events.filter((e) => e.startsAt < addDays(d, 1) && e.endsAt > d);
 
   // Day view: one column per room. Week view: one column per day.
   const columns = view === "day"
@@ -125,10 +128,14 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
       {view === "month" || view === "3month" ? (
         <div className="space-y-4">
           {months.map((m) => (
-            <MonthGrid key={m.toISOString()} month={m} bookings={bookings} today={today} compact={view === "3month"} />
+            <MonthGrid key={m.toISOString()} month={m} bookings={bookings} events={events} today={today} compact={view === "3month"} />
           ))}
         </div>
       ) : (
+        <>
+        {view === "day" && eventsOn(first).length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2">{eventsOn(first).map((e) => <EventChip key={e.id} e={e} />)}</div>
+        )}
         <div className="card overflow-x-auto">
           <div className="grid min-w-[720px]" style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(0, 1fr))` }}>
             <div className="border-b border-gray-200" />
@@ -137,6 +144,16 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                 {view === "week" ? <Link href={`/bookings?view=day&date=${ymd(c.day)}`}>{c.label}</Link> : c.label}
               </div>
             ))}
+            {view === "week" && events.length > 0 && (
+              <>
+                <div className="border-b border-gray-200 pr-2 pt-1 text-right text-[10px] text-gray-400">events</div>
+                {columns.map((c) => (
+                  <div key={c.key} className="min-w-0 space-y-0.5 border-b border-l border-gray-200 p-1">
+                    {eventsOn(c.day).map((e) => <EventChip key={e.id} e={e} />)}
+                  </div>
+                ))}
+              </>
+            )}
             <div className="relative">
               {hours.map((h) => (
                 <div key={h} className="pr-2 text-right text-[11px] text-gray-400" style={{ height: HOUR_PX }}>
@@ -177,9 +194,10 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             ))}
           </div>
         </div>
+        </>
       )}
       <p className="mt-3 text-xs text-gray-500">
-        {view === "day" || view === "week" ? "Click an empty slot to book it." : "Hover a day and click + to book it, or click the date to open that day."} Faded blocks are holds or requests. <Badge tone={bookingTone.CONFIRMED}>Confirmed</Badge>
+        {view === "day" || view === "week" ? "Click an empty slot to book it." : "Hover a day and click + to book it, or click the date to open that day."} Faded blocks are holds or requests. Rounded chips are <Link href="/events" className="link">events</Link>. <Badge tone={bookingTone.CONFIRMED}>Confirmed</Badge>
       </p>
     </>
   );
@@ -196,7 +214,7 @@ type CalBooking = {
 };
 
 /** One month as a Mon–Sun grid. Each day lists its bookings; the date opens that day. */
-function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings: CalBooking[]; today: string; compact: boolean }) {
+function MonthGrid({ month, bookings, events, today, compact }: { month: Date; bookings: CalBooking[]; events: CalEvent[]; today: string; compact: boolean }) {
   const ymd = (d: Date) => format(d, "yyyy-MM-dd");
   const end = endOfWeek(endOfMonth(month), { weekStartsOn: 1 });
   const cells: Date[] = [];
@@ -220,6 +238,7 @@ function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings:
           const dayEnd = addDays(d, 1);
           // In the 3-month view the spill-over days belong to the next/previous grid, so leave them empty there.
           const items = compact && !inMonth ? [] : bookings.filter((b) => b.startsAt < dayEnd && b.endsAt > d);
+          const dayEvents = compact && !inMonth ? [] : events.filter((e) => e.startsAt < dayEnd && e.endsAt > d);
           return (
             <div key={key} className={`group min-w-0 border-b border-gray-100 p-1 ${i % 7 ? "border-l" : ""} ${compact ? "min-h-16" : "min-h-28"} ${inMonth ? "" : "bg-gray-50/70"}`}>
               <div className="flex items-center justify-between">
@@ -229,7 +248,8 @@ function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings:
                 <Link href={`/bookings/new?start=${key}T10:00`} className="rounded px-1.5 text-sm leading-5 text-gray-400 opacity-0 hover:bg-brand-50 hover:text-brand-700 group-hover:opacity-100 focus:opacity-100" aria-label={`New booking on ${key}`}>+</Link>
               </div>
               <div className="mt-0.5 space-y-0.5">
-                {items.slice(0, max).map((b) => (
+                {dayEvents.map((e) => <EventChip key={e.id} e={e} />)}
+                {items.slice(0, Math.max(1, max - dayEvents.length)).map((b) => (
                   <Link
                     key={b.id}
                     href={`/bookings/${b.id}`}
@@ -241,8 +261,8 @@ function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings:
                     {b.title}
                   </Link>
                 ))}
-                {items.length > max && (
-                  <Link href={`/bookings?view=day&date=${key}`} className="block px-1 text-[11px] text-gray-500 hover:text-brand-700">+{items.length - max} more</Link>
+                {items.length > Math.max(1, max - dayEvents.length) && (
+                  <Link href={`/bookings?view=day&date=${key}`} className="block px-1 text-[11px] text-gray-500 hover:text-brand-700">+{items.length - Math.max(1, max - dayEvents.length)} more</Link>
                 )}
               </div>
             </div>
@@ -250,6 +270,24 @@ function MonthGrid({ month, bookings, today, compact }: { month: Date; bookings:
         })}
       </div>
     </div>
+  );
+}
+
+type CalEvent = { id: string; title: string; kind: string; startsAt: Date; endsAt: Date; allDay: boolean; closed: boolean };
+
+/** An event on the calendar: outlined in its kind's color, so it reads differently from bookings. */
+function EventChip({ e }: { e: CalEvent }) {
+  const color = eventColor(e.kind);
+  return (
+    <Link
+      href={`/events/${e.id}`}
+      title={`${e.kind}: ${e.title}${e.closed ? " (studio closed)" : ""}`}
+      className="block truncate rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight hover:opacity-80"
+      style={{ borderColor: color, color, background: `${color}14` }}
+    >
+      {!e.allDay && <span className="opacity-80">{format(e.startsAt, "h:mma").toLowerCase()} </span>}
+      {e.closed && "Closed: "}{e.title}
+    </Link>
   );
 }
 

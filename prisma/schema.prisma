@@ -24,6 +24,7 @@ model Studio {
   phone               String?
   address             String?
   logoUrl             String?
+  calendarToken       String?  @unique // secret for the calendar feed at /cal/<token>; reset to revoke
   invoicePrefix       String   @default("INV-")
   quotePrefix         String   @default("Q-")
   nextInvoiceNo       Int      @default(1001)
@@ -269,16 +270,20 @@ model Event {
   studioId  String
   studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
   title     String
-  kind      String   @default("Meeting") // Meeting, Showcase, Release, Holiday…
+  kind      String   @default("Meeting") // see EVENT_KINDS in lib/events.ts
   startsAt  DateTime
-  endsAt    DateTime
+  endsAt    DateTime // exclusive; all-day events end at midnight after their last day
   allDay    Boolean  @default(false)
+  closed    Boolean  @default(false) // studio closed: online booking requests are refused on these days
   location  String?
   notes     String?
+  projectId String? // e.g. the record a release date belongs to
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([studioId, startsAt])
+  @@index([projectId])
 }
 
 // ─── Studio: rooms, bookings, projects, tasks ─────────────────────
@@ -439,6 +444,7 @@ model Project {
   deliveries  Delivery[]
   tracks      Track[]
   noteLog     Note[]
+  events      Event[]
 
   @@index([studioId, status])
 }

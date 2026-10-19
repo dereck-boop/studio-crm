@@ -9,6 +9,7 @@ import { NotesPanel } from "@/components/NotesPanel";
 import { ProjectForm } from "@/components/ProjectForm";
 import { TasksPanel } from "@/components/TasksPanel";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { eventColor, eventWhen } from "@/lib/events";
 import {
   addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
@@ -29,6 +30,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       invoices: { orderBy: { issueDate: "desc" } },
       quotes: { orderBy: { issueDate: "desc" } },
       timeEntries: { select: { startedAt: true, endedAt: true } },
+      events: { orderBy: { startsAt: "asc" } },
     },
   });
   if (!p) notFound();
@@ -133,6 +135,19 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   <li key={b.id} className="flex justify-between py-2 text-sm">
                     <Link href={`/bookings/${b.id}`} className="link">{fmtDateTime(b.startsAt)} · {b.room.name}</Link>
                     <Badge tone={bookingTone[b.status]}>{b.status}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Release dates & events" actions={<Link href={`/events?projectId=${id}&kind=Release`} className="text-sm link">+ Add</Link>}>
+            {p.events.length === 0 ? <p className="text-sm text-gray-500">No release date or events yet.</p> : (
+              <ul className="divide-y divide-gray-100">
+                {p.events.map((e) => (
+                  <li key={e.id} className="flex items-center gap-2 py-2 text-sm">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: eventColor(e.kind) }} />
+                    <Link href={`/events/${e.id}`} className="link">{e.title}</Link>
+                    <span className="ml-auto text-gray-500">{e.kind} · {eventWhen(e)}</span>
                   </li>
                 ))}
               </ul>
