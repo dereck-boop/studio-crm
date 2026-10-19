@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import type { BookingResult } from "@/app/(app)/bookings/actions";
-import { ClientSelect } from "./ClientSelect";
+import { ClientSelect, type NewClientPrefill } from "./ClientSelect";
 
 type Opt = { value: string; label: string };
 export type BookingDefaults = {
@@ -9,12 +9,14 @@ export type BookingDefaults = {
   engineerId?: string | null; status?: string; startsAt?: string; endsAt?: string; rate?: string; depositAmount?: string; notes?: string | null;
 };
 
-export function BookingForm({ action, defaults, rooms, types, contacts, projects, engineers, statuses, allowRepeat, submit }: {
+export function BookingForm({ action, defaults, rooms, types, contacts, projects, engineers, statuses, allowRepeat, submit, newClient }: {
   action: (prev: BookingResult, fd: FormData) => Promise<BookingResult>;
   defaults: BookingDefaults;
   rooms: Opt[]; types: Opt[]; contacts: Opt[]; projects: Opt[]; engineers: Opt[]; statuses: string[];
   allowRepeat?: boolean;
   submit: string;
+  /** Starting details for "+ New client" (an online request's name, email and phone). */
+  newClient?: NewClientPrefill;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   // After an error or conflict React resets the form, so refill it with what was submitted.
@@ -34,7 +36,7 @@ export function BookingForm({ action, defaults, rooms, types, contacts, projects
       <label><span className="label">Session type</span>{sel("typeId", types, v.typeId, "—")}</label>
       <label><span className="label">Starts</span><input name="startsAt" type="datetime-local" required defaultValue={v.startsAt} className="input" /></label>
       <label><span className="label">Ends</span><input name="endsAt" type="datetime-local" required defaultValue={v.endsAt} className="input" /></label>
-      <ClientSelect name="contactId" options={contacts} defaultValue={v.contactId} values={state?.values} />
+      <ClientSelect name="contactId" options={contacts} defaultValue={v.contactId} values={state?.values} prefill={newClient} />
       <label><span className="label">Project</span>{sel("projectId", projects, v.projectId, "—")}</label>
       <label><span className="label">Engineer</span>{sel("engineerId", engineers, v.engineerId, "Unassigned")}</label>
       <label><span className="label">Status</span>{sel("status", statuses.map((s) => ({ value: s, label: s.charAt(0) + s.slice(1).toLowerCase() })), v.status ?? "HOLD")}</label>

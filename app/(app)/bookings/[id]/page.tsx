@@ -68,6 +68,13 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               {...opts}
               statuses={BOOKING_STATUSES}
               submit="Save changes"
+              newClient={b.requestEmail ? {
+                firstName: b.requestFirstName ?? b.requestName?.split(" ")[0],
+                lastName: b.requestFirstName ? b.requestLastName : b.requestName?.split(" ").slice(1).join(" "),
+                email: b.requestEmail,
+                phone: b.requestPhone,
+                notes: [b.requestArtist && `Artist / project: ${b.requestArtist}`, b.requestSocial && `Social: ${b.requestSocial}`].filter(Boolean).join("\n"),
+              } : undefined}
               defaults={{
                 id: b.id, title: b.title, roomId: b.roomId, typeId: b.typeId, contactId: b.contactId, projectId: b.projectId, engineerId: b.engineerId,
                 status: b.status, startsAt: toLocalInput(b.startsAt), endsAt: toLocalInput(b.endsAt), rate: centsStr(b.rate), depositAmount: centsStr(b.depositAmount), notes: b.notes,

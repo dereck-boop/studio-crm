@@ -18,7 +18,7 @@ export async function resolveClient(fd: FormData, studioId: string, name: string
     if (existing) return existing.id;
   }
   const c = await db.contact.create({
-    data: { studioId, firstName, lastName: str(fd, `${name}_lastName`), email, phone: str(fd, `${name}_phone`) },
+    data: { studioId, firstName, lastName: str(fd, `${name}_lastName`), email, phone: str(fd, `${name}_phone`), notes: str(fd, `${name}_notes`) },
   });
   return c.id;
 }
