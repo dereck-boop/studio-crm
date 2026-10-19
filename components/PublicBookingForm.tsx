@@ -4,35 +4,79 @@ import { requestBooking } from "@/app/book/[slug]/actions";
 
 type Opt = { value: string; label: string };
 
-export function PublicBookingForm({ slug, rooms, services, today }: { slug: string; rooms: Opt[]; services: Opt[]; today: string }) {
+function Field({ label, optional, wide, children }: { label: string; optional?: boolean; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <label className={wide ? "sm:col-span-2" : undefined}>
+      <span className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-gray-700">
+        {label}
+        {optional && <span className="text-xs font-normal text-gray-400">Optional</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="grid gap-4 sm:grid-cols-2">
+      <legend className="mb-4 flex w-full items-center gap-3 text-xs font-semibold uppercase tracking-[0.15em] text-brand-700">
+        {title}
+        <span className="h-px flex-1 bg-gray-100" />
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+
+const input = "w-full rounded-lg border border-gray-200 bg-gray-50/60 px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-100";
+
+export function PublicBookingForm({ slug, rooms, services, today }: { slug: string; rooms: Opt[]; services: string[]; today: string }) {
   const [state, action, pending] = useActionState(requestBooking, null);
   if (state?.ok) {
     return (
-      <div className="rounded-lg bg-brand-50 p-6 text-center">
-        <p className="text-lg font-semibold text-brand-700">Request received!</p>
-        <p className="mt-1 text-sm text-gray-600">We&apos;ll confirm your day and session details by email shortly.</p>
+      <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-600">✓</span>
+        <p className="mt-4 text-xl font-semibold">Request received</p>
+        <p className="mt-2 max-w-xs text-sm text-gray-500">Thanks! We&apos;ll confirm your day and session details by email shortly.</p>
       </div>
     );
   }
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2">
+    <form action={action} className="space-y-8">
       <input type="hidden" name="slug" value={slug} />
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-      {services.length > 0 && (
-        <label className="sm:col-span-2"><span className="label">Package</span>
-          <select name="serviceId" className="input"><option value="">Choose a package…</option>{services.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
-        </label>
-      )}
-      <label><span className="label">Studio</span>
-        <select name="roomId" required className="input">{rooms.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
-      </label>
-      <label><span className="label">Preferred day</span><input name="date" type="date" min={today} required className="input" /></label>
-      <label><span className="label">Your name</span><input name="name" required className="input" /></label>
-      <label><span className="label">Email</span><input name="email" type="email" required className="input" /></label>
-      <label className="sm:col-span-2"><span className="label">Phone</span><input name="phone" className="input" /></label>
-      <label className="sm:col-span-2"><span className="label">Tell us about your project</span><textarea name="notes" rows={4} className="input" /></label>
-      {state?.error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{state.error}</p>}
-      <div className="sm:col-span-2"><button className="btn-primary w-full" disabled={pending}>{pending ? "Sending…" : "Request this session"}</button></div>
+      <Section title="About you">
+        <Field label="First name"><input name="firstName" required autoComplete="given-name" className={input} /></Field>
+        <Field label="Last name"><input name="lastName" required autoComplete="family-name" className={input} /></Field>
+        <Field label="Email"><input name="email" type="email" required autoComplete="email" className={input} /></Field>
+        <Field label="Phone number" optional><input name="phone" type="tel" autoComplete="tel" className={input} /></Field>
+      </Section>
+      <Section title="Your project">
+        <Field label="Artist / band / project name" wide><input name="artist" required className={input} /></Field>
+        <Field label="Instagram / social media link" wide><input name="social" required placeholder="@yourname or a link" className={input} /></Field>
+        <Field label="Service requested">
+          <select name="service" required defaultValue="" className={input}>
+            <option value="" disabled>Choose a service…</option>
+            {services.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Field>
+        <Field label="Preferred day"><input name="date" type="date" min={today} required className={input} /></Field>
+        {rooms.length > 1 ? (
+          <Field label="Studio" wide>
+            <select name="roomId" required className={input}>{rooms.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
+          </Field>
+        ) : (
+          <input type="hidden" name="roomId" value={rooms[0]?.value ?? ""} />
+        )}
+        <Field label="Message" wide><textarea name="notes" rows={4} required placeholder="Tell us about the songs, timeline, references…" className={input} /></Field>
+      </Section>
+      {state?.error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{state.error}</p>}
+      <div className="space-y-3">
+        <button className="btn w-full rounded-lg bg-gray-900 py-3 text-[15px] text-white shadow-sm hover:bg-brand-700" disabled={pending}>
+          {pending ? "Sending…" : "Request this session"}
+        </button>
+        <p className="text-center text-xs text-gray-400">No payment now. We&apos;ll confirm before anything is booked.</p>
+      </div>
     </form>
   );
 }

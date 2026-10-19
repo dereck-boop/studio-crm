@@ -1,31 +1,59 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { format, money } from "@/lib/format";
+import { format } from "@/lib/format";
 import { PublicBookingForm } from "@/components/PublicBookingForm";
+import { REQUEST_SERVICES } from "@/lib/requestServices";
+
+const STEPS = [
+  ["Tell us about your project", "Pick the service you need and a day that works."],
+  ["We check the calendar", "We'll confirm the day and set the session times with you."],
+  ["You get the details", "Everything you need lands in your inbox."],
+];
 
 export default async function BookPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const studio = await db.studio.findUnique({
     where: { slug },
-    include: {
-      rooms: { where: { active: true, onlineBooking: true }, orderBy: { sortOrder: "asc" } },
-      services: { where: { active: true, bookable: true }, orderBy: { name: "asc" } },
-    },
+    include: { rooms: { where: { active: true, onlineBooking: true }, orderBy: { sortOrder: "asc" } } },
   });
   if (!studio) notFound();
   return (
-    <main className="min-h-screen bg-page px-4 py-10">
-      <div className="mx-auto max-w-xl">
-        <h1 className="text-2xl font-semibold">{studio.name}</h1>
-        <p className="mb-6 text-sm text-gray-500">Pick a day for your session. We&apos;ll confirm availability and send the details.</p>
-        <div className="card p-6">
+    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#e4efec,_#f3f4f6_60%)] px-4 py-8 sm:py-16">
+      <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl bg-white shadow-xl shadow-gray-900/5 ring-1 ring-gray-900/5 lg:grid-cols-[2fr_3fr]">
+        <aside className="relative flex flex-col gap-8 overflow-hidden bg-side px-7 py-9 text-white sm:px-10 lg:py-12">
+          <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
+          <div className="relative">
+            {studio.logoUrl && <img src={studio.logoUrl} alt="" className="mb-5 max-h-12 max-w-[180px] object-contain" />}
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-brand-100/70">Book a session</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">{studio.name}</h1>
+            <p className="mt-3 text-sm leading-relaxed text-gray-300">Pick a day and tell us what you&apos;re working on. We&apos;ll confirm availability and send the details.</p>
+          </div>
+          <ol className="relative hidden space-y-5 sm:block">
+            {STEPS.map(([title, body], i) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-xs font-medium text-brand-100">{i + 1}</span>
+                <div>
+                  <p className="text-sm font-medium">{title}</p>
+                  <p className="mt-0.5 text-sm text-gray-400">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {(studio.address || studio.email) && (
+            <div className="relative mt-auto hidden space-y-1 border-t border-white/10 pt-6 text-sm text-gray-400 lg:block">
+              {studio.address && <p className="whitespace-pre-line">{studio.address}</p>}
+              {studio.email && <a href={`mailto:${studio.email}`} className="hover:text-white">{studio.email}</a>}
+            </div>
+          )}
+        </aside>
+        <section className="px-7 py-9 sm:px-10 lg:py-12">
           <PublicBookingForm
             slug={slug}
             today={format(new Date(), "yyyy-MM-dd")}
             rooms={studio.rooms.map((r) => ({ value: r.id, label: r.name }))}
-            services={studio.services.map((s) => ({ value: s.id, label: s.unit === "hour" ? s.name : `${s.name} · ${money(s.unitPrice)}${s.unit === "flat" ? "" : `/${s.unit}`}` }))}
+            services={[...REQUEST_SERVICES]}
           />
-        </div>
+        </section>
       </div>
     </main>
   );

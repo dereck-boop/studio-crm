@@ -199,12 +199,18 @@ export async function invoiceMilestone(fd: FormData) {
 }
 
 /** The booking's client contact, creating one from the online request details if needed. */
-async function bookingContact(studioId: string, b: { contactId: string | null; requestEmail: string | null; requestName: string | null; requestPhone: string | null }) {
+async function bookingContact(
+  studioId: string,
+  b: { contactId: string | null; requestEmail: string | null; requestName: string | null; requestFirstName: string | null; requestLastName: string | null; requestPhone: string | null; requestArtist: string | null; requestSocial: string | null },
+) {
   if (b.contactId || !b.requestEmail) return b.contactId;
   const existing = await db.contact.findFirst({ where: { studioId, email: b.requestEmail } });
   if (existing) return existing.id;
-  const [firstName, ...rest] = (b.requestName ?? b.requestEmail).split(" ");
-  return (await db.contact.create({ data: { studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: b.requestEmail, phone: b.requestPhone } })).id;
+  const [first, ...rest] = (b.requestName ?? b.requestEmail).split(" ");
+  const notes = [b.requestArtist && `Artist / project: ${b.requestArtist}`, b.requestSocial && `Social: ${b.requestSocial}`].filter(Boolean).join("\n") || null;
+  return (await db.contact.create({
+    data: { studioId, firstName: b.requestFirstName ?? first!, lastName: b.requestFirstName ? b.requestLastName : rest.join(" ") || null, email: b.requestEmail, phone: b.requestPhone, notes },
+  })).id;
 }
 
 /** Create (or open) the deposit invoice for a booking. Ensures the booking has a client contact. */

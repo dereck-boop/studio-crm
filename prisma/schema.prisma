@@ -342,9 +342,14 @@ model Booking {
   engineerId       String?
   engineer         User?          @relation("BookingEngineer", fields: [engineerId], references: [id], onDelete: SetNull)
   // Online booking request details
-  requestName      String?
+  requestName      String? // first + last, for lists and titles
+  requestFirstName String?
+  requestLastName  String?
   requestEmail     String?
   requestPhone     String?
+  requestArtist    String? // artist, band or project name
+  requestSocial    String? // Instagram / social media link
+  requestService   String? // Mastering, Mixing, Recording/Tracking or Consult
   requestNotes     String?
   // Deposit
   rate             Int? // cents, total quoted for the session

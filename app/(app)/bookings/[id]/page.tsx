@@ -53,6 +53,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                 <div><dt className="label">Name</dt><dd>{b.requestName}</dd></div>
                 <div><dt className="label">Email</dt><dd>{b.requestEmail}</dd></div>
                 <div><dt className="label">Phone</dt><dd>{b.requestPhone ?? "—"}</dd></div>
+                {b.requestService && <div><dt className="label">Service requested</dt><dd>{b.requestService}</dd></div>}
+                {b.requestArtist && <div><dt className="label">Artist / project</dt><dd>{b.requestArtist}</dd></div>}
+                {b.requestSocial && <div className="min-w-0"><dt className="label">Social</dt><dd className="truncate"><a className="link" href={b.requestSocial} target="_blank" rel="noreferrer">{b.requestSocial.replace(/^https?:\/\/(www\.)?/, "")}</a></dd></div>}
               </dl>
               {b.service && <p className="mt-3 text-sm">Package: <strong>{b.service.name}</strong></p>}
               {b.timeTbd && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">The client picked {fmtDate(b.startsAt)}. Set the start and end times under Edit booking and save, then confirm.</p>}

@@ -1,6 +1,5 @@
 "use server";
 import { db } from "@/lib/db";
-import { depositFor } from "@/lib/deposits";
 import { closedOn } from "@/lib/events";
 import { logActivity } from "@/lib/activity";
 import { req, str } from "@/lib/form";
@@ -8,6 +7,7 @@ import { emailBooking } from "@/lib/bookingEmails";
 import { notifyStudio } from "@/lib/email";
 import { fmtDate, format, parseLocal } from "@/lib/format";
 import { appUrl } from "@/lib/stripe";
+import { REQUEST_SERVICES, socialUrl } from "@/lib/requestServices";
 
 const startOfToday = () => parseLocal(format(new Date(), "yyyy-MM-dd"))!;
 
@@ -20,38 +20,40 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     if (!studio) return { error: "Studio not found." };
     const room = await db.room.findFirst({ where: { id: req(fd, "roomId", "Room"), studioId: studio.id, active: true, onlineBooking: true } });
     if (!room) return { error: "Please choose a studio." };
-    const service = str(fd, "serviceId")
-      ? await db.service.findFirst({ where: { id: str(fd, "serviceId")!, studioId: studio.id, bookable: true, active: true } })
-      : null;
+    const service = req(fd, "service", "Service requested");
+    if (!(REQUEST_SERVICES as readonly string[]).includes(service)) return { error: "Please choose a service." };
     // Clients pick a day; the studio sets the hours. Hold a placeholder slot until then.
     const day = str(fd, "date");
     const startsAt = day ? parseLocal(`${day}T10:00`) : null;
     if (!startsAt || startsAt < startOfToday()) return { error: "Please choose a day from today on." };
     if (await closedOn(studio.id, startsAt)) return { error: `Sorry, the studio is closed on ${fmtDate(startsAt)}. Please choose another day.` };
-    const endsAt = new Date(startsAt.getTime() + (service?.durationMin ?? 240) * 60_000);
-    const name = req(fd, "name", "Your name");
+    const endsAt = new Date(startsAt.getTime() + 240 * 60_000);
+    const firstName = req(fd, "firstName", "First name");
+    const lastName = req(fd, "lastName", "Last name");
+    const name = `${firstName} ${lastName}`;
     const email = req(fd, "email", "Email").toLowerCase();
-    // Hourly work is priced once the studio sets the hours.
-    const rate = service && service.unit !== "hour" ? service.unitPrice : null;
-    const depositAmount = depositFor({ rate, percent: service?.depositPercent ?? studio.depositPercent, minimum: studio.depositMinimum });
+    const artist = req(fd, "artist", "Artist, band or project name");
+    const social = socialUrl(req(fd, "social", "Instagram / social media link"));
     const contact = await db.contact.findFirst({ where: { studioId: studio.id, email } });
 
     const booking = await db.booking.create({
       data: {
         studioId: studio.id,
         roomId: room.id,
-        serviceId: service?.id,
         status: "REQUESTED",
-        title: `${service?.name ?? "Session"} – ${name}`,
+        title: `${service} – ${artist}`,
         startsAt,
         endsAt,
         contactId: contact?.id,
         requestName: name,
+        requestFirstName: firstName,
+        requestLastName: lastName,
         requestEmail: email,
         requestPhone: str(fd, "phone"),
-        requestNotes: str(fd, "notes"),
-        rate,
-        depositAmount,
+        requestArtist: artist,
+        requestSocial: social,
+        requestService: service,
+        requestNotes: req(fd, "notes", "Message"),
         timeTbd: true,
       },
     });
@@ -64,7 +66,7 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     await notifyStudio(
       studio.id,
       `Booking request: ${name}, ${fmtDate(startsAt)}`,
-      `${name} (${email}${booking.requestPhone ? `, ${booking.requestPhone}` : ""}) requested ${service ? `${service.name} in ` : ""}${room.name} on ${fmtDate(startsAt)}. Set the hours on the booking before confirming.${booking.requestNotes ? `\n\n${booking.requestNotes}` : ""}\n\n${appUrl()}/bookings/${booking.id}`,
+      `${name} (${email}${booking.requestPhone ? `, ${booking.requestPhone}` : ""}) requested ${service} for ${artist} in ${room.name} on ${fmtDate(startsAt)}.\n${social}\n\nSet the hours on the booking before confirming.${booking.requestNotes ? `\n\n${booking.requestNotes}` : ""}\n\n${appUrl()}/bookings/${booking.id}`,
     );
     return { ok: true };
   } catch (e) {
