@@ -10,13 +10,25 @@ const STEPS = [
   ["You get the details", "Everything you need lands in your inbox."],
 ];
 
-export default async function BookPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ embed?: string }> }) {
   const { slug } = await params;
+  const embedded = Boolean((await searchParams).embed);
   const studio = await db.studio.findUnique({
     where: { slug },
     include: { rooms: { where: { active: true, onlineBooking: true }, orderBy: { sortOrder: "asc" } } },
   });
   if (!studio) notFound();
+  const form = (
+    <PublicBookingForm
+      slug={slug}
+      today={format(new Date(), "yyyy-MM-dd")}
+      rooms={studio.rooms.map((r) => ({ value: r.id, label: r.name }))}
+      services={[...REQUEST_SERVICES]}
+      embedded={embedded}
+    />
+  );
+  // Inside an iframe on the studio's own website: just the form, on a transparent background.
+  if (embedded) return <main className="p-1"><style>{"body{background:transparent}"}</style>{form}</main>;
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#e4efec,_#f3f4f6_60%)] px-4 py-8 sm:py-16">
       <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl bg-white shadow-xl shadow-gray-900/5 ring-1 ring-gray-900/5 lg:grid-cols-[2fr_3fr]">
@@ -47,12 +59,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
           )}
         </aside>
         <section className="px-7 py-9 sm:px-10 lg:py-12">
-          <PublicBookingForm
-            slug={slug}
-            today={format(new Date(), "yyyy-MM-dd")}
-            rooms={studio.rooms.map((r) => ({ value: r.id, label: r.name }))}
-            services={[...REQUEST_SERVICES]}
-          />
+          {form}
         </section>
       </div>
     </main>

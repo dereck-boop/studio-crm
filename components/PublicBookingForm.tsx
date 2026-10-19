@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { requestBooking } from "@/app/book/[slug]/actions";
 
 type Opt = { value: string; label: string };
@@ -30,17 +30,35 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const input = "w-full rounded-lg border border-gray-200 bg-gray-50/60 px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-100";
 
-export function PublicBookingForm({ slug, rooms, services, today }: { slug: string; rooms: Opt[]; services: string[]; today: string }) {
+export function PublicBookingForm({ slug, rooms, services, today, embedded }: { slug: string; rooms: Opt[]; services: string[]; today: string; embedded?: boolean }) {
   const [state, action, pending] = useActionState(requestBooking, null);
-  if (state?.ok) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-600">✓</span>
-        <p className="mt-4 text-xl font-semibold">Request received</p>
-        <p className="mt-2 max-w-xs text-sm text-gray-500">Thanks! We&apos;ll confirm your day and session details by email shortly.</p>
-      </div>
-    );
-  }
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Inside an iframe, tell the host page (embed.js) how tall we are so it can resize.
+  useEffect(() => {
+    if (!embedded || !ref.current || window.parent === window) return;
+    // Measure the form itself: the document is never shorter than the frame, so it couldn't shrink.
+    const post = () => window.parent.postMessage({ type: "studio-form-height", height: ref.current!.getBoundingClientRect().bottom }, "*");
+    const ro = new ResizeObserver(post);
+    ro.observe(ref.current);
+    post();
+    return () => ro.disconnect();
+  }, [embedded, state]);
+
+  return <div ref={ref}>{state?.ok ? <Received /> : <Fields slug={slug} rooms={rooms} services={services} today={today} action={action} pending={pending} error={state?.error} />}</div>;
+}
+
+function Received() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-600">✓</span>
+      <p className="mt-4 text-xl font-semibold">Request received</p>
+      <p className="mt-2 max-w-xs text-sm text-gray-500">Thanks! We&apos;ll confirm your day and session details by email shortly.</p>
+    </div>
+  );
+}
+
+function Fields({ slug, rooms, services, today, action, pending, error }: { slug: string; rooms: Opt[]; services: string[]; today: string; action: (fd: FormData) => void; pending: boolean; error?: string }) {
   return (
     <form action={action} className="space-y-8">
       <input type="hidden" name="slug" value={slug} />
@@ -70,7 +88,7 @@ export function PublicBookingForm({ slug, rooms, services, today }: { slug: stri
         )}
         <Field label="Message" wide><textarea name="notes" rows={4} required placeholder="Tell us about the songs, timeline, references…" className={input} /></Field>
       </Section>
-      {state?.error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{state.error}</p>}
+      {error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
       <div className="space-y-3">
         <button className="btn w-full rounded-lg bg-gray-900 py-3 text-[15px] text-white shadow-sm hover:bg-brand-700" disabled={pending}>
           {pending ? "Sending…" : "Request this session"}

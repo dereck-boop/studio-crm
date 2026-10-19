@@ -1,4 +1,4 @@
-// Resizes embedded studio web forms to fit their content.
+// Resizes embedded studio web forms and the booking page to fit their content.
 // Usage: <iframe src=".../f/<studio>/<form>?embed=1" data-studio-form></iframe><script src=".../embed.js" async></script>
 (function () {
   window.addEventListener("message", function (e) {
