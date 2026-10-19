@@ -3,7 +3,9 @@ import { db } from "@/lib/db";
 import { format } from "@/lib/format";
 import { PublicBookingForm } from "@/components/PublicBookingForm";
 import { REQUEST_SERVICES } from "@/lib/requestServices";
-import { StudioLogo } from "@/components/StudioLogo";
+
+// Dereck's logo file, shown exactly as supplied (not the Settings logo, and no background removal).
+const BOOKING_LOGO = "/quiethouse-logo.png";
 
 const STEPS = [
   ["Tell us about your project", "Pick the service you need and a day that works."],
@@ -36,7 +38,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
         <aside className="relative flex flex-col gap-8 overflow-hidden bg-side px-7 py-9 text-white sm:px-10 lg:py-12">
           <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
           <div className="relative">
-            {studio.logoUrl && <StudioLogo src={studio.logoUrl} className="mb-5 h-auto w-[200px] max-w-full" />}
+            <img src={BOOKING_LOGO} alt={studio.name} className="mb-5 h-auto w-[200px] max-w-full" />
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-brand-100/70">Book a session</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">{studio.name}</h1>
             <p className="mt-3 text-sm leading-relaxed text-gray-300">Pick a day and tell us what you&apos;re working on. We&apos;ll confirm availability and send the details.</p>
