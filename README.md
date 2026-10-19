@@ -65,6 +65,12 @@ Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → D
 - **Client page** (`/c/<token>`): one private link per client with upcoming sessions, what's owed and paid, quotes and project progress. Linked from invoice and quote pages; send it from the contact page.
 - **Reports**: who owes what and how late, payments by month and method, top clients and bands, and CSV exports of payments and invoices.
 
+### Events and the calendar feed
+
+- **Events** (CRM → Events): release dates, showcases, meetings, workshops, maintenance and closed days. All-day or timed, one day or several, optionally linked to a project (its page lists them under "Release dates & events"). They show as outlined chips on the Bookings calendar and in the next three weeks on the dashboard.
+- **Closed days**: an event of kind "Closed" (or any event with "Studio is closed" ticked) stops the public booking page taking requests for those days, and staff bookings on them show a conflict you can override.
+- **Calendar feed**: on the Events page an owner or admin clicks **Create calendar address**, then subscribes to it in Google Calendar (Other calendars → From URL) or Apple Calendar. It includes bookings (90 days back, about a year ahead) and events. **New address** revokes the old one.
+
 ## What's built (phase 1)
 
 | Area | Status |
@@ -96,7 +102,10 @@ The database already models every module below; these phases add the screens and
 - File review and delivery stay in the studio's own review site (review.quiet.house), linked from the sidebar
 
 **Phase 3 — run the business**
-- Time tracking (timers, billable hours onto invoices)
-- Equipment: inventory with photos and serials, reserve on bookings with conflict warnings, barcode / phone-camera check in/out, damage log, bill gear
-- Reports (lead sources, revenue by project / month, outstanding balances, room utilization, engineer hours) and a custom report builder
-- Events, in-app notifications, Google Calendar sync
+- ✅ Time tracking: timers per band/artist, manual time, unbilled time onto invoices
+- ✅ Equipment inventory: serials, purchase price and current value, location, status, insurance CSV
+- ✅ Money reports: who owes what and how late, payments by month and method, top clients and bands, CSV exports
+- ✅ Events: release dates, showcases, meetings, workshops and closed days, on the Bookings calendar, dashboard and project pages; closed days block online requests and warn on new bookings
+- ✅ In-app notifications (bell in the sidebar) for booking requests, new leads, quote replies and card payments
+- ✅ Calendar feed: subscribe in Google or Apple Calendar to see bookings and events (read-only, refreshes on the calendar app's schedule)
+- Not built yet: reserving gear on bookings, barcode check in/out, damage log, lead-source / room-utilization / engineer-hours reports, a custom report builder, two-way Google Calendar sync

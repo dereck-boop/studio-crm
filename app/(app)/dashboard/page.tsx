@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ago, fmtTime, format, fullName, inTz, money, parseLocal } from "@/lib/format";
 import { bookingTone } from "@/lib/status";
+import { eventColor, eventsBetween, eventWhen } from "@/lib/events";
 import { RevenueChart, type RevenuePoint } from "@/components/RevenueChart";
 import { Badge, Card } from "@/components/ui";
 import { postMessage } from "./actions";
@@ -25,7 +26,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   todayStart.setHours(0, 0, 0, 0);
   const sid = user.studioId;
 
-  const [active, converted, lost, openInv, pastDue, received, yrPayments, yrInvoices, yrQuotes, today, tasks, messages, activity] = await Promise.all([
+  const [active, converted, lost, openInv, pastDue, received, yrPayments, yrInvoices, yrQuotes, today, tasks, messages, activity, comingUp] = await Promise.all([
     db.lead.count({ where: { studioId: sid, status: { notIn: ["WON", "LOST"] } } }),
     db.lead.count({ where: { studioId: sid, status: "WON", convertedAt: { gte: from } } }),
     db.lead.count({ where: { studioId: sid, status: "LOST", updatedAt: { gte: from } } }),
@@ -43,6 +44,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     db.task.findMany({ where: { studioId: sid, assigneeId: user.id, status: { not: "DONE" } }, orderBy: { dueDate: { sort: "asc", nulls: "last" } }, take: 6 }),
     db.boardMessage.findMany({ where: { studioId: sid }, orderBy: { createdAt: "desc" }, take: 8, include: { user: true } }),
     db.activity.findMany({ where: { studioId: sid }, orderBy: { createdAt: "desc" }, take: 8, include: { user: true } }),
+    eventsBetween(sid, todayStart, addDays(todayStart, 21)),
   ]);
 
   const months: RevenuePoint[] = Array.from({ length: 12 }, (_, m) => ({ month: format(new Date(Date.UTC(year, m, 15)), "MMM"), payments: 0, invoices: 0, quotes: 0 }));
@@ -134,6 +136,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           )}
+          {comingUp.length > 0 && (
+            <div className="mt-4 border-t border-gray-100 pt-3">
+              <div className="mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500">
+                Events, next 3 weeks <Link href="/events" className="normal-case tracking-normal link">All →</Link>
+              </div>
+              <ul className="space-y-1 text-sm">
+                {comingUp.slice(0, 6).map((e) => (
+                  <li key={e.id} className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: eventColor(e.kind) }} />
+                    <Link href={`/events/${e.id}`} className="link">{e.title}</Link>
+                    <span className="text-xs text-gray-500">{eventWhen(e)}{e.closed && " · studio closed"}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
         <Card title="Message board">
           <form action={postMessage} className="mb-4 flex gap-2">
@@ -169,7 +187,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
 const ACTIVITY_ROUTES: Record<string, string> = {
   lead: "leads", contact: "contacts", company: "companies", artist: "artists", project: "projects",
-  booking: "bookings", quote: "quotes", invoice: "invoices",
+  booking: "bookings", quote: "quotes", invoice: "invoices", event: "events",
 };
 
 /** Where a Recent activity line should link, or null when the record type has no page. */

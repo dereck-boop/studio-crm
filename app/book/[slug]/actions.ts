@@ -1,6 +1,7 @@
 "use server";
 import { db } from "@/lib/db";
 import { depositFor } from "@/lib/deposits";
+import { closedOn } from "@/lib/events";
 import { logActivity } from "@/lib/activity";
 import { req, str } from "@/lib/form";
 import { emailBooking } from "@/lib/bookingEmails";
@@ -26,6 +27,7 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     const day = str(fd, "date");
     const startsAt = day ? parseLocal(`${day}T10:00`) : null;
     if (!startsAt || startsAt < startOfToday()) return { error: "Please choose a day from today on." };
+    if (await closedOn(studio.id, startsAt)) return { error: `Sorry, the studio is closed on ${fmtDate(startsAt)}. Please choose another day.` };
     const endsAt = new Date(startsAt.getTime() + (service?.durationMin ?? 240) * 60_000);
     const name = req(fd, "name", "Your name");
     const email = req(fd, "email", "Email").toLowerCase();
