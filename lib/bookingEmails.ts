@@ -4,10 +4,10 @@ import { sendTemplate } from "./email";
 import type { TemplateKey } from "./emailTemplates";
 
 /** Where to reach the client on a booking: its contact, else the online request details. */
-export function bookingClient(b: { contact?: { firstName: string; lastName: string | null; email: string | null } | null; requestName: string | null; requestEmail: string | null }) {
+export function bookingClient(b: { contact?: { firstName: string; lastName: string | null; email: string | null } | null; requestName: string | null; requestFirstName?: string | null; requestEmail: string | null }) {
   return {
     email: b.contact?.email ?? b.requestEmail,
-    name: b.contact ? b.contact.firstName : (b.requestName?.split(" ")[0] ?? ""),
+    name: b.contact ? b.contact.firstName : (b.requestFirstName ?? b.requestName?.split(" ")[0] ?? ""),
     fullName: b.contact ? fullName(b.contact) : (b.requestName ?? ""),
   };
 }
