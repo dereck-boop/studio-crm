@@ -60,7 +60,7 @@ export function EventForm({ values = {}, projects, action, submit, back }: {
       )}
       <Field label="Location" className="sm:col-span-2"><input name="location" defaultValue={values.location ?? ""} placeholder="Studio A, venue, Zoom link…" className="input" /></Field>
       <Field label="Project (optional)" className="sm:col-span-2">
-        <select name="projectId" defaultValue={values.projectId ?? ""} className="input">
+        <select key={values.projectId ?? ""} name="projectId" defaultValue={values.projectId ?? ""} className="input">
           <option value="">—</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>

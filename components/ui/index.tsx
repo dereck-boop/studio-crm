@@ -90,7 +90,8 @@ export function Select({ name, defaultValue, options, placeholder, required }: {
   required?: boolean;
 }) {
   return (
-    <select name={name} defaultValue={defaultValue ?? ""} className="input" required={required}>
+    // Keyed on the saved value so the form reset React 19 does after an action shows what was saved.
+    <select key={defaultValue ?? ""} name={name} defaultValue={defaultValue ?? ""} className="input" required={required}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => (
         <option key={o.value} value={o.value}>

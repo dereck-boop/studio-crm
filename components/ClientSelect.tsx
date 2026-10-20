@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const NEW_CLIENT = "__new";
 
@@ -20,14 +20,30 @@ export function ClientSelect({ name, options, defaultValue, placeholder = "—",
   /** Details to start the new-client fields with, e.g. from an online booking request. */
   prefill?: NewClientPrefill;
 }) {
-  const [value, setValue] = useState(defaultValue ?? "");
-  const isNew = value === NEW_CLIENT;
+  // The select is uncontrolled and keyed on the saved value: React 19 resets a form after its action
+  // runs, and a controlled select (or one whose defaultValue changed) would snap back to "—", so the
+  // next save would wipe the client.
+  const initial = values?.[name] ?? defaultValue ?? "";
+  const [isNew, setIsNew] = useState(initial === NEW_CLIENT);
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setIsNew(initial === NEW_CLIENT);
+  }
+  const ref = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form) return;
+    const onReset = () => setTimeout(() => setIsNew(ref.current?.value === NEW_CLIENT));
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const start = (field: keyof NewClientPrefill) => values?.[`${name}_${field}`] ?? prefill?.[field] ?? undefined;
   return (
     <>
       <label className="block">
         <span className="label">{label}</span>
-        <select name={name} value={value} onChange={(e) => setValue(e.target.value)} className="input">
+        <select key={initial} ref={ref} name={name} defaultValue={initial} onChange={(e) => setIsNew(e.target.value === NEW_CLIENT)} className="input">
           <option value="">{placeholder}</option>
           <option value={NEW_CLIENT}>+ New client…</option>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

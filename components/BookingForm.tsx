@@ -23,7 +23,7 @@ export function BookingForm({ action, defaults, rooms, types, contacts, projects
   const v: Record<string, string | undefined> = Object.fromEntries(Object.entries({ ...defaults, ...(state?.values ?? {}) }).map(([k, x]) => [k, x ?? undefined]));
   const [repeat, setRepeat] = useState("");
   const sel = (name: string, opts: Opt[], value?: string | null, placeholder?: string, required?: boolean) => (
-    <select name={name} defaultValue={value ?? ""} className="input" required={required}>
+    <select key={value ?? ""} name={name} defaultValue={value ?? ""} className="input" required={required}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>

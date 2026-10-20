@@ -31,7 +31,7 @@ export function GearForm({ gear, locations, action, children }: {
       </Field>
       <Field label="Asset tag"><input name="assetTag" defaultValue={gear?.assetTag ?? ""} className="input" /></Field>
       <Field label="Status">
-        <select name="status" defaultValue={gear?.status ?? "AVAILABLE"} className="input">
+        <select key={gear?.status} name="status" defaultValue={gear?.status ?? "AVAILABLE"} className="input">
           <option value="AVAILABLE">In service</option><option value="CHECKED_OUT">Out / on loan</option><option value="REPAIR">In repair</option><option value="RETIRED">Sold / retired</option>
         </select>
       </Field>
