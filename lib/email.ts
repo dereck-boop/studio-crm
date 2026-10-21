@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { logActivity } from "./activity";
 import { EMAIL_TEMPLATES, type TemplateKey } from "./emailTemplates";
+import { render } from "./renderTemplate";
 
 /**
  * Outgoing email via Resend's HTTP API (no SDK needed). Set RESEND_API_KEY and EMAIL_FROM
@@ -51,15 +52,19 @@ function toHtml(text: string) {
   return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2937;max-width:560px">${body}</div>`;
 }
 
-export function render(tpl: string, vars: Record<string, string | null | undefined>) {
-  return tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => vars[k] ?? "");
-}
+export { render };
 
 /** The studio's version of a template, falling back to the built-in default. */
 export async function getTemplate(studioId: string, key: TemplateKey) {
   const row = await db.emailTemplate.findUnique({ where: { studioId_key: { studioId, key } } });
   const def = EMAIL_TEMPLATES[key];
   return { key, subject: row?.subject ?? def.subject, body: row?.body ?? def.body, enabled: row?.enabled ?? true };
+}
+
+/** The fill-ins every template can use: studio name, sign-off, email and phone. */
+export async function studioVars(studioId: string) {
+  const studio = await db.studio.findUnique({ where: { id: studioId } });
+  return { studio_name: studio?.name, sign_off: studio?.emailSignOff || studio?.name, studio_email: studio?.email, studio_phone: studio?.phone };
 }
 
 /**

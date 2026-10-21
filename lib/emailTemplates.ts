@@ -7,6 +7,20 @@ export const EMAIL_TEMPLATES = {
     subject: "We received your booking request",
     body: "Hi {{client_name}},\n\nThanks for requesting {{room}} on {{date}}. We'll confirm your session time shortly.\n\nThank you,\n{{sign_off}}",
   },
+  booking_accepted: {
+    label: "Booking request accepted",
+    when: "You accept an online booking request as a hold. You can edit it before it goes out.",
+    vars: ["client_name", "room", "address", "date", "time", "end_time"],
+    subject: "Your booking request for {{date}}",
+    body: "Hi {{client_name}},\n\nGood news: {{date}} in {{room}} works, and I'm holding the day for you. I'll send over the session times shortly.\n\nThank you,\n{{sign_off}}",
+  },
+  booking_declined: {
+    label: "Booking request declined",
+    when: "You decline an online booking request. {{suggestion}} is the other date or studio you offer; you can edit it before it goes out.",
+    vars: ["client_name", "room", "address", "date", "suggestion", "booking_link"],
+    subject: "About your booking request for {{date}}",
+    body: "Hi {{client_name}},\n\nThanks for your request for {{date}} in {{room}}. Unfortunately I can't make that day work.\n\n{{suggestion}}\n\nThank you,\n{{sign_off}}",
+  },
   booking_confirmed: {
     label: "Session confirmed",
     when: "A booking is set to Confirmed, or its deposit is paid.",

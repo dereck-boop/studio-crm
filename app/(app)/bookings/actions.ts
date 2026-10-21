@@ -10,7 +10,8 @@ import { toCents } from "@/lib/format";
 import { date, int, req, str } from "@/lib/form";
 import { BOOKING_STATUSES } from "@/lib/status";
 import { resolveClient } from "@/lib/contacts";
-import { emailBooking } from "@/lib/bookingEmails";
+import { bookingClient, emailBooking } from "@/lib/bookingEmails";
+import { sendEmail } from "@/lib/email";
 import { emailFlash } from "@/lib/flash";
 
 export type BookingResult = { error?: string; conflicts?: string[]; notice?: string; values?: Record<string, string> } | null;
@@ -110,6 +111,35 @@ export async function setBookingStatus(fd: FormData) {
     const r = await emailBooking(id, key, user.id);
     redirect(`/bookings/${id}${emailFlash(r, before.contact?.email ?? before.requestEmail)}`);
   }
+}
+
+const RESPONSES = { accept: "HOLD", confirm: "CONFIRMED", decline: "DECLINED" } as const;
+
+/**
+ * Answers a booking request: accept as a hold, confirm, or decline. The email is the one
+ * shown (and maybe edited) on the page; it isn't saved back to the template.
+ */
+export async function respondToRequest(fd: FormData) {
+  const user = await requireUser();
+  const id = req(fd, "id");
+  const decision = req(fd, "decision") as keyof typeof RESPONSES;
+  const status = RESPONSES[decision];
+  if (!status) throw new Error("Choose accept or decline");
+  const b = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true } });
+  if (!b) throw new Error("Booking not found");
+  if (status === "CONFIRMED" && b.timeTbd) throw new Error("Set the session hours (Edit booking) before confirming");
+  await db.booking.update({ where: { id }, data: { status } });
+  const verb = decision === "decline" ? "Declined" : decision === "confirm" ? "Confirmed" : "Accepted as a hold";
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `${verb}: booking request` });
+  revalidatePath(`/bookings/${id}`);
+  revalidatePath("/bookings");
+  if (fd.get("sendEmail") !== "on") redirect(`/bookings/${id}`);
+  const to = bookingClient(b).email;
+  const subject = req(fd, "subject", "Subject");
+  const text = req(fd, "body", "Message");
+  const r = to ? await sendEmail({ to, subject, text, replyTo: user.studio.email }) : { sent: false, error: "No email address" };
+  if (r.sent) await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "emailed", summary: `Emailed ${to}: ${subject}` });
+  redirect(`/bookings/${id}${emailFlash(r, to)}`);
 }
 
 export async function markDepositPaid(fd: FormData) {
