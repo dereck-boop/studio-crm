@@ -7,6 +7,9 @@ import { fmtDate, fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput
 import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
+import { RequestResponse } from "@/components/RequestResponse";
+import { getTemplate, studioVars } from "@/lib/email";
+import { bookingClient } from "@/lib/bookingEmails";
 import { appUrl } from "@/lib/stripe";
 import { createDepositInvoice, emailInvoice, invoiceBooking } from "../../invoices/actions";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
@@ -23,6 +26,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   if (!b) notFound();
   const opts = await bookingOptions(user.studioId);
   const seriesCount = b.seriesId ? await db.booking.count({ where: { seriesId: b.seriesId } }) : 0;
+  const reply = b.status === "REQUESTED" ? await requestReply(b) : null;
   const centsStr = (c: number | null) => (c != null ? String(c / 100) : "");
   const quick = (status: string, label: string, cls = "btn-secondary") => (
     <form action={setBookingStatus}>
@@ -37,7 +41,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={bookingTone[b.status]}>{titleCase(b.status)}</Badge>{b.timeTbd ? <>{fmtDate(b.startsAt)} · <Badge tone="amber">hours not set</Badge></> : <>{fmtDateTime(b.startsAt)} – {fmtTime(b.endsAt)}</>} · {b.room.name}{b.type && ` · ${b.type.name}`}{b.room.address && <a href={`https://maps.google.com/?q=${encodeURIComponent(b.room.address)}`} target="_blank" rel="noreferrer" className="link">{b.room.address}</a>}</span>}
         actions={
           <>
-            {b.status === "REQUESTED" && <>{quick("HOLD", "Accept as hold")}{!b.timeTbd && quick("CONFIRMED", "Confirm", "btn-primary")}{quick("DECLINED", "Decline", "btn-danger")}</>}
+            {b.status === "REQUESTED" && <a href="#respond" className="btn-primary">Accept or decline</a>}
             {b.status === "HOLD" && !b.timeTbd && quick("CONFIRMED", "Confirm", "btn-primary")}
             {b.status === "CONFIRMED" && quick("COMPLETED", "Mark completed", "btn-primary")}
             {!["CANCELLED", "DECLINED", "COMPLETED"].includes(b.status) && quick("CANCELLED", "Cancel", "btn-danger")}
@@ -47,6 +51,13 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {reply && (
+            <div id="respond" className="scroll-mt-6">
+              <Card title="Accept or decline this request">
+                <RequestResponse bookingId={b.id} canConfirm={!b.timeTbd} roomId={b.roomId} {...reply} />
+              </Card>
+            </div>
+          )}
           {b.requestName && (
             <Card title="Online booking request">
               <dl className="grid gap-2 text-sm sm:grid-cols-3">
@@ -145,4 +156,28 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       </div>
     </>
   );
+}
+
+/** Templates, fill-ins and studios for the accept / decline email on a request. */
+async function requestReply(b: { id: string; studioId: string; roomId: string; startsAt: Date; endsAt: Date; timeTbd: boolean; room: { name: string; address: string | null }; contact: { firstName: string; lastName: string | null; email: string | null } | null; requestName: string | null; requestFirstName: string | null; requestEmail: string | null }) {
+  const [accept, confirm, decline, base, rooms, studio] = await Promise.all([
+    getTemplate(b.studioId, "booking_accepted"),
+    getTemplate(b.studioId, "booking_confirmed"),
+    getTemplate(b.studioId, "booking_declined"),
+    studioVars(b.studioId),
+    db.room.findMany({ where: { studioId: b.studioId, active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, address: true } }),
+    db.studio.findUnique({ where: { id: b.studioId }, select: { slug: true } }),
+  ]);
+  const client = bookingClient(b);
+  return {
+    to: client.email,
+    templates: { accept, confirm, decline },
+    rooms,
+    vars: {
+      ...base,
+      client_name: client.name, room: b.room.name, address: b.room.address ?? "", date: fmtDate(b.startsAt),
+      time: b.timeTbd ? "a time to be confirmed" : fmtTime(b.startsAt), end_time: b.timeTbd ? "" : fmtTime(b.endsAt),
+      booking_link: studio ? `${appUrl()}/book/${studio.slug}` : "",
+    },
+  };
 }
