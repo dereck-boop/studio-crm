@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { requestBooking } from "@/app/book/[slug]/actions";
 
 type Opt = { value: string; label: string };
@@ -13,6 +13,39 @@ function Field({ label, optional, wide, children }: { label: string; optional?: 
       </span>
       {children}
     </label>
+  );
+}
+
+const MAX_DAYS = 10;
+
+/** One or more preferred days; "+ Add another day" adds a date picker, × removes one. */
+function DaysField({ today }: { today: string }) {
+  const [days, setDays] = useState([0]);
+  const next = useRef(1);
+  return (
+    <div>
+      <span className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-gray-700">
+        {days.length > 1 ? "Preferred days" : "Preferred day"}
+      </span>
+      <div className="space-y-2">
+        {days.map((key, i) => (
+          <div key={key} className="flex items-center gap-2">
+            <input name="date" type="date" min={today} required aria-label={`Day ${i + 1}`} className={input} />
+            {days.length > 1 && (
+              <button type="button" onClick={() => setDays(days.filter((k) => k !== key))} aria-label={`Remove day ${i + 1}`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">×</button>
+            )}
+          </div>
+        ))}
+      </div>
+      {days.length < MAX_DAYS && (
+        <button type="button" onClick={() => setDays([...days, next.current++])}
+          className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-600">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full border border-brand-600/40 text-base leading-none">+</span>
+          Add another day
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -78,7 +111,7 @@ function Fields({ slug, rooms, services, today, action, pending, error }: { slug
             {services.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </Field>
-        <Field label="Preferred day"><input name="date" type="date" min={today} required className={input} /></Field>
+        <DaysField today={today} />
         {rooms.length > 1 ? (
           <Field label="Studio" wide>
             <select name="roomId" required className={input}>{rooms.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
