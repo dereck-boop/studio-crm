@@ -29,7 +29,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const overdue = open.filter(isOverdue).reduce((s, i) => s + balance(i), 0);
   return (
     <>
-      <PageHeader title="Invoices" actions={<Link href="/invoices/new" className="btn-primary">New invoice</Link>} />
+      <PageHeader title="Invoices" actions={<><Link href="/invoices/import" className="btn-secondary">Import history</Link><Link href="/invoices/new" className="btn-primary">New invoice</Link></>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <div className="card p-5"><div className="text-sm text-gray-500">Outstanding</div><div className="mt-1 font-display text-3xl">{money(outstanding)}</div></div>
         <div className="card p-5"><div className="text-sm text-gray-500">Overdue</div><div className={`mt-1 font-display text-3xl ${overdue ? "text-red-600" : ""}`}>{money(overdue)}</div></div>

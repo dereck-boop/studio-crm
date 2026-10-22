@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
 import { afterPayment } from "@/lib/afterPayment";
-import { requireUser } from "@/lib/auth";
+import { requireRole, requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { fmtDate, fmtDateTime, fmtTime, money, toCents } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtTime, fullName, money, parseLocal, toCents } from "@/lib/format";
+import { planInvoiceImport } from "@/lib/invoiceImport";
+import { WAVE_2026_CSV } from "@/lib/waveInvoices2026";
 import { hours, loggedSeconds } from "@/lib/time";
 import { date, int, req, str } from "@/lib/form";
 import { applyPaidDeposits, balance, createInvoice as create, recalcPaid, recalcTotal, releaseRemovedCredits } from "@/lib/invoices";
@@ -320,4 +322,73 @@ export async function invoiceTime(fd: FormData) {
   await db.$transaction(lines.map((l, i) => db.timeEntry.updateMany({ where: { id: { in: l.ids } }, data: { invoiceItemId: items[i]!.id, rate } })));
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Invoiced ${hours(lines.reduce((s, l) => s + l.item.quantity * 3600, 0))} of time for ${artist.name} on ${inv.number}` });
   redirect(`/invoices/${inv.id}`);
+}
+
+/**
+ * Imports paid invoice history (date, customer, amount paid) from another app's CSV export. Each row
+ * becomes a paid invoice with one payment on that date, so it counts in revenue, profit and Tax Time.
+ * Nothing is emailed: the invoices are never marked sent and reminders are paused. Rows already
+ * imported (same invoice number, or same day, client and amount) are skipped, so re-running is safe.
+ */
+export async function importInvoices(fd: FormData) {
+  const user = await requireRole("ADMIN");
+  const bundled = str(fd, "bundled") === "wave2026";
+  const file = fd.get("file");
+  if (!bundled && (!(file instanceof File) || file.size === 0)) throw new Error("Choose a CSV file to import");
+  const fileName = bundled ? "Wave 2026 invoices" : (file as File).name;
+  const year = Number(str(fd, "year")) || null;
+  const source = str(fd, "source") || "Wave";
+  const plan = planInvoiceImport(bundled ? WAVE_2026_CSV : await (file as File).text(), { year });
+  const c = plan.columns;
+  if (c.date < 0 || c.customer < 0 || c.amount < 0) throw new Error("The file needs a header row with date, customer and amount (or total) columns");
+
+  const sid = user.studioId;
+  const prefix = `${source.toUpperCase().replace(/[^A-Z0-9]+/g, "")}-`;
+  const [contacts, artists, earlier] = await Promise.all([
+    db.contact.findMany({ where: { studioId: sid }, select: { id: true, firstName: true, lastName: true, email: true } }),
+    db.artist.findMany({ where: { studioId: sid, members: { some: {} } }, select: { name: true, members: { select: { contactId: true }, take: 1 } } }),
+    db.invoice.findMany({ where: { studioId: sid, number: { startsWith: prefix } }, select: { number: true, contactId: true, issueDate: true, total: true } }),
+  ]);
+  const byEmail = new Map(contacts.filter((c) => c.email).map((c) => [c.email!.toLowerCase(), c.id]));
+  // A band or artist name bills to the act's first member; a person's name to that contact.
+  const byName = new Map([...artists.map((a) => [a.name.toLowerCase(), a.members[0]!.contactId] as const), ...contacts.map((c) => [fullName(c).toLowerCase(), c.id] as const)]);
+  const taken = new Set(earlier.map((i) => i.number));
+  const seen = new Set(earlier.map((i) => `${i.contactId}|${i.issueDate.toISOString()}|${i.total}`));
+
+  let added = 0, already = 0, newContacts = 0, sum = 0;
+  for (const r of plan.rows) {
+    const key = r.customer.toLowerCase();
+    let contactId = (r.email && byEmail.get(r.email)) || byName.get(key);
+    const day = parseLocal(r.date)!;
+    if (r.number && taken.has(prefix + r.number)) { already++; continue; }
+    if (contactId && seen.has(`${contactId}|${day.toISOString()}|${r.amount}`)) { already++; continue; }
+    if (!contactId) {
+      // Unknown customer: add them as a contact (first word = first name, like the contacts import).
+      const [first = r.customer, ...rest] = r.customer.split(" ");
+      const created = await db.contact.create({ data: { studioId: sid, firstName: first, lastName: rest.join(" ") || null, email: r.email, source: `Imported from ${source}` } });
+      contactId = created.id;
+      byName.set(key, created.id);
+      if (r.email) byEmail.set(r.email, created.id);
+      newContacts++;
+    }
+    let number = prefix + (r.number ?? r.date.replace(/-/g, ""));
+    for (let n = 2; taken.has(number); n++) number = `${prefix}${r.number ?? r.date.replace(/-/g, "")}-${n}`;
+    taken.add(number);
+    seen.add(`${contactId}|${day.toISOString()}|${r.amount}`);
+    await db.invoice.create({
+      data: {
+        studioId: sid, number, status: "PAID", contactId, issueDate: day, paidAt: day, total: r.amount, amountPaid: r.amount,
+        remindersPaused: true, notes: `Imported from ${source}${r.number ? ` (invoice ${r.number})` : ""}.`,
+        items: { create: [{ description: `${source} invoice${r.number ? ` ${r.number}` : ""}`, unitPrice: r.amount, taxable: false }] },
+        payments: { create: [{ studioId: sid, amount: r.amount, method: "OTHER", receivedAt: day, reference: `${source}${r.number ? ` ${r.number}` : ""}`, notes: `Imported from ${source}` }] },
+      },
+    });
+    added++;
+    sum += r.amount;
+  }
+  if (added) await logActivity({ studioId: sid, userId: user.id, entityType: "invoice", entityId: "import", action: "imported", summary: `Imported ${added} paid invoices (${money(sum)}) from ${fileName}` });
+  revalidatePath("/invoices");
+  revalidatePath("/dashboard");
+  const s = plan.skipped;
+  redirect(`/invoices/import?added=${added}&total=${sum}&contacts=${newContacts}&already=${already}&unpaid=${s.unpaid}&otherYear=${s.otherYear}&repeat=${s.repeat}&noDate=${s.noDate}&noCustomer=${s.noCustomer}`);
 }
