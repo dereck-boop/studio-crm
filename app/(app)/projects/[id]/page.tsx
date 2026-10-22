@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtDateTime, fullName, money, titleCase } from "@/lib/format";
-import { bookingTone, invoiceTone, PROJECT_STATUSES, projectTone, quoteTone, TRACK_STAGES } from "@/lib/status";
+import { bookingTone, INACTIVE_BOOKING, invoiceTone, PROJECT_STATUSES, projectTone, quoteTone, TRACK_STAGES } from "@/lib/status";
 import { invoiceMilestone } from "../../invoices/actions";
 import { NotesPanel } from "@/components/NotesPanel";
 import { ProjectForm } from "@/components/ProjectForm";
@@ -38,7 +38,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const invoiced = p.invoices.filter((i) => i.status !== "VOID").reduce((s, i) => s + i.total, 0);
   const paid = p.invoices.reduce((s, i) => s + i.amountPaid, 0);
   const hours = p.timeEntries.reduce((s, t) => s + ((t.endedAt ?? new Date()).getTime() - t.startedAt.getTime()) / 36e5, 0);
-  const bookedHours = p.bookings.filter((b) => b.status !== "CANCELLED").reduce((s, b) => s + (b.endsAt.getTime() - b.startsAt.getTime()) / 36e5, 0);
+  const bookedHours = p.bookings.filter((b) => !INACTIVE_BOOKING.includes(b.status)).reduce((s, b) => s + (b.endsAt.getTime() - b.startsAt.getTime()) / 36e5, 0);
   return (
     <>
       <PageHeader

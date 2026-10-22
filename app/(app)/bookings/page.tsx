@@ -4,7 +4,7 @@ import { addDays, addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek } 
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { format, fmtDate, fmtDateTime, inTz, parseLocal } from "@/lib/format";
-import { bookingTone } from "@/lib/status";
+import { bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { eventColor, eventsBetween } from "@/lib/events";
 import { Badge, PageHeader } from "@/components/ui";
 import { RememberView } from "./RememberView";
@@ -48,7 +48,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const [rooms, bookings, requests, events] = await Promise.all([
     db.room.findMany({ where: { studioId: user.studioId, active: true }, orderBy: { sortOrder: "asc" } }),
     db.booking.findMany({
-      where: { studioId: user.studioId, startsAt: { lt: rangeEnd }, endsAt: { gt: first }, status: { notIn: ["CANCELLED", "DECLINED"] } },
+      where: { studioId: user.studioId, startsAt: { lt: rangeEnd }, endsAt: { gt: first }, status: { notIn: INACTIVE_BOOKING } },
       include: { room: true, type: true, contact: true, engineer: true },
       orderBy: { startsAt: "asc" },
     }),

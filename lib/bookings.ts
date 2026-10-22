@@ -1,8 +1,8 @@
 import { db } from "./db";
 import { fmtDateTime, inTz } from "./format";
 import { closedBetween, eventWhen } from "./events";
+import { INACTIVE_BOOKING } from "./status";
 
-const INACTIVE = ["CANCELLED", "DECLINED"] as const;
 
 /** Bookings that overlap [start, end) in the same room or with the same engineer, and closed days on Events. */
 export async function findConflicts(opts: {
@@ -17,7 +17,7 @@ export async function findConflicts(opts: {
     where: {
       studioId: opts.studioId,
       id: opts.excludeId ? { not: opts.excludeId } : undefined,
-      status: { notIn: [...INACTIVE] },
+      status: { notIn: INACTIVE_BOOKING },
       timeTbd: false, // a day-only request has no real hours yet
       startsAt: { lt: opts.endsAt },
       endsAt: { gt: opts.startsAt },

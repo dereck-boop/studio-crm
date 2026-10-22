@@ -4,7 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ago, fmtTime, format, fullName, inTz, money, parseLocal } from "@/lib/format";
-import { bookingTone } from "@/lib/status";
+import { bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { eventColor, eventsBetween, eventWhen } from "@/lib/events";
 import { RevenueChart, type RevenuePoint } from "@/components/RevenueChart";
 import { Badge, Card } from "@/components/ui";
@@ -37,7 +37,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     db.invoice.findMany({ where: { studioId: sid, status: { not: "VOID" }, issueDate: { gte: yearStart, lt: yearEnd } }, select: { total: true, issueDate: true } }),
     db.quote.findMany({ where: { studioId: sid, issueDate: { gte: yearStart, lt: yearEnd } }, include: { items: true } }),
     db.booking.findMany({
-      where: { studioId: sid, startsAt: { lt: addDays(todayStart, 1) }, endsAt: { gt: todayStart }, status: { notIn: ["CANCELLED", "DECLINED"] } },
+      where: { studioId: sid, startsAt: { lt: addDays(todayStart, 1) }, endsAt: { gt: todayStart }, status: { notIn: INACTIVE_BOOKING } },
       orderBy: { startsAt: "asc" },
       include: { room: true, contact: true, engineer: true },
     }),
