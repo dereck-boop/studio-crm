@@ -19,9 +19,9 @@ export function AuthForm({ action, submit, children }: { action: Action; submit:
 export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-side px-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow-xl">
-        <div className="mb-1 text-lg font-bold tracking-wide text-brand-600">STUDIO CRM</div>
-        <h1 className="mb-6 text-sm text-gray-500">{title}</h1>
+      <div className="w-full max-w-sm rounded-md bg-white p-8 shadow-xl">
+        <div className="mb-1 font-display text-2xl tracking-tight text-black">Studio CRM</div>
+        <h1 className="mb-6 font-sans text-sm tracking-normal text-gray-500">{title}</h1>
         {children}
       </div>
     </main>

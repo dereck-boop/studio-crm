@@ -21,7 +21,7 @@ export default async function SettingsPage() {
           <Field label="Default booking deposit %"><input name="depositPercent" type="number" min={0} max={100} defaultValue={studio.depositPercent} className="input" /></Field>
           <Field label="No deposit on sessions under ($)"><input name="depositMinimum" inputMode="decimal" defaultValue={studio.depositMinimum / 100} className="input" /></Field>
           <Field label="Default tax rate %"><input name="defaultTaxRate" inputMode="decimal" defaultValue={studio.defaultTaxRate.toString()} className="input" /></Field>
-          <h2 className="border-t border-gray-100 pt-4 font-semibold text-gray-800 sm:col-span-2">Invoices and quotes</h2>
+          <h2 className="border-t border-gray-100 pt-4 text-lg text-black sm:col-span-2">Invoices and quotes</h2>
           <Field label="Default invoice terms"><textarea name="invoiceTerms" rows={3} defaultValue={studio.invoiceTerms ?? ""} placeholder="e.g. Payment due within 14 days. Final files released on full payment." className="input" /></Field>
           <Field label="Default quote terms"><textarea name="quoteTerms" rows={3} defaultValue={studio.quoteTerms ?? ""} placeholder="e.g. Includes two rounds of mix revisions. Quote valid 30 days." className="input" /></Field>
           <Field label="Other ways to pay (shown on invoices)"><textarea name="paymentInstructions" rows={3} defaultValue={studio.paymentInstructions ?? ""} placeholder={"e.g. Venmo @quiethouse\nZelle studio@quiethouserecording.com\nChecks to Quiet House Recording"} className="input" /></Field>
@@ -39,7 +39,7 @@ export default async function SettingsPage() {
             <input type="checkbox" name="autoInvoiceOnAccept" defaultChecked={studio.autoInvoiceOnAccept} className="mt-1" />
             <span>When a client accepts a quote, create the invoice and email it to them right away (with your deposit rule applied). Untick to review it yourself first.</span>
           </label>
-          <h2 className="border-t border-gray-100 pt-4 font-semibold text-gray-800 sm:col-span-2">Payment reminders</h2>
+          <h2 className="border-t border-gray-100 pt-4 text-lg text-black sm:col-span-2">Payment reminders</h2>
           <Field label="Remind clients this many days before an invoice is due (0 = off)"><input name="reminderDaysBefore" type="number" min={0} max={30} defaultValue={studio.reminderDaysBefore} className="input" /></Field>
           <Field label="Once overdue, remind every this many days (0 = off)"><input name="reminderEveryDays" type="number" min={0} max={60} defaultValue={studio.reminderEveryDays} className="input" /></Field>
           <p className="text-sm text-gray-500 sm:col-span-2">A reminder also goes out on the due date. Reminders stop when the invoice is paid, and you can pause them on any invoice. Edit the wording under Administration → Emails.</p>

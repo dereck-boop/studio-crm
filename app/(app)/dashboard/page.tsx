@@ -63,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Welcome back, {user.name.split(" ")[0]}</h1>
+          <h1 className="text-3xl leading-tight">Welcome back, {user.name.split(" ")[0]}</h1>
           <p className="text-sm text-gray-500">{format(now, "EEEE, MMMM d, yyyy")}</p>
         </div>
         <div className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
@@ -76,9 +76,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <h2 className="section-title">Sales pipeline</h2>
       <div className="card mb-6 p-6">
         <div className="grid grid-cols-3 gap-4">
-          <Link href="/leads" className="block"><div className="text-3xl font-semibold">{active}</div><div className="text-sm text-gray-500">Active leads</div></Link>
-          <div><div className="text-3xl font-semibold">{converted}</div><div className="text-sm text-gray-500">Converted</div></div>
-          <div><div className="text-3xl font-semibold">{lost}</div><div className="text-sm text-gray-500">Closed / lost</div></div>
+          <Link href="/leads" className="block"><div className="font-display text-4xl">{active}</div><div className="text-sm text-gray-500">Active leads</div></Link>
+          <div><div className="font-display text-4xl">{converted}</div><div className="text-sm text-gray-500">Converted</div></div>
+          <div><div className="font-display text-4xl">{lost}</div><div className="text-sm text-gray-500">Closed / lost</div></div>
         </div>
         <div className="mt-5 flex h-2 overflow-hidden rounded-full bg-gray-200">
           <div className="bg-sky-400" style={{ width: `${pipelineTotal ? (active / pipelineTotal) * 100 : 0}%` }} />
@@ -91,17 +91,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <div className="card p-5">
           <div className="text-sm text-gray-500">Open invoices</div>
-          <div className="mt-1 text-2xl font-semibold">{openInv._count} <span className="text-base font-normal text-gray-500">· {money(openBalance)}</span></div>
+          <div className="mt-1 font-display text-3xl">{openInv._count} <span className="text-base font-normal text-gray-500">· {money(openBalance)}</span></div>
           <Link href="/invoices" className="mt-2 inline-block text-sm link">View all →</Link>
         </div>
         <div className="card p-5">
           <div className="flex items-center gap-1.5 text-sm text-gray-500"><AlertTriangle className="h-4 w-4" />Past due</div>
-          <div className={`mt-1 text-2xl font-semibold ${pastDue._count ? "text-red-600" : ""}`}>{pastDue._count ? money(pastDueBalance) : "—"}</div>
+          <div className={`mt-1 font-display text-3xl ${pastDue._count ? "text-red-600" : ""}`}>{pastDue._count ? money(pastDueBalance) : "—"}</div>
           <Link href="/invoices" className="mt-2 inline-block text-sm link">{pastDue._count ? `${pastDue._count} overdue →` : "All clear →"}</Link>
         </div>
         <div className="card p-5">
           <div className="text-sm text-gray-500">Received {RANGES[range].toLowerCase()}</div>
-          <div className="mt-1 text-2xl font-semibold">{money(received._sum.amount)}</div>
+          <div className="mt-1 font-display text-3xl">{money(received._sum.amount)}</div>
           <Link href="/invoices" className="mt-2 inline-block text-sm link">{received._sum.amount ? "View payments →" : "No payments yet →"}</Link>
         </div>
       </div>

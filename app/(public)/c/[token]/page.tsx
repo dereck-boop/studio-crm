@@ -51,13 +51,13 @@ export default async function ClientPage({ params }: { params: Promise<{ token: 
       <div className="card p-6 sm:p-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {s.logoUrl && <img src={s.logoUrl} alt="" className="mb-3 max-h-14 max-w-[200px] object-contain" />}
-        <div className="text-sm font-semibold text-brand-600">{s.name}</div>
-        <h1 className="mt-1 text-2xl font-semibold text-gray-900">Hi {c.firstName}</h1>
+        <div className="font-display text-lg text-black">{s.name}</div>
+        <h1 className="mt-1 text-3xl text-black">Hi {c.firstName}</h1>
         <p className="mt-1 text-sm text-gray-500">Everything with {s.name} in one place. This page is private to you and always up to date.</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Balance due</div><div className={`text-xl font-semibold ${owed ? "text-gray-900" : "text-emerald-700"}`}>{money(owed)}</div></div>
-          <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Paid so far</div><div className="text-xl font-semibold text-gray-900">{money(paid)}</div></div>
-          <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Upcoming sessions</div><div className="text-xl font-semibold text-gray-900">{upcoming.length}</div></div>
+          <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Balance due</div><div className={`font-display text-2xl ${owed ? "text-gray-900" : "text-emerald-700"}`}>{money(owed)}</div></div>
+          <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Paid so far</div><div className="font-display text-2xl text-gray-900">{money(paid)}</div></div>
+          <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Upcoming sessions</div><div className="font-display text-2xl text-gray-900">{upcoming.length}</div></div>
         </div>
       </div>
 
@@ -173,7 +173,7 @@ export default async function ClientPage({ params }: { params: Promise<{ token: 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="card p-5 sm:p-6">
-      <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold text-gray-800">{title}</h2>{action}</div>
+      <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-lg text-black">{title}</h2>{action}</div>
       <div className="divide-y divide-gray-100">{children}</div>
     </section>
   );

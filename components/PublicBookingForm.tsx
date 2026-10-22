@@ -61,7 +61,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const input = "w-full rounded-lg border border-gray-200 bg-gray-50/60 px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-100";
+const input = "w-full rounded border border-gray-300 bg-white px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-black focus:ring-4 focus:ring-accent/50";
 
 export function PublicBookingForm({ slug, rooms, services, today, embedded }: { slug: string; rooms: Opt[]; services: string[]; today: string; embedded?: boolean }) {
   const [state, action, pending] = useActionState(requestBooking, null);
@@ -85,7 +85,7 @@ function Received() {
   return (
     <div className="flex h-full flex-col items-center justify-center py-12 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-600">✓</span>
-      <p className="mt-4 text-xl font-semibold">Request received</p>
+      <p className="mt-4 font-display text-2xl">Request received</p>
       <p className="mt-2 max-w-xs text-sm text-gray-500">Thanks! We&apos;ll confirm your day and session details by email shortly.</p>
     </div>
   );
@@ -123,7 +123,7 @@ function Fields({ slug, rooms, services, today, action, pending, error }: { slug
       </Section>
       {error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
       <div className="space-y-3">
-        <button className="btn w-full rounded-lg bg-gray-900 py-3 text-[15px] text-white shadow-sm hover:bg-brand-700" disabled={pending}>
+        <button className="btn-primary w-full py-3 text-[15px]" disabled={pending}>
           {pending ? "Sending…" : "Request this session"}
         </button>
         <p className="text-center text-xs text-gray-400">No payment now. We&apos;ll confirm before anything is booked.</p>

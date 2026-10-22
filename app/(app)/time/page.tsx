@@ -57,7 +57,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className={`text-2xl font-semibold ${run ? "text-brand-700" : "text-gray-800"}`}>
+                    <span className={`font-display text-3xl tabular-nums ${run ? "text-brand-700" : "text-gray-800"}`}>
                       <Elapsed base={closedSeconds(t)} runningSince={run?.startedAt.toISOString()} />
                     </span>
                     <form action={run ? pauseTimer : startTimer}>
