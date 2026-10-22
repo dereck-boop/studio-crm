@@ -4,7 +4,9 @@ import { fmtDate } from "@/lib/format";
 import { appUrl } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
 import { Badge, Card, Empty, Field, PageHeader } from "@/components/ui";
-import { addFromTrack, addTestimonial, deletePortfolioItem, savePortfolioItem, setTestimonial } from "./actions";
+import { planPortfolioImport, SONG_TO_ADD } from "@/lib/portfolioImport";
+import { BANDCAMP_CREDITS_CSV } from "@/lib/portfolioBandcamp";
+import { addFromTrack, addTestimonial, deletePortfolioItem, importPortfolioCsv, savePortfolioItem, setTestimonial } from "./actions";
 
 type Item = Awaited<ReturnType<typeof db.portfolioItem.findMany>>[number];
 
@@ -28,8 +30,9 @@ function ItemForm({ item }: { item?: Item }) {
 }
 
 /** The public Work page's credits, and the kind words clients leave after a project. */
-export default async function PortfolioPage() {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ imported?: string; hidden?: string; skipped?: string }> }) {
   const { studio } = await requireUser();
+  const flash = await searchParams;
   const [items, testimonials, tracks] = await Promise.all([
     db.portfolioItem.findMany({ where: { studioId: studio.id }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] }),
     db.testimonial.findMany({ where: { studioId: studio.id }, include: { project: { select: { name: true } } }, orderBy: { createdAt: "desc" } }),
@@ -38,10 +41,16 @@ export default async function PortfolioPage() {
   const workUrl = `${appUrl()}/work/${studio.slug}`;
   const embed = `<iframe src="${workUrl}?embed=1" data-studio-form style="width:100%;border:0;min-height:600px" title="Work"></iframe>\n<script src="${appUrl()}/embed.js" async></script>`;
   const waiting = testimonials.filter((t) => !t.approved);
+  const bandcamp = planPortfolioImport(BANDCAMP_CREDITS_CSV, items).create;
 
   return (
     <>
       <PageHeader title="Portfolio & testimonials" subtitle="Your public Work page: the records you made and what artists say about working with you." />
+      {flash.imported && (
+        <p className="mb-4 rounded bg-gray-50 px-4 py-3 text-sm">
+          {flash.imported === "none" ? "Choose a CSV file first." : <>Added {flash.imported} credits to the Work page{Number(flash.hidden) > 0 && <>, plus {flash.hidden} hidden ones that still need a song</>}.{Number(flash.skipped) > 0 && <> Skipped {flash.skipped} already here.</>}</>}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card title={`Credits (${items.length})`}>
@@ -53,7 +62,7 @@ export default async function PortfolioPage() {
                       {i.coverUrl ? <img src={i.coverUrl} alt="" className="h-12 w-12 rounded object-cover" /> : <div className="h-12 w-12 rounded bg-gray-100" />}
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">{i.title} <span className="font-normal text-gray-500">· {i.artist}</span></div>
-                        <div className="text-xs text-gray-500">{[i.role, i.year].filter(Boolean).join(" · ")}</div>
+                        <div className="text-xs text-gray-500">{[i.role, i.year].filter(Boolean).join(" · ")}{i.title === SONG_TO_ADD && " · open Edit to add the song"}</div>
                       </div>
                       {!i.published && <Badge>hidden</Badge>}
                     </div>
@@ -95,6 +104,20 @@ export default async function PortfolioPage() {
             <p className="break-all text-sm font-medium">{workUrl}</p>
             <div className="mt-3 flex flex-wrap gap-2"><CopyLink url={workUrl} label="Copy link" /><a href={workUrl} target="_blank" rel="noreferrer" className="btn-secondary">Open</a><CopyLink url={embed} label="Copy embed code" /></div>
             <p className="mt-3 text-xs text-gray-500">Paste the embed code into a Code block on your Squarespace site, like the booking form.</p>
+          </Card>
+          <Card title="Import credits">
+            {bandcamp.length > 0 && (
+              <form action={importPortfolioCsv} className="mb-4">
+                <input type="hidden" name="bundled" value="1" />
+                <button className="btn-primary w-full">Import my Bandcamp list ({bandcamp.length})</button>
+                <p className="mt-2 text-xs text-gray-500">{bandcamp.filter((b) => b.published).length} with a song show on the Work page right away. {bandcamp.filter((b) => !b.published).length} with only an artist come in hidden, to fill in later.</p>
+              </form>
+            )}
+            <form action={importPortfolioCsv} className="space-y-2">
+              <input type="file" name="file" accept=".csv,text/csv" className="block w-full text-sm" />
+              <button className="btn-secondary btn-sm">Import CSV</button>
+              <p className="text-xs text-gray-500">Columns: What You Did, Artist, Song or Record, Year, Listen Link. Credits already here are skipped.</p>
+            </form>
           </Card>
           <Card title="Finished songs not on it yet">
             {tracks.length === 0 ? <p className="text-sm text-gray-500">Songs from Delivered projects show up here.</p> : (
