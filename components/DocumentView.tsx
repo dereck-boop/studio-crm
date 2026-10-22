@@ -1,6 +1,7 @@
 import type { Contact, Studio } from "@prisma/client";
 import { fmtDate, fullName, money, titleCase } from "@/lib/format";
 import { totals, type LineItem } from "@/lib/money";
+import { Linkify } from "./Linkify";
 
 /** Printable quote / invoice body, used in the app and on the public client pages. */
 export function DocumentView({ kind, studio, number, contact, issueDate, secondDate, items, taxRate, discount, notes, terms, amountPaid, payments }: {
@@ -89,10 +90,10 @@ export function DocumentView({ kind, studio, number, contact, issueDate, secondD
       )}
       {(notes || terms || (kind === "Invoice" && studio.paymentInstructions) || studio.policies) && (
         <div className="mt-8 grid gap-6 sm:grid-cols-2">
-          {notes && <div><div className="label">Notes</div><p className="whitespace-pre-wrap">{notes}</p></div>}
-          {terms && <div><div className="label">Terms</div><p className="whitespace-pre-wrap">{terms}</p></div>}
-          {kind === "Invoice" && studio.paymentInstructions && <div><div className="label">Other ways to pay</div><p className="whitespace-pre-wrap">{studio.paymentInstructions}</p></div>}
-          {studio.policies && <div><div className="label">Studio policies</div><p className="whitespace-pre-wrap">{studio.policies}</p></div>}
+          {notes && <div><div className="label">Notes</div><p className="whitespace-pre-wrap"><Linkify text={notes} /></p></div>}
+          {terms && <div><div className="label">Terms</div><p className="whitespace-pre-wrap"><Linkify text={terms} /></p></div>}
+          {kind === "Invoice" && studio.paymentInstructions && <div><div className="label">Other ways to pay</div><p className="whitespace-pre-wrap"><Linkify text={studio.paymentInstructions} /></p></div>}
+          {studio.policies && <div><div className="label">Studio policies</div><p className="whitespace-pre-wrap"><Linkify text={studio.policies} /></p></div>}
         </div>
       )}
     </div>
