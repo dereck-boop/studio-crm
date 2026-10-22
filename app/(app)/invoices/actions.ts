@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
+import { afterPayment } from "@/lib/afterPayment";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { fmtDate, fmtDateTime, fmtTime, money, toCents } from "@/lib/format";
@@ -160,6 +161,7 @@ export async function recordPayment(fd: FormData) {
     return recalcPaid(tx, inv.id);
   });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Recorded ${money(amount)} on ${inv.number}` });
+  await afterPayment(inv.id);
   if (result.confirmedBookingId) {
     await emailBooking(result.confirmedBookingId, "booking_confirmed", user.id);
     await onBookingConfirmed(result.confirmedBookingId, user.id);

@@ -84,7 +84,7 @@ export async function convertLead(fd: FormData) {
       const [firstName, ...rest] = (lead.name ?? lead.email ?? "Client").split(" ");
       contactId = existing?.id ?? (
         await tx.contact.create({
-          data: { studioId: user.studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: lead.email, phone: lead.phone, source: lead.source },
+          data: { studioId: user.studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: lead.email, phone: lead.phone, source: lead.source, firstLinkId: lead.linkId },
         })
       ).id;
     }
@@ -107,6 +107,7 @@ export async function convertLead(fd: FormData) {
       },
     });
     await tx.lead.update({ where: { id: lead.id }, data: { status: "WON", convertedAt: new Date(), projectId: p.id, contactId, artistId } });
+    if (contactId && lead.linkId) await tx.contact.updateMany({ where: { id: contactId, firstLinkId: null }, data: { firstLinkId: lead.linkId } });
     // carry open to-dos over to the new project
     await tx.task.updateMany({ where: { leadId: lead.id, status: { not: "DONE" } }, data: { projectId: p.id } });
     return p;

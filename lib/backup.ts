@@ -12,6 +12,7 @@ export const BACKUP_TABLES: [model: string, where: (studioId: string) => Scope][
   ["studio", () => "id"],
   ["user", () => "studio"],
   ["company", () => "studio"],
+  ["trackedLink", () => "studio"],
   ["contact", () => "studio"],
   ["artist", () => "studio"],
   ["artistMember", (s) => ({ artist: { studioId: s } })],
@@ -21,7 +22,6 @@ export const BACKUP_TABLES: [model: string, where: (studioId: string) => Scope][
   ["bookingSeries", () => "studio"],
   ["service", () => "studio"],
   ["project", () => "studio"],
-  ["lead", () => "studio"],
   ["event", () => "studio"],
   ["quote", () => "studio"],
   ["quoteItem", (s) => ({ quote: { studioId: s } })],
@@ -33,6 +33,11 @@ export const BACKUP_TABLES: [model: string, where: (studioId: string) => Scope][
   ["track", viaProject],
   ["trackCredit", (s) => ({ track: viaProject(s) })],
   ["trackSplit", (s) => ({ track: viaProject(s) })],
+  ["release", () => "studio"],
+  ["releaseStep", (s) => ({ release: { studioId: s } })],
+  ["contentPost", () => "studio"],
+  ["postStat", (s) => ({ post: { studioId: s } })],
+  ["lead", () => "studio"],
   ["booking", () => "studio"],
   ["bookingTrack", (s) => ({ booking: { studioId: s } })],
   ["task", () => "studio"],
@@ -59,12 +64,25 @@ export const BACKUP_TABLES: [model: string, where: (studioId: string) => Scope][
   ["agreement", () => "studio"],
   ["credit", () => "studio"],
   ["creditUse", (s) => ({ credit: { studioId: s } })],
+  ["peerAccount", () => "studio"],
+  ["followerCount", () => "studio"],
+  ["linkClick", (s) => ({ link: { studioId: s } })],
+  ["portfolioItem", () => "studio"],
+  ["testimonial", () => "studio"],
+  ["campaign", () => "studio"],
+  ["campaignRecipient", (s) => ({ campaign: { studioId: s } })],
+  ["incomeSource", () => "studio"],
+  ["beat", () => "studio"],
+  ["licenseTier", () => "studio"],
+  ["beatSale", () => "studio"],
+  ["syncPitch", () => "studio"],
+  ["incomeEntry", () => "studio"],
 ];
 
 /** Fields never written to a backup. */
 export const SECRET_FIELDS: Record<string, string[]> = {
   user: ["passwordHash", "totpSecret", "recoveryCodes"],
-  studio: ["googleRefreshToken"],
+  studio: ["googleRefreshToken", "instagramToken", "youtubeRefreshToken"],
 };
 
 type Delegate = { findMany: (args: object) => Promise<Record<string, unknown>[]> };

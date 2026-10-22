@@ -18,6 +18,7 @@ export async function GET(req: Request) {
     ...t.payments.map((p) => ({ date: p.receivedAt, desc: `Payment: invoice ${p.invoice.number}, ${p.client}`, amount: p.amount, category: "Sales" })),
     ...t.payments.filter((p) => p.refundedAmount).map((p) => ({ date: p.receivedAt, desc: `Refund: invoice ${p.invoice.number}, ${p.client}`, amount: -p.refundedAmount, category: "Refunds" })),
     ...t.expenses.map((e) => ({ date: e.date, desc: [e.vendor, e.description].filter(Boolean).join(": "), amount: -e.amount, category: e.category })),
+    ...t.otherIncome.map((r) => ({ date: r.date, desc: [r.kind, r.source?.name, r.songTitle, r.period].filter(Boolean).join(": "), amount: r.amount, category: "Royalties and licensing" })),
     ...t.fees.map((f) => ({ date: f.date, desc: `Stripe fee: invoice ${f.invoice}`, amount: -f.amount, category: "Card and payment fees" })),
   ];
   rows.sort((a, b) => a.date.getTime() - b.date.getTime());

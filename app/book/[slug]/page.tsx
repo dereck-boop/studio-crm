@@ -13,9 +13,10 @@ const STEPS = [
   ["You get the details", "Everything you need lands in your inbox."],
 ];
 
-export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ embed?: string }> }) {
+export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ embed?: string; ref?: string; r?: string }> }) {
   const { slug } = await params;
-  const embedded = Boolean((await searchParams).embed);
+  const sp = await searchParams;
+  const embedded = Boolean(sp.embed);
   const studio = await db.studio.findUnique({
     where: { slug },
     include: { rooms: { where: { active: true, onlineBooking: true }, orderBy: { sortOrder: "asc" } } },
@@ -28,6 +29,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
       rooms={studio.rooms.map((r) => ({ value: r.id, label: r.name }))}
       services={[...REQUEST_SERVICES]}
       embedded={embedded}
+      attribution={{ ref: sp.ref?.slice(0, 60), referral: sp.r?.slice(0, 20) }}
     />
   );
   // Inside an iframe on the studio's own website: just the form, on a transparent background.

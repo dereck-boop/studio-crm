@@ -54,14 +54,21 @@ export async function cardFeesInYear(studioId: string, year: number) {
 /** Income, spending (with card fees) and profit for each month of a year. */
 export async function profitByMonth(studioId: string, year: number) {
   const { paymentsInYear } = await import("./reports");
-  const [payments, expenses, fees] = await Promise.all([paymentsInYear(studioId, year), expensesInYear(studioId, year), cardFeesInYear(studioId, year)]);
+  const { otherIncomeInYear } = await import("./royalties");
+  const { start, end } = yearRange(year);
+  const [payments, expenses, fees, otherIncome] = await Promise.all([
+    paymentsInYear(studioId, year), expensesInYear(studioId, year), cardFeesInYear(studioId, year),
+    otherIncomeInYear(studioId, start, end, (d) => Number(format(d, "M")) - 1),
+  ]);
   const months = MONTHS.map((label) => ({ label, income: 0, spent: 0 }));
   payments.forEach((p) => (months[p.month]!.income += p.net));
+  // Royalties, points, sync fees and beat leases paid outside invoices count as income too.
+  otherIncome.forEach((r) => (months[r.month]!.income += r.amount));
   expenses.forEach((e) => (months[e.month]!.spent += e.amount));
   fees.forEach((f) => (months[f.month]!.spent += f.amount));
   const income = months.reduce((s, m) => s + m.income, 0);
   const spent = months.reduce((s, m) => s + m.spent, 0);
-  return { months, income, spent, profit: income - spent, payments, expenses, fees };
+  return { months, income, spent, profit: income - spent, payments, expenses, fees, otherIncome, otherIncomeTotal: otherIncome.reduce((t, r) => t + r.amount, 0) };
 }
 
 const monthIndex = (d: Date) => {

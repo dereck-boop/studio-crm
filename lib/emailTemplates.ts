@@ -156,7 +156,7 @@ export const EMAIL_TEMPLATES = {
   },
   project_wrapup: {
     label: "Project wrap-up and review request",
-    when: "The morning after you mark a project Delivered. {{review_line}} is your Google review link from Studio Settings (left out if you haven't added one).",
+    when: "The morning after you mark a project Delivered. {{review_line}} is your Google review link from Studio Settings (left out if you haven't added one) and a link where the client can leave a few words for your Work page.",
     vars: ["client_name", "project", "review_line", "booking_link", "client_page"],
     subject: "Thanks for making {{project}} with us",
     body: "Hi {{client_name}},\n\nThanks again for trusting me with {{project}}. It was a pleasure working on it.\n\nWhen's the release date? Reply and let me know, and I'll share it when it's out.\n\n{{review_line}}\n\nWhenever you're ready for the next one, you can request a day here:\n{{booking_link}}\n\nThank you,\n{{sign_off}}",
@@ -188,6 +188,20 @@ export const EMAIL_TEMPLATES = {
     vars: ["client_name", "from", "amount", "code", "link", "booking_link"],
     subject: "You've got a gift from {{studio_name}}",
     body: "Hi {{client_name}},\n\n{{from}} got you {{amount}} at {{studio_name}}. Your code is {{code}}.\n\nHere's your gift card (you can print it):\n{{link}}\n\nWhen you're ready, request a day here and mention your code:\n{{booking_link}}\n\nThank you,\n{{sign_off}}",
+  },
+  referral_reward: {
+    label: "Referral thank-you",
+    when: "A client someone referred pays their first invoice in full (if a referral reward is set in Growth settings).",
+    vars: ["client_name", "friend", "amount", "code", "gift_link", "referral_link"],
+    subject: "Thanks for sending {{friend}} my way",
+    body: "Hi {{client_name}},\n\nThanks for recommending me to {{friend}}. As a thank-you, here's {{amount}} toward your next session. Your code is {{code}}:\n{{gift_link}}\n\nKnow someone else who's recording? Your personal link is:\n{{referral_link}}\n\nThank you,\n{{sign_off}}",
+  },
+  beat_delivery: {
+    label: "Beat license and files",
+    when: "A beat store purchase is paid.",
+    vars: ["client_name", "beat", "license", "link"],
+    subject: "Your license and files for \"{{beat}}\"",
+    body: "Hi {{client_name}},\n\nThanks for picking up \"{{beat}}\" ({{license}}). Your license and download links are here:\n{{link}}\n\nSend me the song when it's out and I'll share it.\n\nThank you,\n{{sign_off}}",
   },
   lead_received: {
     label: "Web form auto-reply",

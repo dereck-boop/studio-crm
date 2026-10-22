@@ -25,6 +25,8 @@ function fields(fd: FormData) {
     notes: str(fd, "notes"),
     tags: (str(fd, "tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean),
     source: str(fd, "source"),
+    networkRole: str(fd, "networkRole"),
+    rate: str(fd, "rate"),
   };
 }
 

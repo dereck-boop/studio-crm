@@ -14,7 +14,7 @@ import { PrismaClient } from "@prisma/client";
 import { BACKUP_TABLES } from "../lib/backup";
 
 // Fields pointing at a row of the same table: written after every row exists.
-const SELF_REFS: Record<string, string[]> = { invoice: ["depositAppliedToId"], reviewComment: ["parentId"] };
+const SELF_REFS: Record<string, string[]> = { invoice: ["depositAppliedToId"], reviewComment: ["parentId"], contact: ["referredById"] };
 
 function decode(v: unknown): unknown {
   if (v && typeof v === "object" && !Array.isArray(v)) {
@@ -54,7 +54,7 @@ async function main() {
   }
   await db.$disconnect();
   console.log(`\nRestored. Everyone signs in with the temporary password ${temp} and changes it under their name (bottom left).`);
-  console.log("Two-step login and the Google Calendar connection need setting up again.");
+  console.log("Two-step login and the Google Calendar, Instagram and YouTube connections need setting up again.");
 }
 
 main().catch((e) => {

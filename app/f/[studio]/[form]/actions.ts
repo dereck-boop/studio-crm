@@ -7,6 +7,8 @@ import { parseLocal, toCents } from "@/lib/format";
 import { str } from "@/lib/form";
 import { parseFields } from "@/lib/leadForms";
 import { appUrl } from "@/lib/stripe";
+import { attribution, sourceFrom } from "@/lib/links";
+import { setReferrer } from "@/lib/referrals";
 
 export type SubmitResult = { ok?: string; error?: string } | null;
 
@@ -39,12 +41,18 @@ export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<Sub
   const artist = artistName ? await findArtist(db, form.studioId, artistName) : null;
   const desired = mapped.desiredDate ? parseLocal(`${mapped.desiredDate}T12:00`) : null;
 
+  const came = await attribution(fd, form.studioId);
+  if (contact) {
+    await db.contact.updateMany({ where: { id: contact.id, firstLinkId: null }, data: { firstLinkId: came.link?.id } });
+    await setReferrer(contact.id, came.referralCode);
+  }
   const lead = await db.lead.create({
     data: {
       studioId: form.studioId,
       formId: form.id,
       title: `${mapped.projectType ?? mapped.serviceType ?? "Inquiry"}: ${artistName ?? name}`,
-      source: `Web form: ${form.name}`,
+      source: sourceFrom(came) ?? `Web form: ${form.name}`,
+      linkId: came.link?.id,
       contactId: contact?.id,
       name,
       email,

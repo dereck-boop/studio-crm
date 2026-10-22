@@ -31,7 +31,7 @@ export default async function TaxPage({ searchParams }: { searchParams: Promise<
         }
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Money in (after refunds)" value={money(t.income)} hint={t.refunds ? `${money(t.gross)} received, ${money(t.refunds)} refunded` : undefined} />
+        <Stat label="Money in (after refunds)" value={money(t.income)} hint={[t.refunds ? `${money(t.gross)} received, ${money(t.refunds)} refunded` : "", t.otherIncomeTotal ? `incl. ${money(t.otherIncomeTotal)} royalties and licensing` : ""].filter(Boolean).join("; ") || undefined} />
         <Stat label="Money out" value={money(t.spent)} href={`/expenses?year=${year}`} hint="See expenses" />
         <Stat label="Profit" value={<span className={t.profit < 0 ? "text-red-600" : ""}>{money(t.profit)}</span>} />
         <Stat label={`Put aside for taxes (${t.studio.taxSetAsidePercent}%)`} value={money(t.setAside)} hint="Change % in Studio Settings" href="/settings" />

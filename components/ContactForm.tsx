@@ -1,6 +1,7 @@
 import type { Contact } from "@prisma/client";
 import { db } from "@/lib/db";
 import { Field, Select } from "./ui";
+import { NETWORK_ROLES } from "@/lib/network";
 
 export const CONTACT_SOURCES = ["Instagram", "TikTok", "Referral", "Google", "Website", "Booking page", "Returning client", "Show / gig", "Other"];
 
@@ -27,6 +28,11 @@ export async function ContactForm({ studioId, contact, action, submit }: {
         <input name="source" list="contact-sources" defaultValue={contact?.source ?? ""} placeholder="Instagram, referral, Google…" className="input" />
         <datalist id="contact-sources">{CONTACT_SOURCES.map((s) => <option key={s} value={s} />)}</datalist>
       </Field>
+      <Field label="In my network as (session player, mastering engineer, designer…)">
+        <input name="networkRole" list="network-roles" defaultValue={contact?.networkRole ?? ""} className="input" />
+        <datalist id="network-roles">{NETWORK_ROLES.map((s) => <option key={s} value={s} />)}</datalist>
+      </Field>
+      <Field label="Their rate"><input name="rate" defaultValue={contact?.rate ?? ""} placeholder="$150/song, $400/day" className="input" /></Field>
       <Field label="Tags (comma separated)"><input name="tags" defaultValue={contact?.tags.join(", ")} className="input" /></Field>
       <Field label="Notes" className="sm:col-span-2"><textarea name="notes" rows={3} defaultValue={contact?.notes ?? ""} className="input" /></Field>
       <div className="sm:col-span-2"><button className="btn-primary">{submit}</button></div>

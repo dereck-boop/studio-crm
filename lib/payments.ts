@@ -9,6 +9,7 @@ import { appUrl } from "./stripe";
 import { clientPageUrl } from "./clientPage";
 import { fillStripeFees } from "./stripeFees";
 import { onBookingConfirmed } from "./bookingConfirmed";
+import { afterPayment } from "./afterPayment";
 
 /**
  * Records a paid Stripe Checkout session against its invoice. Called from the webhook and from the
@@ -45,6 +46,7 @@ export async function recordCheckoutPayment(session: Stripe.Checkout.Session): P
     throw e;
   }
   await logActivity({ studioId: inv.studioId, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Stripe payment of ${money(session.amount_total)} on ${inv.number}` });
+  await afterPayment(inv.id);
   // Stripe's fee becomes an expense automatically; the daily job retries any not ready yet.
   await fillStripeFees(inv.studioId, 3);
   const admins = await db.user.findMany({ where: { studioId: inv.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
