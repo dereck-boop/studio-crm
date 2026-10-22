@@ -11,6 +11,7 @@ import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { nameDistance } from "@/lib/mergeContacts";
 import { clientPageUrl } from "@/lib/clientPage";
 import { CopyLink } from "@/components/CopyLink";
+import { clientHistory, historyLine } from "@/lib/cancellations";
 import { addContactToArtist, deleteContact, emailClientPage, mergeContact, removeContactFromArtist, resetClientPage, updateContact } from "../actions";
 
 export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string; emailed?: string; email_error?: string }> }) {
@@ -30,6 +31,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   if (!contact) notFound();
   const path = `/contacts/${id}`;
   const clientPage = await clientPageUrl(id);
+  const history = await clientHistory(id, user.studio.lateCancelHours);
   const [others, artists] = await Promise.all([
     db.contact.findMany({ where: { studioId: user.studioId, id: { not: id } }, select: { id: true, firstName: true, lastName: true, email: true } }),
     db.artist.findMany({ where: { studioId: user.studioId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -78,6 +80,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             )}
           </Card>
           <Card title="Recent bookings">
+            {history?.any && <p className={`mb-3 rounded-md p-2 text-xs ${history.noShows || history.lateCancels ? "bg-amber-50 text-amber-900" : "bg-gray-50 text-gray-600"}`}>{historyLine(history)}.</p>}
             {contact.bookings.length === 0 ? <p className="text-sm text-gray-500">No bookings yet.</p> : (
               <ul className="divide-y divide-gray-100">
                 {contact.bookings.map((b) => (

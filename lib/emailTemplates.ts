@@ -44,10 +44,17 @@ export const EMAIL_TEMPLATES = {
   },
   booking_cancelled: {
     label: "Session cancelled",
-    when: "A booking is set to Cancelled.",
-    vars: ["client_name", "room", "address", "date", "time", "end_time"],
+    when: "You cancel a booking. {{policy_note}} explains any deposit kept or fee under your cancellation policy; you can edit it before it goes out.",
+    vars: ["client_name", "room", "address", "date", "time", "end_time", "policy_note"],
     subject: "Your session has been cancelled",
-    body: "Hi {{client_name}},\n\nYour session on {{date}} has been cancelled. Reply to this email to rebook.\n\nThank you,\n{{sign_off}}",
+    body: "Hi {{client_name}},\n\nYour session on {{date}} has been cancelled.\n\n{{policy_note}}\n\nReply to this email any time to rebook.\n\nThank you,\n{{sign_off}}",
+  },
+  booking_no_show: {
+    label: "Missed session",
+    when: "You mark a session as a no-show. {{policy_note}} explains any deposit kept or fee; you can edit it before it goes out.",
+    vars: ["client_name", "room", "address", "date", "time", "policy_note"],
+    subject: "We missed you on {{date}}",
+    body: "Hi {{client_name}},\n\nWe had you booked in {{room}} on {{date}} at {{time}}, but didn't see you. I hope everything's okay.\n\n{{policy_note}}\n\nReply to this email when you'd like to rebook.\n\nThank you,\n{{sign_off}}",
   },
   deposit_requested: {
     label: "Deposit invoice",

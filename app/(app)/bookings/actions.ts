@@ -6,9 +6,12 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { expandRepeat, findConflicts, rruleFor } from "@/lib/bookings";
-import { toCents } from "@/lib/format";
+import { fmtDate, money, toCents, toDateInput } from "@/lib/format";
 import { date, int, req, str } from "@/lib/form";
-import { BOOKING_STATUSES } from "@/lib/status";
+import { BOOKING_STATUSES, INACTIVE_BOOKING } from "@/lib/status";
+import { cancelTerms, type CancelOutcome } from "@/lib/cancellations";
+import { createInvoice as createInvoiceRecord } from "@/lib/invoices";
+import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
 import { bookingClient, emailBooking } from "@/lib/bookingEmails";
 import { sendEmail } from "@/lib/email";
@@ -83,10 +86,12 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   try { data.contactId = await resolveClient(fd, user.studioId, "contactId"); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
   const before = await db.booking.findFirst({ where: { id, studioId: user.studioId } });
   if (!before) return { error: "Booking not found" };
-  // Saving the form sets the hours on a day-only online request.
-  await db.booking.update({ where: { id }, data: { ...data, timeTbd: false } });
-  revalidatePath(`/bookings/${id}`);
   const moved = before.startsAt.getTime() !== data.startsAt.getTime() || before.endsAt.getTime() !== data.endsAt.getTime() || before.roomId !== data.roomId;
+  // Moving a set session to another day counts as a reschedule (adjusting the hours doesn't).
+  const rescheduled = toDateInput(before.startsAt) !== toDateInput(data.startsAt) && ["HOLD", "CONFIRMED"].includes(before.status);
+  // Saving the form sets the hours on a day-only online request.
+  await db.booking.update({ where: { id }, data: { ...data, timeTbd: false, ...(rescheduled ? { rescheduleCount: { increment: 1 } } : {}) } });
+  revalidatePath(`/bookings/${id}`);
   if (moved && data.status === "CONFIRMED" && fd.get("notifyClient") === "on") {
     const r = await emailBooking(id, "booking_changed", user.id);
     return { notice: r.sent ? "Saved, and the client was emailed the new time." : `Saved. Email not sent: ${r.error}` };
@@ -167,4 +172,65 @@ export async function deleteBooking(fd: FormData) {
     await db.booking.delete({ where: { id } });
   }
   redirect("/bookings");
+}
+
+/**
+ * Cancels a booking or marks it a no-show, applying the cancellation policy the way the studio
+ * chose: "policy" keeps the deposit and invoices any fee beyond it, "keep" keeps only the deposit,
+ * "waive" lets it go (a paid deposit then carries over as credit). The email is the one shown on
+ * the page; {{fee_link}} in it becomes the fee invoice's pay link.
+ */
+export async function cancelBooking(fd: FormData) {
+  const user = await requireUser();
+  const id = req(fd, "id");
+  const kind = str(fd, "kind") === "noshow" ? "noshow" : "cancel";
+  const outcome = (["policy", "keep", "waive"].includes(str(fd, "outcome") ?? "") ? str(fd, "outcome") : "waive") as CancelOutcome;
+  const b = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true, room: true, service: true, depositInvoice: true } });
+  if (!b) throw new Error("Booking not found");
+  if (INACTIVE_BOOKING.includes(b.status)) redirect(`/bookings/${id}`);
+  const t = cancelTerms(b, user.studio, kind);
+  const keepDeposit = outcome !== "waive" && t.deposit > 0 && b.depositInvoiceId;
+
+  let feeInvoice: { id: string; number: string; publicToken: string } | null = null;
+  if (outcome === "policy" && t.extra > 0) {
+    const contactId = b.contactId ?? (await bookingContactFor(user.studioId, b));
+    const what = kind === "noshow" ? "Missed session" : "Late cancellation";
+    const inv = await createInvoiceRecord(
+      user.studioId,
+      { contactId, projectId: b.projectId, dueDate: new Date(Date.now() + 7 * 864e5), sent: true, terms: user.studio.policies, notes: t.deposit ? `${money(t.deposit)} deposit already kept toward this fee.` : null },
+      [{ description: `${what} fee: ${b.title} (${b.room.name}, ${fmtDate(b.startsAt)}), ${t.percent}% of ${money(t.sessionTotal)}${t.deposit ? ` less ${money(t.deposit)} deposit kept` : ""}`, quantity: 1, unitPrice: t.extra, taxable: false }],
+    );
+    feeInvoice = inv;
+  }
+  await db.$transaction([
+    db.booking.update({
+      where: { id },
+      data: { status: kind === "noshow" ? "NO_SHOW" : "CANCELLED", cancelledAt: new Date(), cancelNoticeHours: kind === "noshow" ? 0 : t.noticeHours, cancelReason: str(fd, "reason"), feeInvoiceId: feeInvoice?.id },
+    }),
+    ...(keepDeposit ? [db.invoice.update({ where: { id: b.depositInvoiceId! }, data: { depositForfeited: true } })] : []),
+  ]);
+  const summary = `${kind === "noshow" ? "No-show" : `Cancelled with ${t.noticeHours}h notice`}${keepDeposit ? `, ${money(t.deposit)} deposit kept` : ""}${feeInvoice ? `, fee invoice ${feeInvoice.number}` : ""}`;
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary });
+  revalidatePath(`/bookings/${id}`);
+  revalidatePath("/bookings");
+  if (fd.get("sendEmail") !== "on") redirect(`/bookings/${id}`);
+  const to = bookingClient(b).email;
+  const link = feeInvoice ? `${appUrl()}/i/${feeInvoice.publicToken}` : "";
+  const subject = req(fd, "subject", "Subject");
+  const text = req(fd, "body", "Message").replace(/\{\{\s*fee_link\s*\}\}/g, link);
+  const r = to ? await sendEmail({ to, subject, text, replyTo: user.studio.email }) : { sent: false, error: "No email address" };
+  if (r.sent) {
+    await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "emailed", summary: `Emailed ${to}: ${subject}` });
+    if (feeInvoice) await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: feeInvoice.id, action: "emailed", summary: `Emailed ${to} with the ${kind === "noshow" ? "no-show" : "cancellation"} notice` });
+  }
+  redirect(`/bookings/${id}${emailFlash(r, to)}`);
+}
+
+/** The booking's contact, made from the online request details when it has none. */
+async function bookingContactFor(studioId: string, b: { requestEmail: string | null; requestFirstName: string | null; requestLastName: string | null; requestName: string | null; requestPhone: string | null; id: string }) {
+  if (!b.requestEmail) return null;
+  const existing = await db.contact.findFirst({ where: { studioId, email: { equals: b.requestEmail, mode: "insensitive" } } });
+  const c = existing ?? (await db.contact.create({ data: { studioId, firstName: b.requestFirstName ?? b.requestName?.split(" ")[0] ?? b.requestEmail, lastName: b.requestLastName, email: b.requestEmail.toLowerCase(), phone: b.requestPhone } }));
+  await db.booking.update({ where: { id: b.id }, data: { contactId: c.id } });
+  return c.id;
 }

@@ -17,6 +17,7 @@ import { clientPageUrl } from "@/lib/clientPage";
 import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
+import { sessionLine } from "@/lib/bookingPrice";
 
 const METHODS: PaymentMethod[] = ["STRIPE", "CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "OTHER"];
 
@@ -238,18 +239,15 @@ export async function invoiceBooking(fd: FormData) {
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true } });
   if (!b) throw new Error("Booking not found");
   if (b.invoiceId) redirect(`/invoices/${b.invoiceId}`);
-  const hrs = Math.round(((b.endsAt.getTime() - b.startsAt.getTime()) / 3_600_000) * 100) / 100;
   const label = `${b.title}: ${b.room.name}, ${fmtDate(b.startsAt)}${b.timeTbd ? "" : `, ${fmtTime(b.startsAt)} to ${fmtTime(b.endsAt)}`}`;
-  const item = b.rate != null ? { quantity: 1, unitPrice: b.rate }
-    : b.service ? { quantity: b.service.unit === "hour" ? hrs : 1, unitPrice: b.service.unitPrice }
-    : b.room.hourlyRate ? { quantity: hrs, unitPrice: b.room.hourlyRate }
-    : { quantity: 1, unitPrice: b.room.dayRate ?? 0 };
+  const { quantity, unitPrice, taxable } = sessionLine(b);
+  const item = { quantity, unitPrice };
   const contactId = await bookingContact(user.studioId, b);
   const studio = user.studio;
   const inv = await create(
     user.studioId,
     { contactId, projectId: b.projectId, dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(studio.defaultTaxRate), terms: studio.invoiceTerms, applyDeposits: { bookingIds: [b.id] } },
-    [{ description: label, ...item, taxable: b.service?.taxable ?? true }],
+    [{ description: label, ...item, taxable }],
   );
   await db.booking.update({ where: { id: b.id }, data: { invoiceId: inv.id, contactId } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Invoiced session “${b.title}” on ${inv.number}` });

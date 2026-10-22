@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { bookingOptions } from "@/lib/bookingOptions";
 import { fmtDate, fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput } from "@/lib/format";
-import { BOOKING_STATUSES, bookingTone } from "@/lib/status";
+import { BOOKING_STATUSES, bookingTone, INACTIVE_BOOKING } from "@/lib/status";
+import { cancelTerms, clientHistory, historyLine, policyNote, type CancelKind, type CancelOutcome } from "@/lib/cancellations";
+import { CancelBooking } from "@/components/CancelBooking";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
 import { RequestResponse } from "@/components/RequestResponse";
@@ -21,9 +23,12 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const flash = await searchParams;
   const b = await db.booking.findFirst({
     where: { id, studioId: user.studioId },
-    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, _count: { select: { timeEntries: true } } },
+    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, feeInvoice: true, _count: { select: { timeEntries: true } } },
   });
   if (!b) notFound();
+  const active = !INACTIVE_BOOKING.includes(b.status) && b.status !== "COMPLETED";
+  const cancel = active && b.status !== "REQUESTED" ? await cancelProps(b, user.studio) : null;
+  const history = await clientHistory(b.contactId, user.studio.lateCancelHours);
   const opts = await bookingOptions(user.studioId);
   const seriesCount = b.seriesId ? await db.booking.count({ where: { seriesId: b.seriesId } }) : 0;
   const reply = b.status === "REQUESTED" ? await requestReply(b) : null;
@@ -44,11 +49,19 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             {b.status === "REQUESTED" && <a href="#respond" className="btn-primary">Accept or decline</a>}
             {b.status === "HOLD" && !b.timeTbd && quick("CONFIRMED", "Confirm", "btn-primary")}
             {b.status === "CONFIRMED" && quick("COMPLETED", "Mark completed", "btn-primary")}
-            {!["CANCELLED", "DECLINED", "COMPLETED"].includes(b.status) && quick("CANCELLED", "Cancel", "btn-danger")}
+            {cancel && <a href="#cancel" className="btn-danger">{cancel.started ? "No-show or cancel" : "Cancel"}</a>}
+            {b.status === "REQUESTED" && quick("CANCELLED", "Cancel", "btn-danger")}
           </>
         }
       />
       <EmailFlash emailed={flash.emailed} error={flash.email_error} />
+      {(b.status === "CANCELLED" || b.status === "NO_SHOW") && b.cancelledAt && (
+        <p className="mb-4 rounded-md bg-gray-100 px-4 py-3 text-sm text-gray-700">
+          {b.status === "NO_SHOW" ? "Marked as a no-show" : `Cancelled with ${b.cancelNoticeHours ?? 0} hours' notice`} on {fmtDateTime(b.cancelledAt)}{b.cancelReason && `: ${b.cancelReason}`}.
+          {b.depositInvoice?.depositForfeited && ` Deposit (${money(b.depositInvoice.amountPaid)}) kept.`}
+          {b.feeInvoice && <> Fee on <Link href={`/invoices/${b.feeInvoice.id}`} className="link">invoice {b.feeInvoice.number}</Link> ({titleCase(b.feeInvoice.status).toLowerCase()}).</>}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {reply && (
@@ -92,6 +105,13 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               }}
             />
           </Card>
+          {cancel && (
+            <div id="cancel" className="scroll-mt-6">
+              <Card title={cancel.started ? "No-show or cancellation" : "Cancel this session"}>
+                <CancelBooking bookingId={b.id} {...cancel} />
+              </Card>
+            </div>
+          )}
         </div>
         <div className="space-y-6">
           <Card title="At a glance">
@@ -103,6 +123,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               <div className="flex justify-between"><dt className="text-gray-500">Deposit</dt><dd>{b.depositAmount ? <>{money(b.depositAmount)} {b.depositPaidAt ? <Badge tone="green">paid</Badge> : <Badge tone="amber">due</Badge>}</> : "—"}</dd></div>
               {seriesCount > 1 && <div className="flex justify-between"><dt className="text-gray-500">Recurring</dt><dd>{seriesCount} sessions in series</dd></div>}
             </dl>
+            {history?.any && <p className={`mt-3 rounded-md p-2 text-xs ${history.noShows || history.lateCancels ? "bg-amber-50 text-amber-900" : "bg-gray-50 text-gray-600"}`}>Client history: {historyLine(history)}.</p>}
             {b.depositAmount && !b.depositPaidAt && (
               <div className="mt-4 space-y-2">
                 {b.depositInvoice ? (
@@ -130,7 +151,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               </div>
             )}
           </Card>
-          {!["CANCELLED", "DECLINED"].includes(b.status) && (
+          {!INACTIVE_BOOKING.includes(b.status) && (
             <Card title="Billing">
               {b.invoice ? (
                 <p className="text-sm">Billed on <Link href={`/invoices/${b.invoice.id}`} className="link">invoice {b.invoice.number}</Link> ({money(b.invoice.total)}, {titleCase(b.invoice.status).toLowerCase()}).</p>
@@ -180,4 +201,19 @@ async function requestReply(b: { id: string; studioId: string; roomId: string; s
       booking_link: studio ? `${appUrl()}/book/${studio.slug}` : "",
     },
   };
+}
+
+/** Policy figures, email paragraphs and templates for the cancel / no-show card. */
+async function cancelProps(
+  b: Parameters<typeof cancelTerms>[0] & { studioId: string; room: { name: string; address: string | null }; timeTbd: boolean; contact: { firstName: string; lastName: string | null; email: string | null } | null; requestName: string | null; requestFirstName: string | null; requestEmail: string | null },
+  studio: { lateCancelHours: number; lateCancelFeePercent: number; noShowFeePercent: number },
+) {
+  const kinds: CancelKind[] = ["cancel", "noshow"];
+  const outcomes: CancelOutcome[] = ["policy", "keep", "waive"];
+  const terms = Object.fromEntries(kinds.map((k) => [k, cancelTerms(b, studio, k)])) as Record<CancelKind, ReturnType<typeof cancelTerms>>;
+  const notes = Object.fromEntries(kinds.map((k) => [k, Object.fromEntries(outcomes.map((o) => [o, policyNote(terms[k], k, o, studio)]))])) as Record<CancelKind, Record<CancelOutcome, string>>;
+  const [cancel, noshow, base] = await Promise.all([getTemplate(b.studioId, "booking_cancelled"), getTemplate(b.studioId, "booking_no_show"), studioVars(b.studioId)]);
+  const client = bookingClient(b);
+  const vars = Object.fromEntries(Object.entries({ ...base, client_name: client.name, room: b.room.name, address: b.room.address ?? "", date: fmtDate(b.startsAt), time: b.timeTbd ? "" : fmtTime(b.startsAt), end_time: b.timeTbd ? "" : fmtTime(b.endsAt) }).map(([k, v]) => [k, v ?? ""]));
+  return { to: client.email, started: b.startsAt <= new Date(), lateHours: studio.lateCancelHours, terms, notes, templates: { cancel, noshow }, vars };
 }
