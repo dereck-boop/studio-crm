@@ -6,8 +6,6 @@ import type { TemplateKey } from "./emailTemplates";
 import { clientVisitor, sameVisitSince } from "./invoiceViews";
 import { appUrl } from "./stripe";
 
-export const REVIEW_URL = "https://review.quiet.house";
-
 export const newPageToken = () => randomBytes(18).toString("base64url");
 export const bandPageUrl = (token: string) => `${appUrl()}/band/${token}`;
 

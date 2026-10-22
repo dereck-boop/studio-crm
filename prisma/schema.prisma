@@ -263,6 +263,7 @@ model Artist {
   notes     String?
   // The member who handles money: the only one who sees invoices, quotes and deposits on the band page
   leaderId  String?
+  reviewUrl String? // the band's review.quiet.house link; the band page's "Listen" buttons stay hidden until it's set
   leader    Contact? @relation("ArtistLeader", fields: [leaderId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
