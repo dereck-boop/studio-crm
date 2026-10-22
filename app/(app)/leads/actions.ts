@@ -84,7 +84,7 @@ export async function convertLead(fd: FormData) {
       const [firstName, ...rest] = (lead.name ?? lead.email ?? "Client").split(" ");
       contactId = existing?.id ?? (
         await tx.contact.create({
-          data: { studioId: user.studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: lead.email, phone: lead.phone },
+          data: { studioId: user.studioId, firstName: firstName!, lastName: rest.join(" ") || null, email: lead.email, phone: lead.phone, source: lead.source },
         })
       ).id;
     }

@@ -24,6 +24,7 @@ function fields(fd: FormData) {
     companyId: str(fd, "companyId"),
     notes: str(fd, "notes"),
     tags: (str(fd, "tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean),
+    source: str(fd, "source"),
   };
 }
 

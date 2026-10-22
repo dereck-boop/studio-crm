@@ -46,6 +46,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </form>
             <a href={`/reports/payments.csv?year=${year}`} className="btn-secondary">Payments CSV ({year})</a>
             <a href={`/reports/invoices.csv?year=${year}`} className="btn-secondary">Invoices CSV ({year})</a>
+            <Link href="/reports/clients" className="btn-secondary">Repeat business</Link>
+            <Link href={`/reports/tax?year=${year}`} className="btn-secondary">Tax time</Link>
           </>
         }
       />

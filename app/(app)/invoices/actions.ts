@@ -214,7 +214,7 @@ async function bookingContact(
   const [first, ...rest] = (b.requestName ?? b.requestEmail).split(" ");
   const notes = [b.requestArtist && `Artist / project: ${b.requestArtist}`, b.requestSocial && `Social: ${b.requestSocial}`].filter(Boolean).join("\n") || null;
   return (await db.contact.create({
-    data: { studioId, firstName: b.requestFirstName ?? first!, lastName: b.requestFirstName ? b.requestLastName : rest.join(" ") || null, email: b.requestEmail, phone: b.requestPhone, notes },
+    data: { studioId, firstName: b.requestFirstName ?? first!, lastName: b.requestFirstName ? b.requestLastName : rest.join(" ") || null, email: b.requestEmail, phone: b.requestPhone, notes, source: "Booking page" },
   })).id;
 }
 

@@ -154,6 +154,20 @@ export const EMAIL_TEMPLATES = {
     subject: "Split sheet for \"{{song}}\" is signed",
     body: "Hi {{client_name}},\n\nEveryone has signed the split sheet for \"{{song}}\" ({{artist}}). Here's your copy to keep (you can print it or save it as a PDF):\n{{link}}\n\nThank you,\n{{sign_off}}",
   },
+  project_wrapup: {
+    label: "Project wrap-up and review request",
+    when: "The morning after you mark a project Delivered. {{review_line}} is your Google review link from Studio Settings (left out if you haven't added one).",
+    vars: ["client_name", "project", "review_line", "booking_link", "client_page"],
+    subject: "Thanks for making {{project}} with us",
+    body: "Hi {{client_name}},\n\nThanks again for trusting me with {{project}}. It was a pleasure working on it.\n\nWhen's the release date? Reply and let me know, and I'll share it when it's out.\n\n{{review_line}}\n\nWhenever you're ready for the next one, you can request a day here:\n{{booking_link}}\n\nThank you,\n{{sign_off}}",
+  },
+  release_checkin: {
+    label: "Release day congratulations",
+    when: "On the day of a Release event linked to the client's project (Events page).",
+    vars: ["client_name", "project", "review_line", "booking_link"],
+    subject: "Happy release day!",
+    body: "Hi {{client_name}},\n\nCongrats on releasing {{project}} today! Send me the link and I'll share it.\n\n{{review_line}}\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",

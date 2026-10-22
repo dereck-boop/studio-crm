@@ -2,6 +2,8 @@ import type { Contact } from "@prisma/client";
 import { db } from "@/lib/db";
 import { Field, Select } from "./ui";
 
+export const CONTACT_SOURCES = ["Instagram", "TikTok", "Referral", "Google", "Website", "Booking page", "Returning client", "Show / gig", "Other"];
+
 export async function ContactForm({ studioId, contact, action, submit }: {
   studioId: string;
   contact?: Contact;
@@ -21,7 +23,11 @@ export async function ContactForm({ studioId, contact, action, submit }: {
         <Select name="companyId" defaultValue={contact?.companyId} placeholder="None" options={companies.map((c) => ({ value: c.id, label: c.name }))} />
       </Field>
       <Field label="Title at company"><input name="title" placeholder="A&R, Label manager…" defaultValue={contact?.title ?? ""} className="input" /></Field>
-      <Field label="Tags (comma separated)" className="sm:col-span-2"><input name="tags" defaultValue={contact?.tags.join(", ")} className="input" /></Field>
+      <Field label="How they found you">
+        <input name="source" list="contact-sources" defaultValue={contact?.source ?? ""} placeholder="Instagram, referral, Google…" className="input" />
+        <datalist id="contact-sources">{CONTACT_SOURCES.map((s) => <option key={s} value={s} />)}</datalist>
+      </Field>
+      <Field label="Tags (comma separated)"><input name="tags" defaultValue={contact?.tags.join(", ")} className="input" /></Field>
       <Field label="Notes" className="sm:col-span-2"><textarea name="notes" rows={3} defaultValue={contact?.notes ?? ""} className="input" /></Field>
       <div className="sm:col-span-2"><button className="btn-primary">{submit}</button></div>
     </form>

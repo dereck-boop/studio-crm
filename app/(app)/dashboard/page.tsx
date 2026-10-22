@@ -7,6 +7,7 @@ import { ago, fmtTime, format, fullName, inTz, money, parseLocal } from "@/lib/f
 import { bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { eventColor, eventsBetween, eventWhen } from "@/lib/events";
 import { RevenueChart, type RevenuePoint } from "@/components/RevenueChart";
+import { winBackList } from "@/lib/followUps";
 import { Badge, Card } from "@/components/ui";
 import { postMessage } from "./actions";
 
@@ -47,7 +48,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     eventsBetween(sid, todayStart, addDays(todayStart, 21)),
   ]);
 
-  const deadlines = await db.deadline.findMany({ where: { studioId: sid, dueDate: { lt: addDays(todayStart, 30) } }, orderBy: { dueDate: "asc" }, take: 5 });
+  const [deadlines, winBack] = await Promise.all([
+    db.deadline.findMany({ where: { studioId: sid, dueDate: { lt: addDays(todayStart, 30) } }, orderBy: { dueDate: "asc" }, take: 5 }),
+    winBackList(sid, 6),
+  ]);
 
   const months: RevenuePoint[] = Array.from({ length: 12 }, (_, m) => ({ month: format(new Date(Date.UTC(year, m, 15)), "MMM"), payments: 0, invoices: 0, quotes: 0 }));
   const bucket = (d: Date) => months[inTz(d).getMonth()]!;
@@ -180,6 +184,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <ul className="space-y-1.5 text-sm">
               {deadlines.map((d) => (
                 <li key={d.id} className="flex justify-between gap-3"><Link href="/deadlines" className="link">{d.title}</Link><span className={`shrink-0 text-xs ${d.dueDate < todayStart ? "text-red-600" : "text-gray-500"}`}>{format(d.dueDate, "MMM d")}</span></li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Past clients to check in with" actions={<Link href="/reports/clients" className="text-sm link">All →</Link>}>
+          {winBack.length === 0 ? <p className="text-sm text-gray-500">Everyone who&apos;s paid you has been around in the last 6 months.</p> : (
+            <ul className="space-y-1.5 text-sm">
+              {winBack.slice(0, 5).map((c) => (
+                <li key={c.id} className="flex justify-between gap-3"><Link href={`/contacts/${c.id}`} className="link">{c.name}</Link><span className="shrink-0 text-xs text-gray-500">{money(c.lifetime)} · last {format(c.lastSeen, "MMM yyyy")}</span></li>
               ))}
             </ul>
           )}

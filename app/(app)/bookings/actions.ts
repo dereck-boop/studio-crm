@@ -236,7 +236,7 @@ export async function cancelBooking(fd: FormData) {
 async function bookingContactFor(studioId: string, b: { requestEmail: string | null; requestFirstName: string | null; requestLastName: string | null; requestName: string | null; requestPhone: string | null; id: string }) {
   if (!b.requestEmail) return null;
   const existing = await db.contact.findFirst({ where: { studioId, email: { equals: b.requestEmail, mode: "insensitive" } } });
-  const c = existing ?? (await db.contact.create({ data: { studioId, firstName: b.requestFirstName ?? b.requestName?.split(" ")[0] ?? b.requestEmail, lastName: b.requestLastName, email: b.requestEmail.toLowerCase(), phone: b.requestPhone } }));
+  const c = existing ?? (await db.contact.create({ data: { studioId, firstName: b.requestFirstName ?? b.requestName?.split(" ")[0] ?? b.requestEmail, lastName: b.requestLastName, email: b.requestEmail.toLowerCase(), phone: b.requestPhone, source: "Booking page" } }));
   await db.booking.update({ where: { id: b.id }, data: { contactId: c.id } });
   return c.id;
 }

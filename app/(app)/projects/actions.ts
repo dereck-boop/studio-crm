@@ -49,7 +49,9 @@ export async function setProjectStatus(fd: FormData) {
   const id = req(fd, "id");
   const status = req(fd, "status") as ProjectStatus;
   if (!PROJECT_STATUSES.includes(status)) throw new Error("Unknown status");
+  // Delivered starts the clock on the wrap-up email (sent the next morning) and the session-file archive.
   await db.project.updateMany({ where: { id, studioId: user.studioId }, data: { status } });
+  if (status === "DELIVERED") await db.project.updateMany({ where: { id, studioId: user.studioId, deliveredAt: null }, data: { deliveredAt: new Date() } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "project", entityId: id, action: "status_changed", summary: `Project moved to ${status}` });
   revalidatePath(`/projects/${id}`);
 }
