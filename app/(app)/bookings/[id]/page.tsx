@@ -16,7 +16,9 @@ import { bookingClient } from "@/lib/bookingEmails";
 import { appUrl } from "@/lib/stripe";
 import { createDepositInvoice, emailInvoice, invoiceBooking } from "../../invoices/actions";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
-import { deleteBooking, markDepositPaid, setBookingStatus, updateBooking } from "../actions";
+import { deleteBooking, markDepositPaid, sendIntakeNow, setBookingStatus, updateBooking } from "../actions";
+import { INTAKE_QUESTIONS, type IntakeAnswers } from "@/lib/intake";
+import { Linkify } from "@/components/Linkify";
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
@@ -86,6 +88,25 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               {b.timeTbd && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">The client picked {fmtDate(b.startsAt)}. Set the start and end times under Edit booking and save, then confirm.</p>}
               {b.requestNotes && <p className="mt-3 whitespace-pre-wrap rounded-md bg-gray-50 p-3 text-sm">{b.requestNotes}</p>}
             </Card>
+          )}
+          {!INACTIVE_BOOKING.includes(b.status) && b.status !== "REQUESTED" && (
+            <div id="prep" className="scroll-mt-6">
+              <Card title="Pre-session questionnaire" actions={b.intakeToken && <CopyLink url={`${appUrl()}/prep/${b.intakeToken}`} label="Copy link" />}>
+                {b.intakeAnsweredAt ? (
+                  <dl className="space-y-3 text-sm">
+                    {INTAKE_QUESTIONS.filter((q) => (b.intakeAnswers as IntakeAnswers | null)?.[q.key]).map((q) => (
+                      <div key={q.key}><dt className="label">{q.label}</dt><dd className="whitespace-pre-wrap"><Linkify text={(b.intakeAnswers as IntakeAnswers)[q.key]!} /></dd></div>
+                    ))}
+                    <p className="text-xs text-gray-500">Answered {fmtDateTime(b.intakeAnsweredAt)}.</p>
+                  </dl>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <span className="text-gray-600">{b.intakeSentAt ? `Sent ${fmtDate(b.intakeSentAt)}, not answered yet.` : "Ask the client who's coming, the songs, references and what they're bringing."}</span>
+                    <form action={sendIntakeNow}><input type="hidden" name="id" value={b.id} /><button className="btn-secondary btn-sm" disabled={!(b.contact?.email ?? b.requestEmail)}>{b.intakeSentAt ? "Send again" : "Send questionnaire"}</button></form>
+                  </div>
+                )}
+              </Card>
+            </div>
           )}
           <Card title="Edit booking">
             <BookingForm

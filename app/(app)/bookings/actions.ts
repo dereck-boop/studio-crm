@@ -13,6 +13,7 @@ import { cancelTerms, type CancelOutcome } from "@/lib/cancellations";
 import { createInvoice as createInvoiceRecord } from "@/lib/invoices";
 import { appUrl } from "@/lib/stripe";
 import { onBookingConfirmed } from "@/lib/bookingConfirmed";
+import { sendIntake } from "@/lib/intake";
 import { resolveClient } from "@/lib/contacts";
 import { bookingClient, emailBooking } from "@/lib/bookingEmails";
 import { sendEmail } from "@/lib/email";
@@ -239,4 +240,13 @@ async function bookingContactFor(studioId: string, b: { requestEmail: string | n
   const c = existing ?? (await db.contact.create({ data: { studioId, firstName: b.requestFirstName ?? b.requestName?.split(" ")[0] ?? b.requestEmail, lastName: b.requestLastName, email: b.requestEmail.toLowerCase(), phone: b.requestPhone, source: "Booking page" } }));
   await db.booking.update({ where: { id: b.id }, data: { contactId: c.id } });
   return c.id;
+}
+
+/** Emails the client the pre-session questionnaire for this booking. */
+export async function sendIntakeNow(fd: FormData) {
+  const user = await requireUser();
+  const b = await db.booking.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
+  if (!b) throw new Error("Booking not found");
+  const r = await sendIntake(b.id, user.id);
+  redirect(`/bookings/${b.id}${emailFlash(r, r.to)}#prep`);
 }

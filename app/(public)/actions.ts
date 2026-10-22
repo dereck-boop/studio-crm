@@ -9,6 +9,7 @@ import { req, str } from "@/lib/form";
 import { dueNow } from "@/lib/invoices";
 import { invoiceFromQuote, quoteAgreement } from "@/lib/quotes";
 import { sendInvoiceEmail } from "@/lib/invoiceEmail";
+import { INTAKE_QUESTIONS } from "@/lib/intake";
 import { notifyStudio, sendTemplate } from "@/lib/email";
 import { appUrl, stripe } from "@/lib/stripe";
 
@@ -121,4 +122,20 @@ export async function signSplit(fd: FormData) {
     }
   }
   revalidatePath(`/split/${token}`);
+}
+
+/** The client answers (or updates) the pre-session questionnaire. */
+export async function submitIntake(fd: FormData) {
+  const token = req(fd, "token");
+  const b = await db.booking.findUnique({ where: { intakeToken: token } });
+  if (!b) return;
+  const answers = Object.fromEntries(INTAKE_QUESTIONS.map((q) => [q.key, str(fd, q.key) ?? ""]).filter(([, v]) => v));
+  const first = !b.intakeAnsweredAt;
+  await db.booking.update({ where: { id: b.id }, data: { intakeAnswers: answers, intakeAnsweredAt: new Date() } });
+  await logActivity({ studioId: b.studioId, entityType: "booking", entityId: b.id, action: "updated", summary: `Client ${first ? "answered" : "updated"} the pre-session questionnaire for “${b.title}”` });
+  if (first) {
+    const admins = await db.user.findMany({ where: { studioId: b.studioId, active: true, OR: [{ role: { in: ["OWNER", "ADMIN"] } }, ...(b.engineerId ? [{ id: b.engineerId }] : [])] } });
+    await db.notification.createMany({ data: admins.map((u) => ({ studioId: b.studioId, userId: u.id, title: `Questionnaire answered: ${b.title}`, href: `/bookings/${b.id}#prep` })) });
+  }
+  redirect(`/prep/${token}?saved=1`);
 }

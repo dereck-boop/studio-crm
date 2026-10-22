@@ -168,6 +168,13 @@ export const EMAIL_TEMPLATES = {
     subject: "Happy release day!",
     body: "Hi {{client_name}},\n\nCongrats on releasing {{project}} today! Send me the link and I'll share it.\n\n{{review_line}}\n\nThank you,\n{{sign_off}}",
   },
+  session_intake: {
+    label: "Pre-session questionnaire",
+    when: "A session is confirmed (if turned on in Studio Settings), or you click \"Send questionnaire\" on a booking.",
+    vars: ["client_name", "date", "time", "room", "link"],
+    subject: "A few questions before your session on {{date}}",
+    body: "Hi {{client_name}},\n\nSo we can hit the ground running on {{date}}, could you answer a few quick questions (who's coming, the songs, references, what you're bringing)?\n{{link}}\n\nIt takes about five minutes and saves us a lot of setup time.\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",

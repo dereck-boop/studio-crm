@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { agreementCovered, sendAgreement } from "./agreement";
+import { sendIntake } from "./intake";
 
 /**
  * Paperwork that goes out when a session is confirmed (by hand, from a request, or by its deposit
@@ -13,6 +14,7 @@ export async function onBookingConfirmed(bookingId: string, userId?: string | nu
     if (b.studio.agreementOnConfirm && b.contact?.email && !(await agreementCovered(b.contact.id))) {
       await sendAgreement(b.studioId, { contactId: b.contact.id, bookingId: b.id, projectId: b.projectId, userId });
     }
+    if (b.studio.intakeOnConfirm && !b.intakeSentAt && (b.contact?.email ?? b.requestEmail)) await sendIntake(b.id, userId);
   } catch (e) {
     console.error("onBookingConfirmed failed", e);
   }
