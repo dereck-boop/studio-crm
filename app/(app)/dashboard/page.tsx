@@ -47,6 +47,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     eventsBetween(sid, todayStart, addDays(todayStart, 21)),
   ]);
 
+  const deadlines = await db.deadline.findMany({ where: { studioId: sid, dueDate: { lt: addDays(todayStart, 30) } }, orderBy: { dueDate: "asc" }, take: 5 });
+
   const months: RevenuePoint[] = Array.from({ length: 12 }, (_, m) => ({ month: format(new Date(Date.UTC(year, m, 15)), "MMM"), payments: 0, invoices: 0, quotes: 0 }));
   const bucket = (d: Date) => months[inTz(d).getMonth()]!;
   yrPayments.forEach((p) => (bucket(p.receivedAt).payments += p.amount / 100));
@@ -169,6 +171,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <ul className="space-y-1.5 text-sm">
               {tasks.map((t) => (
                 <li key={t.id} className="flex justify-between"><span>{t.title}</span><span className={`text-xs ${t.dueDate && t.dueDate < now ? "text-red-600" : "text-gray-500"}`}>{t.dueDate ? format(t.dueDate, "MMM d") : ""}</span></li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Business deadlines" actions={<Link href="/deadlines" className="text-sm link">All →</Link>}>
+          {deadlines.length === 0 ? <p className="text-sm text-gray-500">Nothing due in the next 30 days.</p> : (
+            <ul className="space-y-1.5 text-sm">
+              {deadlines.map((d) => (
+                <li key={d.id} className="flex justify-between gap-3"><Link href="/deadlines" className="link">{d.title}</Link><span className={`shrink-0 text-xs ${d.dueDate < todayStart ? "text-red-600" : "text-gray-500"}`}>{format(d.dueDate, "MMM d")}</span></li>
               ))}
             </ul>
           )}

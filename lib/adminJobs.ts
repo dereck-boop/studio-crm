@@ -3,6 +3,7 @@ import { emailBackup } from "./backup";
 import { inTz } from "./format";
 import { copyMonthlyExpenses } from "./expenses";
 import { fillStripeFees } from "./stripeFees";
+import { remindDeadlines } from "./deadlines";
 
 /**
  * The business-admin part of the daily job. Each step is independent and never throws, so one
@@ -16,6 +17,7 @@ export async function adminJobs(today: Date) {
   await step("backupsEmailed", () => weeklyBackups(today));
   await step("monthlyExpensesCopied", () => copyMonthlyExpenses());
   await step("cardFeesFilled", () => fillStripeFees());
+  await step("deadlineReminders", () => remindDeadlines());
   return out;
 }
 
