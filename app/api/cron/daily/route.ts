@@ -8,6 +8,7 @@ import { reminderToday } from "@/lib/reminders";
 import { fromRows, totals } from "@/lib/money";
 import { clientPageUrl } from "@/lib/clientPage";
 import { appUrl } from "@/lib/stripe";
+import { adminJobs } from "@/lib/adminJobs";
 
 /**
  * Daily job (Vercel Cron, see vercel.json): emails clients a reminder for tomorrow's confirmed
@@ -16,6 +17,7 @@ import { appUrl } from "@/lib/stripe";
  * each team member their due to-do reminders. Safe to run more than once a day: sent-at stamps stop repeats.
  */
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -69,8 +71,9 @@ export async function GET(req: Request) {
 
   const billing = await billingReminders();
   const sessions = await sessionFollowUps(today);
+  const admin = await adminJobs(today);
 
-  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions });
+  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions, ...admin });
 }
 
 /** Payment reminders (before due, on the due date, then every few days overdue) and quote follow-ups. */

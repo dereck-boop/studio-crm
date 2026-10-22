@@ -10,6 +10,7 @@ import { sendEmail } from "@/lib/email";
 import { EMAIL_TEMPLATES, type TemplateKey } from "@/lib/emailTemplates";
 import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
+import { emailBackup } from "@/lib/backup";
 
 export async function saveRoom(fd: FormData) {
   const user = await requireRole("ADMIN");
@@ -92,6 +93,16 @@ export async function saveStudio(fd: FormData) {
       autoInvoiceOnAccept: fd.get("autoInvoiceOnAccept") !== null,
       reminderDaysBefore: days("reminderDaysBefore", 30, 3),
       reminderEveryDays: days("reminderEveryDays", 60, 7),
+      lateCancelHours: days("lateCancelHours", 720, 48),
+      lateCancelFeePercent: days("lateCancelFeePercent", 100, 0),
+      noShowFeePercent: days("noShowFeePercent", 100, 100),
+      contractorThreshold: toCents(fd.get("contractorThreshold")) ?? 200000,
+      taxSetAsidePercent: days("taxSetAsidePercent", 60, 25),
+      intakeOnConfirm: fd.get("intakeOnConfirm") !== null,
+      agreementOnConfirm: fd.get("agreementOnConfirm") !== null,
+      reviewUrl: str(fd, "reviewUrl"),
+      fileRetentionMonths: days("fileRetentionMonths", 240, 12),
+      backupWeekly: fd.get("backupWeekly") !== null,
       ...(await logoField(fd)),
     },
   });
@@ -142,4 +153,11 @@ export async function sendTestEmail() {
     replyTo: user.studio.email,
   });
   redirect(`/admin/emails${emailFlash(result, user.email)}`);
+}
+
+/** Emails the owner a backup right now (same as the Monday one). */
+export async function emailBackupNow() {
+  const user = await requireRole("OWNER");
+  const r = await emailBackup(user.studioId);
+  redirect(`/settings${emailFlash(r, user.email)}`);
 }

@@ -11,7 +11,7 @@ export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && proce
 
 export type SendResult = { sent: boolean; error?: string };
 
-export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string | null }): Promise<SendResult> {
+export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string | null; attachments?: { filename: string; content: Buffer }[] }): Promise<SendResult> {
   if (!emailConfigured()) {
     console.log(`[email skipped: not configured] to=${msg.to} subject=${msg.subject}`);
     return { sent: false, error: "Email is not set up" };
@@ -27,6 +27,7 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
         text: msg.text,
         html: toHtml(msg.text),
         ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
+        ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}),
       }),
     });
     if (!res.ok) {

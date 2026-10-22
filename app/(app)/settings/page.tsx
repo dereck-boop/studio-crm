@@ -1,14 +1,18 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { TZ } from "@/lib/format";
-import { Card, Field, PageHeader } from "@/components/ui";
-import { saveStudio } from "../admin/actions";
+import { fmtDateTime, TZ } from "@/lib/format";
+import { Card, EmailFlash, Field, PageHeader } from "@/components/ui";
+import { emailBackupNow, saveStudio } from "../admin/actions";
 import { BookingPageLink } from "@/components/BookingPageLink";
+import { GoogleCalendarCard } from "@/components/GoogleCalendarCard";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ emailed?: string; email_error?: string; google?: string }> }) {
   const { studio } = await requireUser();
+  const flash = await searchParams;
   return (
     <>
       <PageHeader title="Studio settings" />
+      <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <Card>
         <form action={saveStudio} className="grid gap-4 sm:grid-cols-2">
           <Field label="Studio name"><input name="name" required defaultValue={studio.name} className="input" /></Field>
@@ -43,11 +47,47 @@ export default async function SettingsPage() {
           <Field label="Remind clients this many days before an invoice is due (0 = off)"><input name="reminderDaysBefore" type="number" min={0} max={30} defaultValue={studio.reminderDaysBefore} className="input" /></Field>
           <Field label="Once overdue, remind every this many days (0 = off)"><input name="reminderEveryDays" type="number" min={0} max={60} defaultValue={studio.reminderEveryDays} className="input" /></Field>
           <p className="text-sm text-gray-500 sm:col-span-2">A reminder also goes out on the due date. Reminders stop when the invoice is paid, and you can pause them on any invoice. Edit the wording under Administration → Emails.</p>
+          <h2 className="border-t border-gray-100 pt-4 text-lg text-black sm:col-span-2">Cancellations and no-shows</h2>
+          <Field label="A cancellation is late with less than this many hours' notice"><input name="lateCancelHours" type="number" min={0} max={720} defaultValue={studio.lateCancelHours} className="input" /></Field>
+          <Field label="Late cancellation fee (% of the session total)"><input name="lateCancelFeePercent" type="number" min={0} max={100} defaultValue={studio.lateCancelFeePercent} className="input" /></Field>
+          <Field label="No-show fee (% of the session total)"><input name="noShowFeePercent" type="number" min={0} max={100} defaultValue={studio.noShowFeePercent} className="input" /></Field>
+          <p className="text-sm text-gray-500 sm:col-span-2 sm:self-end">On a late cancel or no-show the deposit is kept, and any fee beyond it goes on a fee invoice. You choose each time whether to apply the rule, keep only the deposit, or let it go. Put the same rule in Studio policies above so clients see it.</p>
+          <h2 className="border-t border-gray-100 pt-4 text-lg text-black sm:col-span-2">Client paperwork and follow-ups</h2>
+          <label className="flex items-start gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" name="intakeOnConfirm" defaultChecked={studio.intakeOnConfirm} className="mt-1" />
+            <span>When a session is confirmed, email the client the pre-session questionnaire (references, tempo, who&apos;s coming, files they&apos;re bringing). Answers show on the booking.</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" name="agreementOnConfirm" defaultChecked={studio.agreementOnConfirm} className="mt-1" />
+            <span>When a session is confirmed, email the recording agreement to sign, unless the client signed one in the last year. <Link href="/admin/agreement" className="link">Read and edit the agreement</Link> before turning this on.</span>
+          </label>
+          <Field label="Google review link (used in the wrap-up email)"><input name="reviewUrl" type="url" defaultValue={studio.reviewUrl ?? ""} placeholder="https://g.page/r/…/review" className="input" /></Field>
+          <Field label="Keep session files this many months after archiving"><input name="fileRetentionMonths" type="number" min={0} max={240} defaultValue={studio.fileRetentionMonths} className="input" /></Field>
+          <h2 className="border-t border-gray-100 pt-4 text-lg text-black sm:col-span-2">Taxes</h2>
+          <Field label="1099 needed when you pay one person this much in a year ($)"><input name="contractorThreshold" inputMode="decimal" defaultValue={studio.contractorThreshold / 100} className="input" /></Field>
+          <Field label="Put aside this % of profit for taxes"><input name="taxSetAsidePercent" type="number" min={0} max={60} defaultValue={studio.taxSetAsidePercent} className="input" /></Field>
+          <p className="text-sm text-gray-500 sm:col-span-2">The 1099 amount is $2,000 for payments made in 2026 (it was $600 before). Your accountant can confirm both numbers for you.</p>
+          <label className="flex items-start gap-2 border-t border-gray-100 pt-4 text-sm sm:col-span-2">
+            <input type="checkbox" name="backupWeekly" defaultChecked={studio.backupWeekly} className="mt-1" />
+            <span>Email me a backup of all my data every Monday.</span>
+          </label>
           <div className="border-t border-gray-100 pt-4 sm:col-span-2"><BookingPageLink slug={studio.slug} /></div>
           <p className="text-sm text-gray-500 sm:col-span-2">Only studios with &ldquo;Clients can request this studio online&rdquo; ticked (Administration → Studios) appear there. Timezone: {TZ} (set STUDIO_TIMEZONE to change)</p>
           <div className="sm:col-span-2"><button className="btn-primary">Save settings</button></div>
         </form>
       </Card>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card title="Backups">
+          <p className="text-sm text-gray-600">A backup is a full copy of your clients, bookings, projects, quotes, invoices, payments, expenses and everything else. If the database were ever lost, a backup file can be loaded into a new one (README, &ldquo;Restore from a backup&rdquo;).</p>
+          <p className="mt-3 text-sm">{studio.lastBackupAt ? <>Last emailed backup: <strong>{fmtDateTime(studio.lastBackupAt)}</strong></> : "No backup emailed yet. The first goes out with tomorrow morning's run."}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a href="/settings/backup" className="btn-primary">Download everything</a>
+            <form action={emailBackupNow}><button className="btn-secondary">Email me a backup now</button></form>
+          </div>
+          <p className="mt-3 text-xs text-gray-500">The download includes receipt photos. The weekly email leaves them out to stay small. Passwords and two-step login codes are never in a backup.</p>
+        </Card>
+        <GoogleCalendarCard studio={studio} flash={flash.google} />
+      </div>
     </>
   );
 }
