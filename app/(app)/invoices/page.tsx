@@ -31,9 +31,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Invoices" actions={<Link href="/invoices/new" className="btn-primary">New invoice</Link>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <div className="card p-5"><div className="text-sm text-gray-500">Outstanding</div><div className="mt-1 text-2xl font-semibold">{money(outstanding)}</div></div>
-        <div className="card p-5"><div className="text-sm text-gray-500">Overdue</div><div className={`mt-1 text-2xl font-semibold ${overdue ? "text-red-600" : ""}`}>{money(overdue)}</div></div>
-        <div className="card p-5"><div className="text-sm text-gray-500">Received this month</div><div className="mt-1 text-2xl font-semibold">{money(payments._sum.amount)}</div></div>
+        <div className="card p-5"><div className="text-sm text-gray-500">Outstanding</div><div className="mt-1 font-display text-3xl">{money(outstanding)}</div></div>
+        <div className="card p-5"><div className="text-sm text-gray-500">Overdue</div><div className={`mt-1 font-display text-3xl ${overdue ? "text-red-600" : ""}`}>{money(overdue)}</div></div>
+        <div className="card p-5"><div className="text-sm text-gray-500">Received this month</div><div className="mt-1 font-display text-3xl">{money(payments._sum.amount)}</div></div>
       </div>
       <div className="mb-4 flex flex-wrap gap-1">
         {(Object.keys(FILTERS) as F[]).map((k) => (

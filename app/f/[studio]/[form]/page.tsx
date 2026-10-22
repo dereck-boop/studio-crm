@@ -22,7 +22,7 @@ export default async function PublicFormPage({ params, searchParams }: { params:
   return (
     <main className="min-h-screen bg-page px-4 py-10">
       <div className="mx-auto max-w-xl">
-        <h1 className="text-2xl font-semibold">{studio.name}</h1>
+        <h1 className="text-3xl">{studio.name}</h1>
         {form.description && <p className="mb-6 mt-1 text-sm text-gray-500">{form.description}</p>}
         <div className="card p-6">{body}</div>
       </div>

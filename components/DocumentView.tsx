@@ -27,11 +27,11 @@ export function DocumentView({ kind, studio, number, contact, issueDate, secondD
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {studio.logoUrl && <img src={studio.logoUrl} alt="" className="mb-2 max-h-16 max-w-[200px] object-contain" />}
-          <div className="text-xl font-bold text-brand-600">{studio.name}</div>
+          <div className="font-display text-2xl tracking-tight text-black">{studio.name}</div>
           <div className="mt-1 whitespace-pre-line text-gray-500">{[studio.address, studio.email, studio.phone].filter(Boolean).join("\n")}</div>
         </div>
         <div className="text-right">
-          <div className="text-2xl font-semibold uppercase tracking-wide text-gray-400">{kind}</div>
+          <div className="font-display text-3xl uppercase tracking-wide text-gray-400">{kind}</div>
           <div className="font-medium">{number}</div>
           <div className="text-gray-500">Issued {fmtDate(issueDate)}</div>
           {secondDate && <div className="text-gray-500">{kind === "Quote" ? "Valid until" : "Due"} {fmtDate(secondDate)}</div>}

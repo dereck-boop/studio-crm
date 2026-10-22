@@ -35,7 +35,7 @@ export default async function GearPage({ params }: { params: Promise<{ id: strin
         </div>
         <div className="space-y-6">
           <Card title="Value">
-            <div className="text-3xl font-semibold text-gray-900">{g.currentValue != null ? money(g.currentValue) : "Not valued"}</div>
+            <div className="font-display text-4xl text-gray-900">{g.currentValue != null ? money(g.currentValue) : "Not valued"}</div>
             <p className="mt-1 text-sm text-gray-500">
               {g.valuedAt ? `Checked ${fmtDate(g.valuedAt)}` : "No value recorded yet"}
               {change != null && ` · ${change >= 0 ? "+" : ""}${change}% vs. the ${money(g.purchasePrice!)} paid`}

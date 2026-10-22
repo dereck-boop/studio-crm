@@ -13,7 +13,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
+        <h1 className="text-3xl leading-tight text-black">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-gray-500">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -26,7 +26,7 @@ export function Card({ title, actions, children, className = "" }: { title?: Rea
     <section className={`card ${className}`}>
       {(title || actions) && (
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5">
-          <h2 className="font-semibold text-gray-800">{title}</h2>
+          <h2 className="text-lg text-black">{title}</h2>
           {actions}
         </div>
       )}
@@ -72,7 +72,7 @@ export function Stat({ label, value, href, hint }: { label: string; value: React
   return (
     <div className="card p-5">
       <div className="text-sm text-gray-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold text-gray-900">{value}</div>
+      <div className="mt-1 font-display text-3xl text-gray-900">{value}</div>
       {href && (
         <Link href={href} className="mt-2 inline-block text-sm link">
           {hint ?? "View all"} →
