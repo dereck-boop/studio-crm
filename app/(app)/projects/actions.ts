@@ -10,6 +10,10 @@ import { date, req, str } from "@/lib/form";
 import { PROJECT_STATUSES, TRACK_STAGES } from "@/lib/status";
 import { resolveClient } from "@/lib/contacts";
 import { sendSplitSheet } from "@/lib/credits";
+import { addMonthsLocal } from "@/lib/expenses";
+import { sendTemplate } from "@/lib/email";
+import { emailFlash } from "@/lib/flash";
+import { fmtDate } from "@/lib/format";
 
 const fields = async (fd: FormData, studioId: string) => ({
   name: req(fd, "name", "Name"),
@@ -199,4 +203,42 @@ export async function sendSplits(fd: FormData) {
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   const n = await sendSplitSheet(t.id, user.id);
   redirect(`${songPath(t)}?${n ? `emailed=${encodeURIComponent(`${n} writer${n === 1 ? "" : "s"}`)}` : `email_error=${encodeURIComponent("nobody to send to (everyone has signed, or no emails)")}`}`);
+}
+
+// ─── Session file archive ───────────────────────────────────────────
+
+/** Where the project's session files live and how long they're kept. "today" marks them archived now. */
+export async function saveArchive(fd: FormData) {
+  const user = await requireUser();
+  const p = await ownProject(user.studioId, req(fd, "id"));
+  const today = fd.get("today") !== null;
+  const archivedAt = today ? new Date() : date(fd, "archivedAt");
+  const keep = today ? null : date(fd, "keepFilesUntil");
+  await db.project.update({
+    where: { id: p.id },
+    data: {
+      archiveLocation: str(fd, "archiveLocation"),
+      archivedAt,
+      // Unless a date is typed, files are kept for the studio's retention period from archiving.
+      keepFilesUntil: keep ?? (archivedAt ? addMonthsLocal(archivedAt, user.studio.fileRetentionMonths) : null),
+      archiveNoticeAt: null,
+    },
+  });
+  revalidatePath(`/projects/${p.id}`);
+}
+
+/** Lets the client know when their session files will be cleared, so they can ask for a copy. */
+export async function emailArchiveNotice(fd: FormData) {
+  const user = await requireUser();
+  const p = await db.project.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { client: true } });
+  if (!p || !p.keepFilesUntil) throw new Error("Set the keep-until date first");
+  const r = await sendTemplate({
+    studioId: user.studioId,
+    key: "files_expiring",
+    to: p.client?.email,
+    userId: user.id,
+    entity: { type: "project", id: p.id },
+    vars: { client_name: p.client?.firstName, project: p.name, keep_until: fmtDate(p.keepFilesUntil) },
+  });
+  redirect(`/projects/${p.id}${emailFlash(r, p.client?.email)}#files`);
 }

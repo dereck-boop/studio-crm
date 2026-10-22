@@ -175,6 +175,13 @@ export const EMAIL_TEMPLATES = {
     subject: "A few questions before your session on {{date}}",
     body: "Hi {{client_name}},\n\nSo we can hit the ground running on {{date}}, could you answer a few quick questions (who's coming, the songs, references, what you're bringing)?\n{{link}}\n\nIt takes about five minutes and saves us a lot of setup time.\n\nThank you,\n{{sign_off}}",
   },
+  files_expiring: {
+    label: "Session files being cleared",
+    when: "You click \"Email the client a heads-up\" in a project's Session files box.",
+    vars: ["client_name", "project", "keep_until"],
+    subject: "Your session files for {{project}}",
+    body: "Hi {{client_name}},\n\nA heads-up: I keep the raw session files for {{project}} until {{keep_until}}, then clear them to make room.\n\nIf you'd like a copy (stems or the full session), just reply before then and I'll send it over.\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",

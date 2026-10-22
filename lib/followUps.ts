@@ -1,7 +1,7 @@
 import { addDays } from "date-fns";
 import { db } from "./db";
-import { sendTemplate } from "./email";
-import { fullName } from "./format";
+import { notifyStudio, sendTemplate } from "./email";
+import { fmtDate, fullName } from "./format";
 import { clientPageUrl } from "./clientPage";
 import { appUrl } from "./stripe";
 
@@ -89,4 +89,17 @@ export async function sourcesReport(studioId: string) {
     rows.set(key, r);
   }
   return [...rows.entries()].map(([source, r]) => ({ source, ...r })).sort((a, b) => b.paid - a.paid);
+}
+
+/** A month before a project's keep-until date, remind the studio (once) so files aren't cleared by surprise, or kept forever. */
+export async function archiveNotices() {
+  const soon = addDays(new Date(), 30);
+  const projects = await db.project.findMany({ where: { keepFilesUntil: { not: null, lt: soon }, archiveNoticeAt: null } });
+  for (const p of projects) {
+    await notifyStudio(p.studioId, `Session files for ${p.name}: keep until ${fmtDate(p.keepFilesUntil)}`, `The session files for ${p.name}${p.archiveLocation ? ` (${p.archiveLocation})` : ""} are due to be cleared on ${fmtDate(p.keepFilesUntil)}.\n\nYou can email the client a heads-up so they can ask for a copy, or push the date back:\n${appUrl()}/projects/${p.id}#files`);
+    const admins = await db.user.findMany({ where: { studioId: p.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } }, select: { id: true } });
+    await db.notification.createMany({ data: admins.map((u) => ({ studioId: p.studioId, userId: u.id, title: `Session files for ${p.name} kept until ${fmtDate(p.keepFilesUntil)}`, href: `/projects/${p.id}#files` })) });
+    await db.project.update({ where: { id: p.id }, data: { archiveNoticeAt: new Date() } });
+  }
+  return projects.length;
 }

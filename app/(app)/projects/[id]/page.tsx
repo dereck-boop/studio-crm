@@ -2,23 +2,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { fmtDate, fmtDateTime, fullName, money, titleCase } from "@/lib/format";
+import { fmtDate, fmtDateTime, fullName, money, titleCase, toDateInput } from "@/lib/format";
 import { bookingTone, INACTIVE_BOOKING, invoiceTone, PROJECT_STATUSES, projectTone, quoteTone, TRACK_STAGES } from "@/lib/status";
 import { invoiceMilestone } from "../../invoices/actions";
 import { NotesPanel } from "@/components/NotesPanel";
 import { ProjectForm } from "@/components/ProjectForm";
 import { TasksPanel } from "@/components/TasksPanel";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { eventColor, eventWhen } from "@/lib/events";
 import { projectCreditsText } from "@/lib/credits";
 import { CopyLink } from "@/components/CopyLink";
 import {
-  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
+  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const flash = await searchParams;
   const p = await db.project.findFirst({
     where: { id, studioId: user.studioId },
     include: {
@@ -56,6 +57,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </>
         }
       />
+      <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="mb-6 flex flex-wrap gap-1">
         {PROJECT_STATUSES.map((s) => (
           <form key={s} action={setProjectStatus}>
@@ -193,6 +195,25 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </ul>
             </Card>
           )}
+          <div id="files" className="scroll-mt-6">
+            <Card title="Session files">
+              <p className="mb-3 text-sm text-gray-600">Where the raw sessions live, so you can find them in two years when someone asks for stems.{p.keepFilesUntil && <> Kept until <strong>{fmtDate(p.keepFilesUntil)}</strong>{p.keepFilesUntil < new Date() && <span className="text-red-600"> (past)</span>}.</>}</p>
+              <form action={saveArchive} className="grid gap-3 sm:grid-cols-3">
+                <input type="hidden" name="id" value={id} />
+                <label className="block sm:col-span-3"><span className="label">Where they are</span><input name="archiveLocation" defaultValue={p.archiveLocation ?? ""} placeholder="e.g. Archive drive 3 / 2026 / Artist name, or a Dropbox link" className="input" /></label>
+                <label className="block"><span className="label">Archived on</span><input name="archivedAt" type="date" defaultValue={toDateInput(p.archivedAt)} className="input" /></label>
+                <label className="block"><span className="label">Keep until</span><input name="keepFilesUntil" type="date" defaultValue={toDateInput(p.keepFilesUntil)} className="input" /></label>
+                <div className="flex items-end gap-2">
+                  <button className="btn-secondary btn-sm">Save</button>
+                  {!p.archivedAt && <button name="today" value="1" className="btn-primary btn-sm">Archived today</button>}
+                </div>
+              </form>
+              <p className="mt-2 text-xs text-gray-500">Leave &ldquo;Keep until&rdquo; empty and it&apos;s set {user.studio.fileRetentionMonths} months after archiving (Studio Settings). You get a reminder a month before.</p>
+              {p.keepFilesUntil && p.client?.email && (
+                <form action={emailArchiveNotice} className="mt-3"><input type="hidden" name="id" value={id} /><button className="text-sm link">Email {p.client.firstName} a heads-up so they can ask for a copy</button></form>
+              )}
+            </Card>
+          </div>
           <NotesPanel parent={{ projectId: id }} path={path} />
         </div>
         <div className="space-y-6">
