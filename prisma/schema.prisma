@@ -15,34 +15,54 @@ datasource db {
 // ─── Tenancy & users ──────────────────────────────────────────────
 
 model Studio {
-  id                  String   @id @default(cuid())
-  name                String
-  slug                String   @unique
-  timezone            String   @default("America/New_York")
-  currency            String   @default("USD")
-  email               String?
-  phone               String?
-  address             String?
-  logoUrl             String?
-  calendarToken       String?  @unique // secret for the calendar feed at /cal/<token>; reset to revoke
-  invoicePrefix       String   @default("INV-")
-  quotePrefix         String   @default("Q-")
-  nextInvoiceNo       Int      @default(1001)
-  nextQuoteNo         Int      @default(1001)
-  defaultTaxRate      Decimal  @default(0) @db.Decimal(5, 2)
-  depositPercent      Int      @default(50) // default booking deposit %
-  depositMinimum      Int      @default(100000) // cents; no automatic deposit on sessions under this
-  emailSignOff        String? // name under "Thank you," in client emails; falls back to the studio name
-  invoiceTerms        String? // default terms on new invoices
-  quoteTerms          String? // default terms on new quotes
-  paymentInstructions String? // other ways to pay (Venmo, Zelle, check), shown on invoices
-  policies            String? // cancellation / late policy, shown on quotes and invoices
-  autoInvoiceOnAccept Boolean  @default(true) // accepting a quote creates and emails the invoice
-  reminderDaysBefore  Int      @default(3) // payment reminder this many days before the due date (0 = off)
-  reminderEveryDays   Int      @default(7) // overdue reminders every N days (0 = off)
-  stripeAccountId     String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                   String    @id @default(cuid())
+  name                 String
+  slug                 String    @unique
+  timezone             String    @default("America/New_York")
+  currency             String    @default("USD")
+  email                String?
+  phone                String?
+  address              String?
+  logoUrl              String?
+  calendarToken        String?   @unique // secret for the calendar feed at /cal/<token>; reset to revoke
+  invoicePrefix        String    @default("INV-")
+  quotePrefix          String    @default("Q-")
+  nextInvoiceNo        Int       @default(1001)
+  nextQuoteNo          Int       @default(1001)
+  defaultTaxRate       Decimal   @default(0) @db.Decimal(5, 2)
+  depositPercent       Int       @default(50) // default booking deposit %
+  depositMinimum       Int       @default(100000) // cents; no automatic deposit on sessions under this
+  emailSignOff         String? // name under "Thank you," in client emails; falls back to the studio name
+  invoiceTerms         String? // default terms on new invoices
+  quoteTerms           String? // default terms on new quotes
+  paymentInstructions  String? // other ways to pay (Venmo, Zelle, check), shown on invoices
+  policies             String? // cancellation / late policy, shown on quotes and invoices
+  autoInvoiceOnAccept  Boolean   @default(true) // accepting a quote creates and emails the invoice
+  reminderDaysBefore   Int       @default(3) // payment reminder this many days before the due date (0 = off)
+  reminderEveryDays    Int       @default(7) // overdue reminders every N days (0 = off)
+  // Cancellations and no-shows
+  lateCancelHours      Int       @default(48) // cancelling with less notice than this is "late"
+  lateCancelFeePercent Int       @default(0) // % of the session total charged on a late cancel (a paid deposit counts toward it)
+  noShowFeePercent     Int       @default(100) // % of the session total charged on a no-show
+  // Taxes
+  contractorThreshold  Int       @default(200000) // cents paid to one person in a year before a 1099 is needed
+  taxSetAsidePercent   Int       @default(25) // share of profit to put aside for taxes (shown, not enforced)
+  // Client paperwork and follow-ups
+  agreementText        String? // recording agreement; null = built-in default
+  agreementOnConfirm   Boolean   @default(false) // email the agreement when a session is confirmed (if not signed in the last year)
+  intakeOnConfirm      Boolean   @default(true) // email the pre-session questionnaire when a session is confirmed
+  reviewUrl            String? // Google review link used in wrap-up emails
+  fileRetentionMonths  Int       @default(12) // how long session files are kept after archiving
+  // Backups and Google Calendar
+  backupWeekly         Boolean   @default(true) // email a backup of the data every Monday
+  lastBackupAt         DateTime?
+  googleRefreshToken   String?
+  googleCalendarId     String?
+  googleEmail          String?
+  googleSyncedAt       DateTime?
+  stripeAccountId      String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   users          User[]
   contacts       Contact[]
@@ -72,6 +92,10 @@ model Studio {
   reports        SavedReport[]
   emailTemplates EmailTemplate[]
   notifications  Notification[]
+  expenses       Expense[]
+  deadlines      Deadline[]
+  agreements     Agreement[]
+  credits        Credit[]
 }
 
 enum Role {
@@ -82,18 +106,22 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  studioId     String
-  studio       Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  email        String   @unique
-  name         String
-  passwordHash String
-  role         Role     @default(ENGINEER)
-  hourlyRate   Int? // cents, for time tracking cost
-  color        String   @default("#2f7d6d") // calendar color
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String    @id @default(cuid())
+  studioId      String
+  studio        Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  email         String    @unique
+  name          String
+  passwordHash  String
+  role          Role      @default(ENGINEER)
+  hourlyRate    Int? // cents, for time tracking cost
+  color         String    @default("#2f7d6d") // calendar color
+  active        Boolean   @default(true)
+  // Two-step login (authenticator app codes)
+  totpSecret    String? // base32; set while setting up, active once totpEnabledAt is set
+  totpEnabledAt DateTime?
+  recoveryCodes String[] // bcrypt hashes of one-time backup codes
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   ownedLeads       Lead[]              @relation("LeadOwner")
   engineerBookings Booking[]           @relation("BookingEngineer")
@@ -134,9 +162,9 @@ model Company {
 }
 
 model Contact {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   studioId         String
-  studio           Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  studio           Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
   firstName        String
   lastName         String?
   email            String?
@@ -144,23 +172,28 @@ model Contact {
   role             String? // artist, producer, manager, A&R…
   title            String? // job title at their company
   companyId        String?
-  company          Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  company          Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
   stripeCustomerId String?
-  portalToken      String?  @unique // client portal access (file delivery/review)
+  portalToken      String?   @unique // client portal access (file delivery/review)
   notes            String?
   tags             String[]
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  source           String? // how they found the studio: Instagram, referral, website…
+  w9ReceivedAt     DateTime? // for people the studio pays (session players, engineers)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  artists   ArtistMember[]
-  leads     Lead[]
-  bookings  Booking[]
-  projects  Project[]           @relation("ProjectClient")
-  quotes    Quote[]
-  invoices  Invoice[]
-  checkouts EquipmentCheckout[]
-  noteLog   Note[]
-  tasks     Task[]
+  expenses   Expense[]
+  agreements Agreement[]
+  credits    Credit[]
+  artists    ArtistMember[]
+  leads      Lead[]
+  bookings   Booking[]
+  projects   Project[]           @relation("ProjectClient")
+  quotes     Quote[]
+  invoices   Invoice[]
+  checkouts  EquipmentCheckout[]
+  noteLog    Note[]
+  tasks      Task[]
 
   @@index([studioId, lastName])
   @@index([studioId, email])
@@ -266,21 +299,22 @@ model LeadForm {
 }
 
 model Event {
-  id        String   @id @default(cuid())
-  studioId  String
-  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  title     String
-  kind      String   @default("Meeting") // see EVENT_KINDS in lib/events.ts
-  startsAt  DateTime
-  endsAt    DateTime // exclusive; all-day events end at midnight after their last day
-  allDay    Boolean  @default(false)
-  closed    Boolean  @default(false) // studio closed: online booking requests are refused on these days
-  location  String?
-  notes     String?
-  projectId String? // e.g. the record a release date belongs to
-  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String    @id @default(cuid())
+  studioId      String
+  studio        Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title         String
+  kind          String    @default("Meeting") // see EVENT_KINDS in lib/events.ts
+  startsAt      DateTime
+  endsAt        DateTime // exclusive; all-day events end at midnight after their last day
+  allDay        Boolean   @default(false)
+  closed        Boolean   @default(false) // studio closed: online booking requests are refused on these days
+  location      String?
+  notes         String?
+  projectId     String? // e.g. the record a release date belongs to
+  project       Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  checkInSentAt DateTime? // release-day check-in emailed to the client
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([studioId, startsAt])
   @@index([projectId])
@@ -316,6 +350,7 @@ enum BookingStatus {
   COMPLETED
   CANCELLED
   DECLINED
+  NO_SHOW
 }
 
 model Booking {
@@ -362,13 +397,28 @@ model Booking {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  equipment      EquipmentCheckout[]
-  reservations   EquipmentReservation[]
-  tracks         BookingTrack[]
-  timeEntries    TimeEntry[]
-  invoiceId      String? // the invoice this session was billed on
-  invoice        Invoice?               @relation("BookingInvoice", fields: [invoiceId], references: [id], onDelete: SetNull)
-  followUpSentAt DateTime?
+  equipment         EquipmentCheckout[]
+  reservations      EquipmentReservation[]
+  tracks            BookingTrack[]
+  timeEntries       TimeEntry[]
+  invoiceId         String? // the invoice this session was billed on
+  invoice           Invoice?               @relation("BookingInvoice", fields: [invoiceId], references: [id], onDelete: SetNull)
+  followUpSentAt    DateTime?
+  // Cancellations and no-shows
+  cancelledAt       DateTime?
+  cancelNoticeHours Int? // hours between cancelling and the session start
+  cancelReason      String?
+  rescheduleCount   Int                    @default(0)
+  feeInvoiceId      String? // late-cancel / no-show fee
+  feeInvoice        Invoice?               @relation("BookingFee", fields: [feeInvoiceId], references: [id], onDelete: SetNull)
+  // Pre-session questionnaire
+  intakeToken       String?                @unique
+  intakeSentAt      DateTime?
+  intakeAnsweredAt  DateTime?
+  intakeAnswers     Json? // { [questionKey]: answer }
+  googleEventId     String?
+  agreements        Agreement[]
+  creditUses        CreditUse[]
 
   @@index([studioId, startsAt])
   @@index([roomId, startsAt])
@@ -417,27 +467,36 @@ enum ProjectStatus {
 }
 
 model Project {
-  id          String        @id @default(cuid())
-  studioId    String
-  studio      Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  name        String
-  type        String? // Single, EP, Album, Podcast, Mix only, Master only…
-  status      ProjectStatus @default(PLANNING)
-  clientId    String?
-  client      Contact?      @relation("ProjectClient", fields: [clientId], references: [id], onDelete: SetNull)
-  artistId    String?
-  artist      Artist?       @relation(fields: [artistId], references: [id], onDelete: SetNull)
-  companyId   String?
-  company     Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  managerId   String?
-  manager     User?         @relation("ProjectManager", fields: [managerId], references: [id], onDelete: SetNull)
-  startDate   DateTime?
-  dueDate     DateTime?
-  budget      Int? // cents
-  description String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  studioId        String
+  studio          Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name            String
+  type            String? // Single, EP, Album, Podcast, Mix only, Master only…
+  status          ProjectStatus @default(PLANNING)
+  clientId        String?
+  client          Contact?      @relation("ProjectClient", fields: [clientId], references: [id], onDelete: SetNull)
+  artistId        String?
+  artist          Artist?       @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  managerId       String?
+  manager         User?         @relation("ProjectManager", fields: [managerId], references: [id], onDelete: SetNull)
+  startDate       DateTime?
+  dueDate         DateTime?
+  budget          Int? // cents
+  description     String?
+  // Wrap-up and session file archive
+  deliveredAt     DateTime?
+  wrapUpSentAt    DateTime?
+  archiveLocation String? // drive / folder where the session files live
+  archivedAt      DateTime?
+  keepFilesUntil  DateTime?
+  archiveNoticeAt DateTime? // studio was reminded the keep-until date is close
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
+  expenses    Expense[]
+  agreements  Agreement[]
   lead        Lead?
   milestones  Milestone[]
   tasks       Task[]
@@ -480,6 +539,7 @@ model Track {
   stage     String   @default("Tracking") // Pre-pro, Tracking, Editing, Mixing, Mastering, Done
   bpm       Int?
   key       String?
+  isrc      String?
   notes     String?
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
@@ -487,6 +547,42 @@ model Track {
 
   files    FileAsset[]
   bookings BookingTrack[]
+  credits  TrackCredit[]
+  splits   TrackSplit[]
+}
+
+// Who did what on a song (recording engineer, mixer, bass…), for liner notes and release metadata
+model TrackCredit {
+  id        String @id @default(cuid())
+  trackId   String
+  track     Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  name      String
+  role      String
+  sortOrder Int    @default(0)
+
+  @@index([trackId])
+}
+
+// Songwriting / publishing split sheet entry; each writer signs their own link
+model TrackSplit {
+  id         String    @id @default(cuid())
+  trackId    String
+  track      Track     @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  name       String
+  email      String?
+  role       String    @default("Writer") // Writer, Composer, Lyricist, Producer, Publisher
+  percent    Decimal   @db.Decimal(5, 2)
+  pro        String? // BMI, ASCAP, SESAC…
+  ipi        String? // writer's IPI / CAE number
+  publisher  String?
+  token      String    @unique @default(cuid())
+  sentAt     DateTime?
+  signedAt   DateTime?
+  signedName String?
+  signedIp   String?
+  createdAt  DateTime  @default(now())
+
+  @@index([trackId])
 }
 
 enum TaskStatus {
@@ -637,6 +733,9 @@ model EquipmentIssue {
   repairCost  Int? // cents
   chargeTo    String? // contactId to bill for damage
   resolvedAt  DateTime?
+  resolution  String? // what was done about it
+  expenseId   String? // the repair, logged as an expense
+  invoiceId   String? // the client's bill for the damage
   createdAt   DateTime  @default(now())
 }
 
@@ -653,6 +752,7 @@ model EquipmentCheckout {
   checkedOutAt DateTime  @default(now())
   dueBackAt    DateTime?
   checkedInAt  DateTime?
+  outTo        String? // who has it, when it isn't a contact
   conditionOut String?
   conditionIn  String?
   notes        String?
@@ -770,6 +870,7 @@ model Invoice {
   // On a paid booking deposit: the invoice it was credited on
   depositAppliedToId String?
   depositAppliedTo   Invoice?      @relation("DepositCredit", fields: [depositAppliedToId], references: [id], onDelete: SetNull)
+  depositForfeited   Boolean       @default(false) // kept under the cancellation policy: never credited on a later invoice
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
@@ -780,6 +881,9 @@ model Invoice {
   milestones     Milestone[]
   depositBooking Booking?      @relation("BookingDeposit")
   views          InvoiceView[]
+  feeBookings    Booking[]     @relation("BookingFee")
+  creditSale     Credit?       @relation("CreditSale")
+  creditUses     CreditUse[]
 
   @@unique([studioId, number])
   @@index([studioId, status])
@@ -832,6 +936,7 @@ model Payment {
   stripePaymentIntentId   String?       @unique
   stripeCheckoutSessionId String?       @unique
   refundedAmount          Int           @default(0)
+  feeAmount               Int? // cents Stripe kept as its processing fee
   notes                   String?
   createdAt               DateTime      @default(now())
 
@@ -1009,4 +1114,123 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
+}
+
+// ─── Business admin ───────────────────────────────────────────────
+
+// Money going out: gear, rent, software, session players, fees…
+model Expense {
+  id            String   @id @default(cuid())
+  studioId      String
+  studio        Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  date          DateTime
+  vendor        String
+  category      String // see EXPENSE_CATEGORIES in lib/expenses.ts
+  amount        Int // cents
+  paidWith      String? // Card, Cash, Check, Bank transfer, Venmo, Zelle, PayPal
+  description   String?
+  projectId     String?
+  project       Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  payeeId       String? // the person paid (session player, engineer), for 1099s
+  payee         Contact? @relation(fields: [payeeId], references: [id], onDelete: SetNull)
+  repeatMonthly Boolean  @default(false) // rent, subscriptions: copied forward each month
+  repeatOfId    String? // the expense this monthly copy was made from
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  receipt ExpenseReceipt?
+
+  @@index([studioId, date])
+}
+
+model ExpenseReceipt {
+  expenseId String  @id
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  name      String
+  mimeType  String
+  data      Bytes
+}
+
+// Dates that cost money if missed: estimated taxes, insurance, licenses, renewals
+model Deadline {
+  id             String    @id @default(cuid())
+  studioId       String
+  studio         Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title          String
+  category       String    @default("Other") // Taxes, Insurance, License, Renewal, Other
+  dueDate        DateTime
+  repeat         String    @default("yearly") // none, monthly, quarterly, yearly
+  remindDays     Int       @default(7)
+  notes          String?
+  lastRemindedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([studioId, dueDate])
+}
+
+// Recording agreement sent to a client to sign online
+model Agreement {
+  id         String    @id @default(cuid())
+  studioId   String
+  studio     Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  contactId  String?
+  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  bookingId  String?
+  booking    Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  projectId  String?
+  project    Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title      String
+  body       String // the exact text the client sees and signs
+  token      String    @unique @default(cuid())
+  sentAt     DateTime?
+  viewedAt   DateTime?
+  signedAt   DateTime?
+  signedName String?
+  signedIp   String?
+  createdAt  DateTime  @default(now())
+
+  @@index([studioId, createdAt])
+}
+
+// Prepaid day packages and gift cards
+model Credit {
+  id             String    @id @default(cuid())
+  studioId       String
+  studio         Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  kind           String // PACKAGE (days) or GIFT (dollars)
+  code           String    @unique
+  title          String
+  total          Int // days for a package, cents for a gift card
+  price          Int // cents the buyer pays
+  dayValue       Int? // cents one package day is worth on an invoice
+  contactId      String? // who owns it / uses it
+  contact        Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  buyerName      String?
+  recipientName  String?
+  recipientEmail String?
+  saleInvoiceId  String?   @unique
+  saleInvoice    Invoice?  @relation("CreditSale", fields: [saleInvoiceId], references: [id], onDelete: SetNull)
+  expiresAt      DateTime?
+  notes          String?
+  createdAt      DateTime  @default(now())
+
+  uses CreditUse[]
+
+  @@index([studioId, createdAt])
+}
+
+model CreditUse {
+  id        String   @id @default(cuid())
+  creditId  String
+  credit    Credit   @relation(fields: [creditId], references: [id], onDelete: Cascade)
+  amount    Int // days or cents
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  invoiceId String?
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([creditId])
 }

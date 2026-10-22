@@ -9,7 +9,8 @@ import { req, str } from "@/lib/form";
 import { dueNow } from "@/lib/invoices";
 import { invoiceFromQuote, quoteAgreement } from "@/lib/quotes";
 import { sendInvoiceEmail } from "@/lib/invoiceEmail";
-import { notifyStudio } from "@/lib/email";
+import { INTAKE_QUESTIONS } from "@/lib/intake";
+import { notifyStudio, sendTemplate } from "@/lib/email";
 import { appUrl, stripe } from "@/lib/stripe";
 
 /**
@@ -84,4 +85,57 @@ export async function payInvoice(fd: FormData) {
     cancel_url: `${appUrl()}/i/${token}`,
   });
   redirect(session.url!);
+}
+
+/** The client signs the studio agreement: the typed name, time and IP are kept with the exact text they saw. */
+export async function signAgreement(fd: FormData) {
+  const token = req(fd, "token");
+  const a = await db.agreement.findUnique({ where: { token }, include: { contact: true } });
+  if (!a || a.signedAt) return;
+  const name = req(fd, "name", "Your name");
+  if (fd.get("agree") === null) throw new Error("Please tick the box to agree.");
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  await db.agreement.update({ where: { id: a.id }, data: { signedAt: new Date(), signedName: name, signedIp: ip } });
+  if (a.contactId) await logActivity({ studioId: a.studioId, entityType: "contact", entityId: a.contactId, action: "signed", summary: `${name} signed the recording agreement` });
+  const admins = await db.user.findMany({ where: { studioId: a.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
+  await db.notification.createMany({ data: admins.map((u) => ({ studioId: a.studioId, userId: u.id, title: `${name} signed the agreement`, href: a.contactId ? `/contacts/${a.contactId}` : "/admin/agreement" })) });
+  revalidatePath(`/sign/${token}`);
+}
+
+/** A writer signs their line of a split sheet. When the last one signs, everyone gets a copy. */
+export async function signSplit(fd: FormData) {
+  const token = req(fd, "token");
+  const me = await db.trackSplit.findUnique({ where: { token }, include: { track: { include: { project: { include: { artist: true } } } } } });
+  if (!me || me.signedAt) return;
+  if (fd.get("agree") === null) throw new Error("Please tick the box to agree.");
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  await db.trackSplit.update({ where: { id: me.id }, data: { signedAt: new Date(), signedName: req(fd, "name", "Your name"), signedIp: ip, pro: str(fd, "pro") ?? me.pro, ipi: str(fd, "ipi") ?? me.ipi } });
+  const t = me.track;
+  const studioId = t.project.studioId;
+  const all = await db.trackSplit.findMany({ where: { trackId: t.id } });
+  await logActivity({ studioId, entityType: "project", entityId: t.projectId, action: "signed", summary: `${me.name} signed the split sheet for “${t.title}”` });
+  if (all.every((s) => s.signedAt)) {
+    const admins = await db.user.findMany({ where: { studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
+    await db.notification.createMany({ data: admins.map((u) => ({ studioId, userId: u.id, title: `Split sheet signed by everyone: ${t.title}`, href: `/projects/${t.projectId}/songs/${t.id}` })) });
+    for (const s of all) {
+      await sendTemplate({ studioId, key: "split_sheet_done", to: s.email, entity: { type: "project", id: t.projectId }, vars: { client_name: s.name.split(" ")[0], song: t.title, artist: t.project.artist?.name ?? t.project.name, link: `${appUrl()}/split/${s.token}` } });
+    }
+  }
+  revalidatePath(`/split/${token}`);
+}
+
+/** The client answers (or updates) the pre-session questionnaire. */
+export async function submitIntake(fd: FormData) {
+  const token = req(fd, "token");
+  const b = await db.booking.findUnique({ where: { intakeToken: token } });
+  if (!b) return;
+  const answers = Object.fromEntries(INTAKE_QUESTIONS.map((q) => [q.key, str(fd, q.key) ?? ""]).filter(([, v]) => v));
+  const first = !b.intakeAnsweredAt;
+  await db.booking.update({ where: { id: b.id }, data: { intakeAnswers: answers, intakeAnsweredAt: new Date() } });
+  await logActivity({ studioId: b.studioId, entityType: "booking", entityId: b.id, action: "updated", summary: `Client ${first ? "answered" : "updated"} the pre-session questionnaire for “${b.title}”` });
+  if (first) {
+    const admins = await db.user.findMany({ where: { studioId: b.studioId, active: true, OR: [{ role: { in: ["OWNER", "ADMIN"] } }, ...(b.engineerId ? [{ id: b.engineerId }] : [])] } });
+    await db.notification.createMany({ data: admins.map((u) => ({ studioId: b.studioId, userId: u.id, title: `Questionnaire answered: ${b.title}`, href: `/bookings/${b.id}#prep` })) });
+  }
+  redirect(`/prep/${token}?saved=1`);
 }

@@ -2,21 +2,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { fmtDate, fmtDateTime, fullName, money, titleCase } from "@/lib/format";
-import { bookingTone, invoiceTone, PROJECT_STATUSES, projectTone, quoteTone, TRACK_STAGES } from "@/lib/status";
+import { fmtDate, fmtDateTime, fullName, money, titleCase, toDateInput } from "@/lib/format";
+import { bookingTone, INACTIVE_BOOKING, invoiceTone, PROJECT_STATUSES, projectTone, quoteTone, TRACK_STAGES } from "@/lib/status";
 import { invoiceMilestone } from "../../invoices/actions";
 import { NotesPanel } from "@/components/NotesPanel";
 import { ProjectForm } from "@/components/ProjectForm";
 import { TasksPanel } from "@/components/TasksPanel";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { eventColor, eventWhen } from "@/lib/events";
+import { projectCreditsText } from "@/lib/credits";
+import { CopyLink } from "@/components/CopyLink";
 import {
-  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
+  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const flash = await searchParams;
   const p = await db.project.findFirst({
     where: { id, studioId: user.studioId },
     include: {
@@ -25,12 +28,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       company: true,
       manager: true,
       milestones: { orderBy: [{ sortOrder: "asc" }], include: { invoice: true } },
-      tracks: { orderBy: { sortOrder: "asc" } },
+      tracks: { orderBy: { sortOrder: "asc" }, include: { credits: { orderBy: { sortOrder: "asc" } }, splits: true } },
       bookings: { orderBy: { startsAt: "asc" }, include: { room: true } },
       invoices: { orderBy: { issueDate: "desc" } },
       quotes: { orderBy: { issueDate: "desc" } },
       timeEntries: { select: { startedAt: true, endedAt: true } },
       events: { orderBy: { startsAt: "asc" } },
+      expenses: { orderBy: { date: "desc" } },
     },
   });
   if (!p) notFound();
@@ -38,7 +42,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const invoiced = p.invoices.filter((i) => i.status !== "VOID").reduce((s, i) => s + i.total, 0);
   const paid = p.invoices.reduce((s, i) => s + i.amountPaid, 0);
   const hours = p.timeEntries.reduce((s, t) => s + ((t.endedAt ?? new Date()).getTime() - t.startedAt.getTime()) / 36e5, 0);
-  const bookedHours = p.bookings.filter((b) => b.status !== "CANCELLED").reduce((s, b) => s + (b.endsAt.getTime() - b.startsAt.getTime()) / 36e5, 0);
+  const spent = p.expenses.reduce((s, e) => s + e.amount, 0);
+  const bookedHours = p.bookings.filter((b) => !INACTIVE_BOOKING.includes(b.status)).reduce((s, b) => s + (b.endsAt.getTime() - b.startsAt.getTime()) / 36e5, 0);
   return (
     <>
       <PageHeader
@@ -52,6 +57,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </>
         }
       />
+      <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="mb-6 flex flex-wrap gap-1">
         {PROJECT_STATUSES.map((s) => (
           <form key={s} action={setProjectStatus}>
@@ -61,9 +67,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </form>
         ))}
       </div>
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-5">
         <div className="card p-4"><div className="text-xs text-gray-500">Budget</div><div className="text-lg font-semibold">{p.budget ? money(p.budget) : "—"}</div></div>
         <div className="card p-4"><div className="text-xs text-gray-500">Invoiced / paid</div><div className="text-lg font-semibold">{money(invoiced)} <span className="text-sm font-normal text-gray-500">/ {money(paid)}</span></div></div>
+        <div className="card p-4"><div className="text-xs text-gray-500">Profit so far</div><div className={`text-lg font-semibold ${paid - spent < 0 ? "text-red-600" : ""}`}>{money(paid - spent)}</div><div className="text-xs text-gray-500">{spent ? `paid in, less ${money(spent)} spent` : "paid in, nothing spent"}</div></div>
         <div className="card p-4"><div className="text-xs text-gray-500">Booked hours</div><div className="text-lg font-semibold">{bookedHours.toFixed(1)}</div></div>
         <div className="card p-4"><div className="text-xs text-gray-500">Tracked hours</div><div className="text-lg font-semibold">{hours.toFixed(1)}</div></div>
       </div>
@@ -106,7 +113,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               {p.tracks.map((t, i) => (
                 <li key={t.id} className="group flex flex-wrap items-center gap-3 py-2 text-sm">
                   <span className="w-6 text-gray-400">{i + 1}</span>
-                  <span className="flex-1 font-medium">{t.title}</span>
+                  <span className="flex-1">
+                    <Link href={`/projects/${id}/songs/${t.id}`} className="font-medium link">{t.title}</Link>
+                    <span className="ml-2 inline-flex gap-1 align-middle">
+                      {t.splits.length > 0 ? (t.splits.every((x) => x.signedAt) ? <Badge tone="green">splits signed</Badge> : <Badge tone="amber">splits {t.splits.filter((x) => x.signedAt).length}/{t.splits.length}</Badge>) : <Badge>no splits</Badge>}
+                      {t.credits.length > 0 && <Badge tone="teal">{t.credits.length} credits</Badge>}
+                    </span>
+                  </span>
                   <div className="flex gap-0.5">
                     {TRACK_STAGES.map((s) => (
                       <form key={s} action={setTrackStage}>
@@ -128,6 +141,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               <button className="btn-secondary">Add</button>
             </form>
           </Card>
+          {p.tracks.some((t) => t.credits.length || t.splits.length) && (
+            <Card title="Release credits" actions={<div className="flex gap-2"><CopyLink url={projectCreditsText(p, p.tracks, user.studio.name)} label="Copy all credits" /><a href={`/projects/${id}/credits.csv`} className="btn-secondary">CSV</a></div>}>
+              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap font-sans text-sm text-gray-700">{projectCreditsText(p, p.tracks, user.studio.name)}</pre>
+            </Card>
+          )}
           <Card title="Sessions">
             {p.bookings.length === 0 ? <p className="text-sm text-gray-500">No sessions booked.</p> : (
               <ul className="divide-y divide-gray-100">
@@ -153,6 +171,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </ul>
             )}
           </Card>
+          <Card title={`Expenses · ${money(spent)}`} actions={<Link href={`/expenses?projectId=${id}`} className="text-sm link">+ Add</Link>}>
+            {p.expenses.length === 0 ? <p className="text-sm text-gray-500">Nothing spent on this project yet. Log session players, outside studio time or gear rental here to see the real profit.</p> : (
+              <ul className="divide-y divide-gray-100 text-sm">
+                {p.expenses.map((e) => (
+                  <li key={e.id} className="flex justify-between py-2"><Link href={`/expenses/${e.id}`} className="link">{fmtDate(e.date)} · {e.vendor}</Link><span className="tabular-nums">{money(e.amount)}</span></li>
+                ))}
+              </ul>
+            )}
+          </Card>
           {(p.quotes.length > 0 || p.invoices.length > 0) && (
             <Card title="Quotes & invoices">
               <ul className="divide-y divide-gray-100 text-sm">
@@ -168,6 +195,25 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </ul>
             </Card>
           )}
+          <div id="files" className="scroll-mt-6">
+            <Card title="Session files">
+              <p className="mb-3 text-sm text-gray-600">Where the raw sessions live, so you can find them in two years when someone asks for stems.{p.keepFilesUntil && <> Kept until <strong>{fmtDate(p.keepFilesUntil)}</strong>{p.keepFilesUntil < new Date() && <span className="text-red-600"> (past)</span>}.</>}</p>
+              <form action={saveArchive} className="grid gap-3 sm:grid-cols-3">
+                <input type="hidden" name="id" value={id} />
+                <label className="block sm:col-span-3"><span className="label">Where they are</span><input name="archiveLocation" defaultValue={p.archiveLocation ?? ""} placeholder="e.g. Archive drive 3 / 2026 / Artist name, or a Dropbox link" className="input" /></label>
+                <label className="block"><span className="label">Archived on</span><input name="archivedAt" type="date" defaultValue={toDateInput(p.archivedAt)} className="input" /></label>
+                <label className="block"><span className="label">Keep until</span><input name="keepFilesUntil" type="date" defaultValue={toDateInput(p.keepFilesUntil)} className="input" /></label>
+                <div className="flex items-end gap-2">
+                  <button className="btn-secondary btn-sm">Save</button>
+                  {!p.archivedAt && <button name="today" value="1" className="btn-primary btn-sm">Archived today</button>}
+                </div>
+              </form>
+              <p className="mt-2 text-xs text-gray-500">Leave &ldquo;Keep until&rdquo; empty and it&apos;s set {user.studio.fileRetentionMonths} months after archiving (Studio Settings). You get a reminder a month before.</p>
+              {p.keepFilesUntil && p.client?.email && (
+                <form action={emailArchiveNotice} className="mt-3"><input type="hidden" name="id" value={id} /><button className="text-sm link">Email {p.client.firstName} a heads-up so they can ask for a copy</button></form>
+              )}
+            </Card>
+          </div>
           <NotesPanel parent={{ projectId: id }} path={path} />
         </div>
         <div className="space-y-6">

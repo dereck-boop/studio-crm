@@ -25,7 +25,7 @@ export default async function ClientPage({ params }: { params: Promise<{ token: 
   if (!c) notFound();
   const now = new Date();
   const artistIds = c.artists.map((a) => a.artistId);
-  const [bookings, invoices, quotes, projects] = await Promise.all([
+  const [bookings, invoices, quotes, projects, agreements] = await Promise.all([
     db.booking.findMany({
       where: { contactId: c.id, status: { in: ["REQUESTED", "HOLD", "CONFIRMED", "COMPLETED"] } },
       include: { room: true, depositInvoice: true },
@@ -38,7 +38,9 @@ export default async function ClientPage({ params }: { params: Promise<{ token: 
       include: { tracks: { orderBy: { sortOrder: "asc" } }, milestones: { orderBy: { sortOrder: "asc" } }, artist: true },
       orderBy: { updatedAt: "desc" },
     }),
+    db.agreement.findMany({ where: { contactId: c.id, signedAt: null, sentAt: { not: null } }, orderBy: { createdAt: "desc" }, take: 1 }),
   ]);
+  const intakes = bookings.filter((b) => b.intakeToken && !b.intakeAnsweredAt && b.endsAt >= now && b.status === "CONFIRMED");
   const upcoming = bookings.filter((b) => b.endsAt >= now && b.status !== "COMPLETED");
   const past = bookings.filter((b) => b.endsAt < now || b.status === "COMPLETED").reverse().slice(0, 8);
   const open = invoices.filter((i) => balance(i) > 0 && i.status !== "PAID");
@@ -60,6 +62,17 @@ export default async function ClientPage({ params }: { params: Promise<{ token: 
           <div className="rounded-lg bg-gray-50 p-4"><div className="text-xs text-gray-500">Upcoming sessions</div><div className="font-display text-2xl text-gray-900">{upcoming.length}</div></div>
         </div>
       </div>
+
+      {(agreements.length > 0 || intakes.length > 0) && (
+        <Section title="Before your session">
+          {agreements.map((a) => (
+            <Row key={a.id}><span>Read and sign the studio agreement</span><Link href={`/sign/${a.token}`} className="btn-primary btn-sm">Sign</Link></Row>
+          ))}
+          {intakes.map((b) => (
+            <Row key={b.id}><span>Tell us about your session on {fmtDate(b.startsAt)}</span><Link href={`/prep/${b.intakeToken}`} className="btn-primary btn-sm">Fill in</Link></Row>
+          ))}
+        </Section>
+      )}
 
       {open.length > 0 && (
         <Section title="To pay">

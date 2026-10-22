@@ -1,8 +1,9 @@
 import { db } from "./db";
 import { fmtDateTime, inTz } from "./format";
 import { closedBetween, eventWhen } from "./events";
+import { googleConflicts } from "./google";
+import { INACTIVE_BOOKING } from "./status";
 
-const INACTIVE = ["CANCELLED", "DECLINED"] as const;
 
 /** Bookings that overlap [start, end) in the same room or with the same engineer, and closed days on Events. */
 export async function findConflicts(opts: {
@@ -17,7 +18,7 @@ export async function findConflicts(opts: {
     where: {
       studioId: opts.studioId,
       id: opts.excludeId ? { not: opts.excludeId } : undefined,
-      status: { notIn: [...INACTIVE] },
+      status: { notIn: INACTIVE_BOOKING },
       timeTbd: false, // a day-only request has no real hours yet
       startsAt: { lt: opts.endsAt },
       endsAt: { gt: opts.startsAt },
@@ -25,8 +26,9 @@ export async function findConflicts(opts: {
     },
     include: { room: true, engineer: true },
   });
-  const closed = await closedBetween(opts.studioId, opts.startsAt, opts.endsAt);
+  const [closed, google] = await Promise.all([closedBetween(opts.studioId, opts.startsAt, opts.endsAt), googleConflicts(opts.studioId, opts.startsAt, opts.endsAt)]);
   return [
+    ...google,
     ...closed.map((e) => `The studio is closed ${eventWhen(e)} (“${e.title}” on Events)`),
     ...conflicts.map((c) =>
       c.roomId === opts.roomId

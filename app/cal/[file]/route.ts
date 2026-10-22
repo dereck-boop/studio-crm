@@ -1,5 +1,6 @@
 import { addDays } from "date-fns";
 import { db } from "@/lib/db";
+import { INACTIVE_BOOKING } from "@/lib/status";
 import { format, fullName } from "@/lib/format";
 import { appUrl } from "@/lib/stripe";
 
@@ -13,7 +14,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ file: stri
   const to = addDays(new Date(), 400);
   const [bookings, events] = await Promise.all([
     db.booking.findMany({
-      where: { studioId: studio.id, startsAt: { lt: to }, endsAt: { gt: from }, status: { notIn: ["CANCELLED", "DECLINED"] } },
+      where: { studioId: studio.id, startsAt: { lt: to }, endsAt: { gt: from }, status: { notIn: INACTIVE_BOOKING } },
       include: { room: true, contact: true, engineer: true },
       orderBy: { startsAt: "asc" },
     }),

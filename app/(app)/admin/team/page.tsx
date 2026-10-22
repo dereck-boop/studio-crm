@@ -2,24 +2,30 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { money, titleCase } from "@/lib/format";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { inviteUser, setUserActive } from "../actions";
+import { inviteUser, resetTwoStep, setUserActive } from "../actions";
 
 export default async function TeamPage() {
   const user = await requireUser();
   const team = await db.user.findMany({ where: { studioId: user.studioId }, orderBy: { createdAt: "asc" } });
   return (
     <>
-      <PageHeader title="Team" subtitle="Engineers, assistants and admins who can sign in." />
+      <PageHeader title="Team" subtitle="Engineers, assistants and admins who can sign in. Each person turns on two-step login under their name (bottom left)." />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card overflow-x-auto lg:col-span-2">
           <table className="data-table">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Rate</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Rate</th><th>Two-step</th><th></th></tr></thead>
             <tbody>
               {team.map((u) => (
                 <tr key={u.id}>
                   <td className="font-medium">{u.name}</td><td>{u.email}</td>
                   <td><Badge tone={u.role === "OWNER" ? "teal" : "gray"}>{titleCase(u.role)}</Badge></td>
                   <td>{u.hourlyRate ? `${money(u.hourlyRate)}/hr` : ""}</td>
+                  <td>
+                    {u.totpEnabledAt ? <Badge tone="green">on</Badge> : <Badge tone="amber">off</Badge>}
+                    {u.totpEnabledAt && user.role === "OWNER" && u.id !== user.id && (
+                      <form action={resetTwoStep} className="inline"><input type="hidden" name="id" value={u.id} /><button className="ml-2 text-xs link">Reset</button></form>
+                    )}
+                  </td>
                   <td>
                     {u.role !== "OWNER" && u.id !== user.id && (
                       <form action={setUserActive}>

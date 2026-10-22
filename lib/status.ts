@@ -11,10 +11,12 @@ export const projectTone: Record<ProjectStatus, Tone> = {
   PLANNING: "blue", IN_PROGRESS: "teal", ON_HOLD: "amber", REVIEW: "purple", DELIVERED: "green", CLOSED: "gray",
 };
 
-export const BOOKING_STATUSES: BookingStatus[] = ["REQUESTED", "HOLD", "CONFIRMED", "COMPLETED", "CANCELLED", "DECLINED"];
+export const BOOKING_STATUSES: BookingStatus[] = ["REQUESTED", "HOLD", "CONFIRMED", "COMPLETED", "CANCELLED", "DECLINED", "NO_SHOW"];
 export const bookingTone: Record<BookingStatus, Tone> = {
-  REQUESTED: "purple", HOLD: "amber", CONFIRMED: "green", COMPLETED: "teal", CANCELLED: "gray", DECLINED: "red",
+  REQUESTED: "purple", HOLD: "amber", CONFIRMED: "green", COMPLETED: "teal", CANCELLED: "gray", DECLINED: "red", NO_SHOW: "red",
 };
+/** Statuses that don't hold a slot on the calendar. */
+export const INACTIVE_BOOKING: BookingStatus[] = ["CANCELLED", "DECLINED", "NO_SHOW"];
 
 export const TASK_STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "DONE"];
 export const TRACK_STAGES = ["Pre-pro", "Tracking", "Editing", "Mixing", "Mastering", "Done"];

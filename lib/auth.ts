@@ -74,3 +74,28 @@ export async function requireRole(min: Role) {
   if (RANK[user.role] < RANK[min]) throw new Error("You don't have permission to do that.");
   return user;
 }
+
+// Two-step login: after the password, a short-lived "half signed in" cookie, signed with a
+// different key so it can never pass as a real session.
+const PENDING = "studio_2fa";
+const pendingKey = () => new Uint8Array([...secret(), ...new TextEncoder().encode(":two-step")]);
+
+export async function startTwoStep(userId: string, tries = 0) {
+  const token = await new SignJWT({ userId, tries }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("10m").sign(pendingKey());
+  (await cookies()).set(PENDING, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/login", maxAge: 600 });
+}
+
+export async function pendingTwoStep(): Promise<{ userId: string; tries: number } | null> {
+  const token = (await cookies()).get(PENDING)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, pendingKey());
+    return { userId: String(payload.userId), tries: Number(payload.tries) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+export async function endTwoStep() {
+  (await cookies()).delete({ name: PENDING, path: "/login" });
+}

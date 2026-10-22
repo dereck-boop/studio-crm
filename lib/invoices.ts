@@ -137,7 +137,7 @@ export async function applyPaidDeposits(tx: Tx, invoiceId: string, match: { cont
   ];
   if (!or.length) return [];
   const deposits = await tx.invoice.findMany({
-    where: { studioId: inv.studioId, isDeposit: true, status: "PAID", depositAppliedToId: null, id: { not: invoiceId }, OR: or },
+    where: { studioId: inv.studioId, isDeposit: true, status: "PAID", depositAppliedToId: null, depositForfeited: false, id: { not: invoiceId }, OR: or },
     orderBy: { issueDate: "asc" },
   });
   if (!deposits.length) return [];
@@ -164,7 +164,7 @@ export async function releaseRemovedCredits(tx: Tx, invoiceId: string) {
 export function unappliedDeposits(studioId: string, match: { contactId?: string | null; projectId?: string | null; excludeId?: string }) {
   const or = [...(match.contactId ? [{ contactId: match.contactId }] : []), ...(match.projectId ? [{ projectId: match.projectId }] : [])];
   if (!or.length) return Promise.resolve([]);
-  return db.invoice.findMany({ where: { studioId, isDeposit: true, status: "PAID", depositAppliedToId: null, id: { not: match.excludeId }, OR: or }, orderBy: { issueDate: "asc" } });
+  return db.invoice.findMany({ where: { studioId, isDeposit: true, status: "PAID", depositAppliedToId: null, depositForfeited: false, id: { not: match.excludeId }, OR: or }, orderBy: { issueDate: "asc" } });
 }
 
 /**

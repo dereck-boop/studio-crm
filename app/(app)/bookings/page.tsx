@@ -4,11 +4,12 @@ import { addDays, addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek } 
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { format, fmtDate, fmtDateTime, inTz, parseLocal } from "@/lib/format";
-import { bookingTone } from "@/lib/status";
+import { bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { eventColor, eventsBetween } from "@/lib/events";
 import { Badge, PageHeader } from "@/components/ui";
 import { RememberView } from "./RememberView";
 import { BookingPageLink } from "@/components/BookingPageLink";
+import { googleBusy } from "@/lib/google";
 
 const START_HOUR = 8;
 const END_HOUR = 24;
@@ -45,16 +46,19 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     : addDays(endOfWeek(endOfMonth(months[months.length - 1]!), { weekStartsOn: 1 }), 1);
   const days = view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(first, i)) : [first];
 
-  const [rooms, bookings, requests, events] = await Promise.all([
+  const [rooms, bookings, requests, studioEvents, busy] = await Promise.all([
     db.room.findMany({ where: { studioId: user.studioId, active: true }, orderBy: { sortOrder: "asc" } }),
     db.booking.findMany({
-      where: { studioId: user.studioId, startsAt: { lt: rangeEnd }, endsAt: { gt: first }, status: { notIn: ["CANCELLED", "DECLINED"] } },
+      where: { studioId: user.studioId, startsAt: { lt: rangeEnd }, endsAt: { gt: first }, status: { notIn: INACTIVE_BOOKING } },
       include: { room: true, type: true, contact: true, engineer: true },
       orderBy: { startsAt: "asc" },
     }),
     db.booking.findMany({ where: { studioId: user.studioId, status: "REQUESTED" }, orderBy: { startsAt: "asc" }, include: { room: true } }),
     eventsBetween(user.studioId, first, rangeEnd),
+    googleBusy(user.studioId, first, rangeEnd),
   ]);
+  // Busy times from the owner's Google Calendar show alongside the studio's own events.
+  const events: CalEvent[] = [...studioEvents, ...busy.map((g) => ({ ...g, kind: "Google", closed: false }))].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const eventsOn = (d: Date) => events.filter((e) => e.startsAt < addDays(d, 1) && e.endsAt > d);
 
   // Day view: one column per room. Week view: one column per day.
@@ -273,15 +277,17 @@ function MonthGrid({ month, bookings, events, today, compact }: { month: Date; b
   );
 }
 
-type CalEvent = { id: string; title: string; kind: string; startsAt: Date; endsAt: Date; allDay: boolean; closed: boolean };
+type CalEvent = { id: string; title: string; kind: string; startsAt: Date; endsAt: Date; allDay: boolean; closed: boolean; href?: string | null };
 
 /** An event on the calendar: outlined in its kind's color, so it reads differently from bookings. */
 function EventChip({ e }: { e: CalEvent }) {
-  const color = eventColor(e.kind);
+  const google = e.kind === "Google";
+  const color = google ? "#6b7280" : eventColor(e.kind);
   return (
     <Link
-      href={`/events/${e.id}`}
-      title={`${e.kind}: ${e.title}${e.closed ? " (studio closed)" : ""}`}
+      href={google ? e.href ?? "https://calendar.google.com" : `/events/${e.id}`}
+      target={google ? "_blank" : undefined}
+      title={google ? `On your Google Calendar: ${e.title}` : `${e.kind}: ${e.title}${e.closed ? " (studio closed)" : ""}`}
       className="block truncate rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight hover:opacity-80"
       style={{ borderColor: color, color, background: `${color}14` }}
     >

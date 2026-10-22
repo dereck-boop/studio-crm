@@ -73,11 +73,11 @@ export function Stat({ label, value, href, hint }: { label: string; value: React
     <div className="card p-5">
       <div className="text-sm text-gray-500">{label}</div>
       <div className="mt-1 font-display text-3xl text-gray-900">{value}</div>
-      {href && (
+      {href ? (
         <Link href={href} className="mt-2 inline-block text-sm link">
           {hint ?? "View all"} →
         </Link>
-      )}
+      ) : hint && <div className="mt-2 text-sm text-gray-500">{hint}</div>}
     </div>
   );
 }
