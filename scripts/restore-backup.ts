@@ -42,7 +42,7 @@ async function main() {
     const rows = (backup.tables[name] ?? []).map((r) => {
       const row = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, decode(v)]));
       for (const f of SELF_REFS[name] ?? []) row[f] = null;
-      if (name === "user") row.passwordHash = hash;
+      if (name === "user") Object.assign(row, { passwordHash: hash, totpEnabledAt: null });
       return row;
     });
     for (let i = 0; i < rows.length; i += 500) await model(name).createMany({ data: rows.slice(i, i + 500) });

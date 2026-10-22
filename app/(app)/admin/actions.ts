@@ -58,6 +58,13 @@ export async function setUserActive(fd: FormData) {
   revalidatePath("/admin/team");
 }
 
+/** Owner only: clears a team member's two-step login when they've lost their phone and backup codes. */
+export async function resetTwoStep(fd: FormData) {
+  const owner = await requireRole("OWNER");
+  await db.user.updateMany({ where: { id: req(fd, "id"), studioId: owner.studioId }, data: { totpSecret: null, totpEnabledAt: null, recoveryCodes: [] } });
+  revalidatePath("/admin/team");
+}
+
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 
 /** The uploaded logo as a data URL (kept in the database, so no file storage is needed). */
