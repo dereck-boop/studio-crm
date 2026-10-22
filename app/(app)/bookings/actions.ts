@@ -18,6 +18,7 @@ import { resolveClient } from "@/lib/contacts";
 import { bookingClient, emailBooking } from "@/lib/bookingEmails";
 import { sendEmail } from "@/lib/email";
 import { emailFlash } from "@/lib/flash";
+import { removeGoogleEvents, syncSoon } from "@/lib/google";
 
 export type BookingResult = { error?: string; conflicts?: string[]; notice?: string; values?: Record<string, string> } | null;
 
@@ -74,6 +75,7 @@ export async function createBooking(_: BookingResult, fd: FormData): Promise<Boo
   );
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: created[0]!.id, action: "created", summary: `Booked “${data.title}”${created.length > 1 ? ` (${created.length} sessions)` : ""}` });
   if (data.status === "CONFIRMED") await onBookingConfirmed(created[0]!.id, user.id);
+  syncSoon(...created.map((c) => c.id));
   redirect(`/bookings/${created[0]!.id}`);
 }
 
@@ -95,6 +97,7 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   // Saving the form sets the hours on a day-only online request.
   await db.booking.update({ where: { id }, data: { ...data, timeTbd: false, ...(rescheduled ? { rescheduleCount: { increment: 1 } } : {}) } });
   revalidatePath(`/bookings/${id}`);
+  syncSoon(id);
   if (data.status === "CONFIRMED" && before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);
   if (moved && data.status === "CONFIRMED" && fd.get("notifyClient") === "on") {
     const r = await emailBooking(id, "booking_changed", user.id);
@@ -112,6 +115,7 @@ export async function setBookingStatus(fd: FormData) {
   if (!before) throw new Error("Booking not found");
   if (status === "CONFIRMED" && before.timeTbd) throw new Error("Set the session hours (Edit booking) before confirming");
   await db.booking.update({ where: { id }, data: { status } });
+  syncSoon(id);
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `Booking ${status.toLowerCase()}` });
   if (status === "CONFIRMED" && before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);
   revalidatePath(`/bookings/${id}`);
@@ -139,6 +143,7 @@ export async function respondToRequest(fd: FormData) {
   if (!b) throw new Error("Booking not found");
   if (status === "CONFIRMED" && b.timeTbd) throw new Error("Set the session hours (Edit booking) before confirming");
   await db.booking.update({ where: { id }, data: { status } });
+  syncSoon(id);
   if (status === "CONFIRMED") await onBookingConfirmed(id, user.id);
   const verb = decision === "decline" ? "Declined" : decision === "confirm" ? "Confirmed" : "Accepted as a hold";
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `${verb}: booking request` });
@@ -159,6 +164,7 @@ export async function markDepositPaid(fd: FormData) {
   const before = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true } });
   if (!before) throw new Error("Booking not found");
   await db.booking.update({ where: { id }, data: { depositPaidAt: new Date(), status: "CONFIRMED" } });
+  syncSoon(id);
   revalidatePath(`/bookings/${id}`);
   if (before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);
   if (before.status !== "CONFIRMED" && before.startsAt > new Date()) {
@@ -173,11 +179,10 @@ export async function deleteBooking(fd: FormData) {
   const scope = str(fd, "scope");
   const b = await db.booking.findFirst({ where: { id, studioId: user.studioId } });
   if (!b) redirect("/bookings");
-  if (scope === "future" && b.seriesId) {
-    await db.booking.deleteMany({ where: { seriesId: b.seriesId, startsAt: { gte: b.startsAt } } });
-  } else {
-    await db.booking.delete({ where: { id } });
-  }
+  const where = scope === "future" && b.seriesId ? { seriesId: b.seriesId, startsAt: { gte: b.startsAt } } : { id };
+  const events = await db.booking.findMany({ where, select: { googleEventId: true } });
+  await db.booking.deleteMany({ where });
+  await removeGoogleEvents(user.studioId, events.map((e) => e.googleEventId));
   redirect("/bookings");
 }
 
@@ -216,6 +221,7 @@ export async function cancelBooking(fd: FormData) {
     }),
     ...(keepDeposit ? [db.invoice.update({ where: { id: b.depositInvoiceId! }, data: { depositForfeited: true } })] : []),
   ]);
+  syncSoon(id);
   const summary = `${kind === "noshow" ? "No-show" : `Cancelled with ${t.noticeHours}h notice`}${keepDeposit ? `, ${money(t.deposit)} deposit kept` : ""}${feeInvoice ? `, fee invoice ${feeInvoice.number}` : ""}`;
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary });
   revalidatePath(`/bookings/${id}`);

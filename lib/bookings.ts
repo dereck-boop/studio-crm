@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { fmtDateTime, inTz } from "./format";
 import { closedBetween, eventWhen } from "./events";
+import { googleConflicts } from "./google";
 import { INACTIVE_BOOKING } from "./status";
 
 
@@ -25,8 +26,9 @@ export async function findConflicts(opts: {
     },
     include: { room: true, engineer: true },
   });
-  const closed = await closedBetween(opts.studioId, opts.startsAt, opts.endsAt);
+  const [closed, google] = await Promise.all([closedBetween(opts.studioId, opts.startsAt, opts.endsAt), googleConflicts(opts.studioId, opts.startsAt, opts.endsAt)]);
   return [
+    ...google,
     ...closed.map((e) => `The studio is closed ${eventWhen(e)} (“${e.title}” on Events)`),
     ...conflicts.map((c) =>
       c.roomId === opts.roomId

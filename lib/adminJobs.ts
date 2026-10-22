@@ -5,6 +5,7 @@ import { copyMonthlyExpenses } from "./expenses";
 import { fillStripeFees } from "./stripeFees";
 import { remindDeadlines } from "./deadlines";
 import { archiveNotices, sendReleaseCheckIns, sendWrapUps } from "./followUps";
+import { catchUpGoogle } from "./google";
 
 /**
  * The business-admin part of the daily job. Each step is independent and never throws, so one
@@ -22,6 +23,7 @@ export async function adminJobs(today: Date) {
   await step("projectWrapUps", () => sendWrapUps(today));
   await step("releaseCheckIns", () => sendReleaseCheckIns(today));
   await step("archiveNotices", () => archiveNotices());
+  await step("googleCalendarSynced", () => catchUpGoogle());
   return out;
 }
 

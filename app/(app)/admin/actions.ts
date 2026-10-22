@@ -11,6 +11,8 @@ import { EMAIL_TEMPLATES, type TemplateKey } from "@/lib/emailTemplates";
 import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { emailBackup } from "@/lib/backup";
+import { catchUpGoogle } from "@/lib/google";
+import { unseal } from "@/lib/secrets";
 
 export async function saveRoom(fd: FormData) {
   const user = await requireRole("ADMIN");
@@ -167,4 +169,35 @@ export async function emailBackupNow() {
   const user = await requireRole("OWNER");
   const r = await emailBackup(user.studioId);
   redirect(`/settings${emailFlash(r, user.email)}`);
+}
+
+/** Stops the Google Calendar sync and removes the CRM's access in Google. Events already there stay. */
+export async function disconnectGoogle() {
+  const user = await requireRole("OWNER");
+  const s = await db.studio.findUniqueOrThrow({ where: { id: user.studioId } });
+  if (s.googleRefreshToken) {
+    try {
+      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(unseal("google", s.googleRefreshToken))}`, { method: "POST", signal: AbortSignal.timeout(5000) });
+    } catch {
+      // Already gone on Google's side; clearing it here is what matters.
+    }
+  }
+  await db.studio.update({ where: { id: user.studioId }, data: { googleRefreshToken: null, googleEmail: null, googleSyncedAt: null } });
+  await db.booking.updateMany({ where: { studioId: user.studioId, googleEventId: { not: null } }, data: { googleEventId: null } });
+  redirect("/settings?google=disconnected#google");
+}
+
+export async function saveGoogleCalendar(fd: FormData) {
+  const user = await requireRole("OWNER");
+  await db.studio.update({ where: { id: user.studioId }, data: { googleCalendarId: str(fd, "googleCalendarId"), googleSyncedAt: null } });
+  await db.booking.updateMany({ where: { studioId: user.studioId }, data: { googleEventId: null } });
+  await catchUpGoogle();
+  redirect("/settings?google=synced#google");
+}
+
+export async function syncGoogleNow() {
+  const user = await requireRole("OWNER");
+  await db.studio.update({ where: { id: user.studioId }, data: { googleSyncedAt: null } });
+  await catchUpGoogle();
+  redirect("/settings?google=synced#google");
 }

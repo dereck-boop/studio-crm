@@ -1,6 +1,7 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import bcrypt from "bcryptjs";
+import { seal, unseal } from "./secrets";
 
 /** Two-step login codes (TOTP, RFC 6238): the 6 digits an authenticator app shows, new every 30 seconds. */
 
@@ -51,23 +52,8 @@ export function checkCode(secret: string, code: string, now = Date.now()) {
 export const otpauthUrl = (secret: string, account: string, issuer: string) =>
   `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 
-// The secret is stored encrypted with a key from AUTH_SECRET, so a database leak alone can't make codes.
-const key = () => createHash("sha256").update(`totp:${process.env.AUTH_SECRET ?? ""}`).digest();
-
-export function sealSecret(secret: string) {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key(), iv);
-  const data = Buffer.concat([c.update(secret, "utf8"), c.final()]);
-  return `v1.${iv.toString("base64url")}.${c.getAuthTag().toString("base64url")}.${data.toString("base64url")}`;
-}
-
-export function openSecret(sealed: string) {
-  const [v, iv, tag, data] = sealed.split(".");
-  if (v !== "v1" || !iv || !tag || !data) throw new Error("Unreadable two-step secret");
-  const d = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"));
-  d.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
-}
+export const sealSecret = (secret: string) => seal("totp", secret);
+export const openSecret = (sealed: string) => unseal("totp", sealed);
 
 /** Ten one-time backup codes like 7KQ4-M2XD, for when the phone is lost. Stored hashed. */
 export async function newRecoveryCodes() {

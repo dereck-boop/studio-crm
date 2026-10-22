@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { agreementCovered, sendAgreement } from "./agreement";
 import { sendIntake } from "./intake";
+import { syncSoon } from "./google";
 
 /**
  * Paperwork that goes out when a session is confirmed (by hand, from a request, or by its deposit
@@ -9,6 +10,7 @@ import { sendIntake } from "./intake";
  */
 export async function onBookingConfirmed(bookingId: string, userId?: string | null) {
   try {
+    syncSoon(bookingId);
     const b = await db.booking.findUnique({ where: { id: bookingId }, include: { studio: true, contact: true } });
     if (!b || b.status !== "CONFIRMED" || b.endsAt < new Date()) return;
     if (b.studio.agreementOnConfirm && b.contact?.email && !(await agreementCovered(b.contact.id))) {
