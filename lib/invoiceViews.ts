@@ -8,13 +8,22 @@ const NOT_A_PERSON = /bot|crawl|spider|slurp|preview|facebookexternalhit|headles
 // Reloads within this window count as the same visit.
 const SAME_VISIT_MS = 5 * 60 * 1000;
 
+/** The visitor's user agent when it's a client reading the page: not signed in to the CRM, not a link scanner. */
+export async function clientVisitor() {
+  if (await getSession()) return null;
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 400) || null;
+  return userAgent && !NOT_A_PERSON.test(userAgent) ? userAgent : null;
+}
+
+/** Since when a reload counts as the same visit. */
+export const sameVisitSince = () => new Date(Date.now() - SAME_VISIT_MS);
+
 /** Log that the client opened an invoice's pay page. Skips anyone signed in to the CRM. */
 export async function recordInvoiceView(invoiceId: string) {
-  if (await getSession()) return;
-  const userAgent = (await headers()).get("user-agent")?.slice(0, 400) || null;
-  if (!userAgent || NOT_A_PERSON.test(userAgent)) return;
+  const userAgent = await clientVisitor();
+  if (!userAgent) return;
   const recent = await db.invoiceView.findFirst({
-    where: { invoiceId, viewedAt: { gte: new Date(Date.now() - SAME_VISIT_MS) } },
+    where: { invoiceId, viewedAt: { gte: sameVisitSince() } },
     select: { id: true },
   });
   if (recent) return;

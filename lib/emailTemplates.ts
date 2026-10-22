@@ -203,6 +203,27 @@ export const EMAIL_TEMPLATES = {
     subject: "Your license and files for \"{{beat}}\"",
     body: "Hi {{client_name}},\n\nThanks for picking up \"{{beat}}\" ({{license}}). Your license and download links are here:\n{{link}}\n\nSend me the song when it's out and I'll share it.\n\nThank you,\n{{sign_off}}",
   },
+  band_page_link: {
+    label: "Band page link",
+    when: "You click \"Email link\" next to a member on an artist's private band page card.",
+    vars: ["client_name", "artist", "link"],
+    subject: "Your private {{artist}} page",
+    body: "Hi {{client_name}},\n\nHere's your own private page for {{artist}} at {{studio_name}}: projects, songs in progress, review links, release plans and anything I share with the band.\n\n{{link}}\n\nThis link is just for you, so please don't forward it. Bookmark it and check back any time.\n\nThank you,\n{{sign_off}}",
+  },
+  band_page_update: {
+    label: "Band page: something new",
+    when: "You add a review link or resource to a band page and leave \"Email the band\" ticked. Goes to each member who has a link.",
+    vars: ["client_name", "artist", "what", "link"],
+    subject: "New on your {{artist}} page: {{what}}",
+    body: "Hi {{client_name}},\n\nI just added something to your {{artist}} page: {{what}}.\n\nTake a look here:\n{{link}}\n\nThank you,\n{{sign_off}}",
+  },
+  band_page_reply: {
+    label: "Band page: message from you",
+    when: "You post a message on a band page and leave \"Email the band\" ticked. Goes to each member who has a link.",
+    vars: ["client_name", "artist", "message", "link"],
+    subject: "A message about {{artist}}",
+    body: "Hi {{client_name}},\n\n{{message}}\n\nReply on your band page:\n{{link}}\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",
