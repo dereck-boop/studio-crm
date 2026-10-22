@@ -47,8 +47,8 @@ export async function expensesInYear(studioId: string, year: number) {
 /** Stripe's processing fees on the year's card payments (recorded automatically on each payment). */
 export async function cardFeesInYear(studioId: string, year: number) {
   const { start, end } = yearRange(year);
-  const rows = await db.payment.findMany({ where: { studioId, receivedAt: { gte: start, lt: end }, feeAmount: { gt: 0 } }, select: { feeAmount: true, receivedAt: true } });
-  return rows.map((p) => ({ amount: p.feeAmount!, month: Number(format(p.receivedAt, "M")) - 1 }));
+  const rows = await db.payment.findMany({ where: { studioId, receivedAt: { gte: start, lt: end }, feeAmount: { gt: 0 } }, select: { feeAmount: true, receivedAt: true, invoice: { select: { number: true } } } });
+  return rows.map((p) => ({ amount: p.feeAmount!, date: p.receivedAt, invoice: p.invoice.number, month: Number(format(p.receivedAt, "M")) - 1 }));
 }
 
 /** Income, spending (with card fees) and profit for each month of a year. */
