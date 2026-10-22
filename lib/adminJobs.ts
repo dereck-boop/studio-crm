@@ -1,6 +1,8 @@
 import { db } from "./db";
 import { emailBackup } from "./backup";
 import { inTz } from "./format";
+import { copyMonthlyExpenses } from "./expenses";
+import { fillStripeFees } from "./stripeFees";
 
 /**
  * The business-admin part of the daily job. Each step is independent and never throws, so one
@@ -12,6 +14,8 @@ export async function adminJobs(today: Date) {
     try { out[name] = await fn(); } catch (e) { console.error(`daily job ${name} failed`, e); out[name] = -1; }
   };
   await step("backupsEmailed", () => weeklyBackups(today));
+  await step("monthlyExpensesCopied", () => copyMonthlyExpenses());
+  await step("cardFeesFilled", () => fillStripeFees());
   return out;
 }
 

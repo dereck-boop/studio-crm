@@ -7,6 +7,7 @@ import { notifyStudio, sendTemplate } from "./email";
 import { emailBooking } from "./bookingEmails";
 import { appUrl } from "./stripe";
 import { clientPageUrl } from "./clientPage";
+import { fillStripeFees } from "./stripeFees";
 
 /**
  * Records a paid Stripe Checkout session against its invoice. Called from the webhook and from the
@@ -43,6 +44,8 @@ export async function recordCheckoutPayment(session: Stripe.Checkout.Session): P
     throw e;
   }
   await logActivity({ studioId: inv.studioId, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Stripe payment of ${money(session.amount_total)} on ${inv.number}` });
+  // Stripe's fee becomes an expense automatically; the daily job retries any not ready yet.
+  await fillStripeFees(inv.studioId, 3);
   const admins = await db.user.findMany({ where: { studioId: inv.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
   await db.notification.createMany({ data: admins.map((u) => ({ studioId: inv.studioId, userId: u.id, title: `Paid: ${money(session.amount_total!)} on ${inv.number}`, href: `/invoices/${inv.id}` })) });
 

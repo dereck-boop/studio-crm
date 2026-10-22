@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   BarChart3, Bell, Boxes, Briefcase, Building2, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
   Clock, FileText, FolderUp, LayoutGrid, LogOut, Megaphone, Menu, Mic2, Receipt, Settings, UserPlus, Users,
-  ClipboardList, DoorOpen, Mail, Tag, X,
+  ClipboardList, DoorOpen, Mail, Tag, X, Wallet, Gift, Landmark, AlarmClock, FileSignature,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
@@ -17,6 +17,8 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
       { href: "/reports", label: "Reports", icon: BarChart3 },
+      { href: "/reports/tax", label: "Tax Time", icon: Landmark },
+      { href: "/deadlines", label: "Business Deadlines", icon: AlarmClock },
     ],
   },
   {
@@ -49,6 +51,8 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
     items: [
       { href: "/quotes", label: "Quotes", icon: FileText },
       { href: "/invoices", label: "Invoices", icon: Receipt },
+      { href: "/expenses", label: "Expenses", icon: Wallet },
+      { href: "/packages", label: "Packages & Gift Cards", icon: Gift },
     ],
   },
   {
@@ -59,6 +63,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
       { href: "/admin/services", label: "Price List", icon: Tag },
       { href: "/admin/forms", label: "Web Forms", icon: ClipboardList },
       { href: "/admin/emails", label: "Emails", icon: Mail },
+      { href: "/admin/agreement", label: "Agreement", icon: FileSignature },
       { href: "/admin/team", label: "Team", icon: Users },
     ],
   },
@@ -69,6 +74,10 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
+  // The most specific match wins, so /reports/tax lights up Tax Time, not Reports.
+  const current = GROUPS.flatMap((g) => g.items.map((i) => i.href))
+    .filter((h) => path === h || path.startsWith(h + "/"))
+    .sort((a, b) => b.length - a.length)[0];
 
   const nav = (
     <nav className="flex-1 overflow-y-auto px-3 pb-4">
@@ -88,7 +97,7 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
             {!isClosed && (
               <ul className="mt-2 space-y-0.5">
                 {g.items.map(({ href, label, icon: Icon }) => {
-                  const active = path === href || path.startsWith(href + "/");
+                  const active = href === current;
                   return (
                     <li key={href}>
                       <Link

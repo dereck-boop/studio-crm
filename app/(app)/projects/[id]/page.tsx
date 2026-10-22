@@ -31,6 +31,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       quotes: { orderBy: { issueDate: "desc" } },
       timeEntries: { select: { startedAt: true, endedAt: true } },
       events: { orderBy: { startsAt: "asc" } },
+      expenses: { orderBy: { date: "desc" } },
     },
   });
   if (!p) notFound();
@@ -38,6 +39,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const invoiced = p.invoices.filter((i) => i.status !== "VOID").reduce((s, i) => s + i.total, 0);
   const paid = p.invoices.reduce((s, i) => s + i.amountPaid, 0);
   const hours = p.timeEntries.reduce((s, t) => s + ((t.endedAt ?? new Date()).getTime() - t.startedAt.getTime()) / 36e5, 0);
+  const spent = p.expenses.reduce((s, e) => s + e.amount, 0);
   const bookedHours = p.bookings.filter((b) => !INACTIVE_BOOKING.includes(b.status)).reduce((s, b) => s + (b.endsAt.getTime() - b.startsAt.getTime()) / 36e5, 0);
   return (
     <>
@@ -61,9 +63,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </form>
         ))}
       </div>
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-5">
         <div className="card p-4"><div className="text-xs text-gray-500">Budget</div><div className="text-lg font-semibold">{p.budget ? money(p.budget) : "—"}</div></div>
         <div className="card p-4"><div className="text-xs text-gray-500">Invoiced / paid</div><div className="text-lg font-semibold">{money(invoiced)} <span className="text-sm font-normal text-gray-500">/ {money(paid)}</span></div></div>
+        <div className="card p-4"><div className="text-xs text-gray-500">Profit so far</div><div className={`text-lg font-semibold ${paid - spent < 0 ? "text-red-600" : ""}`}>{money(paid - spent)}</div><div className="text-xs text-gray-500">{spent ? `paid in, less ${money(spent)} spent` : "paid in, nothing spent"}</div></div>
         <div className="card p-4"><div className="text-xs text-gray-500">Booked hours</div><div className="text-lg font-semibold">{bookedHours.toFixed(1)}</div></div>
         <div className="card p-4"><div className="text-xs text-gray-500">Tracked hours</div><div className="text-lg font-semibold">{hours.toFixed(1)}</div></div>
       </div>
@@ -149,6 +152,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     <Link href={`/events/${e.id}`} className="link">{e.title}</Link>
                     <span className="ml-auto text-gray-500">{e.kind} · {eventWhen(e)}</span>
                   </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title={`Expenses · ${money(spent)}`} actions={<Link href={`/expenses?projectId=${id}`} className="text-sm link">+ Add</Link>}>
+            {p.expenses.length === 0 ? <p className="text-sm text-gray-500">Nothing spent on this project yet. Log session players, outside studio time or gear rental here to see the real profit.</p> : (
+              <ul className="divide-y divide-gray-100 text-sm">
+                {p.expenses.map((e) => (
+                  <li key={e.id} className="flex justify-between py-2"><Link href={`/expenses/${e.id}`} className="link">{fmtDate(e.date)} · {e.vendor}</Link><span className="tabular-nums">{money(e.amount)}</span></li>
                 ))}
               </ul>
             )}
