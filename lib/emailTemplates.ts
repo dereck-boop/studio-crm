@@ -140,6 +140,20 @@ export const EMAIL_TEMPLATES = {
     subject: "Please sign the {{studio_name}} agreement",
     body: "Hi {{client_name}},\n\nBefore we get to work, please read and sign the studio agreement here:\n{{link}}\n\nIt covers payments, who owns the recordings, your session files and credits. It takes about two minutes.\n\nThank you,\n{{sign_off}}",
   },
+  split_sheet: {
+    label: "Split sheet to sign",
+    when: "You send a song's split sheet. Each writer gets their own link.",
+    vars: ["client_name", "song", "artist", "link"],
+    subject: "Split sheet for \"{{song}}\": please review and sign",
+    body: "Hi {{client_name}},\n\nHere's the songwriting split sheet for \"{{song}}\" ({{artist}}). Please check your share, add your PRO and IPI number if you have them, and sign:\n{{link}}\n\nOnce everyone signs, each writer gets a copy for their records.\n\nThank you,\n{{sign_off}}",
+  },
+  split_sheet_done: {
+    label: "Split sheet signed by everyone",
+    when: "The last writer signs a song's split sheet. Everyone on it gets a copy.",
+    vars: ["client_name", "song", "artist", "link"],
+    subject: "Split sheet for \"{{song}}\" is signed",
+    body: "Hi {{client_name}},\n\nEveryone has signed the split sheet for \"{{song}}\" ({{artist}}). Here's your copy to keep (you can print it or save it as a PDF):\n{{link}}\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",

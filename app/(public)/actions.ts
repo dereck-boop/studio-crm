@@ -9,7 +9,7 @@ import { req, str } from "@/lib/form";
 import { dueNow } from "@/lib/invoices";
 import { invoiceFromQuote, quoteAgreement } from "@/lib/quotes";
 import { sendInvoiceEmail } from "@/lib/invoiceEmail";
-import { notifyStudio } from "@/lib/email";
+import { notifyStudio, sendTemplate } from "@/lib/email";
 import { appUrl, stripe } from "@/lib/stripe";
 
 /**
@@ -99,4 +99,26 @@ export async function signAgreement(fd: FormData) {
   const admins = await db.user.findMany({ where: { studioId: a.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
   await db.notification.createMany({ data: admins.map((u) => ({ studioId: a.studioId, userId: u.id, title: `${name} signed the agreement`, href: a.contactId ? `/contacts/${a.contactId}` : "/admin/agreement" })) });
   revalidatePath(`/sign/${token}`);
+}
+
+/** A writer signs their line of a split sheet. When the last one signs, everyone gets a copy. */
+export async function signSplit(fd: FormData) {
+  const token = req(fd, "token");
+  const me = await db.trackSplit.findUnique({ where: { token }, include: { track: { include: { project: { include: { artist: true } } } } } });
+  if (!me || me.signedAt) return;
+  if (fd.get("agree") === null) throw new Error("Please tick the box to agree.");
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  await db.trackSplit.update({ where: { id: me.id }, data: { signedAt: new Date(), signedName: req(fd, "name", "Your name"), signedIp: ip, pro: str(fd, "pro") ?? me.pro, ipi: str(fd, "ipi") ?? me.ipi } });
+  const t = me.track;
+  const studioId = t.project.studioId;
+  const all = await db.trackSplit.findMany({ where: { trackId: t.id } });
+  await logActivity({ studioId, entityType: "project", entityId: t.projectId, action: "signed", summary: `${me.name} signed the split sheet for “${t.title}”` });
+  if (all.every((s) => s.signedAt)) {
+    const admins = await db.user.findMany({ where: { studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
+    await db.notification.createMany({ data: admins.map((u) => ({ studioId, userId: u.id, title: `Split sheet signed by everyone: ${t.title}`, href: `/projects/${t.projectId}/songs/${t.id}` })) });
+    for (const s of all) {
+      await sendTemplate({ studioId, key: "split_sheet_done", to: s.email, entity: { type: "project", id: t.projectId }, vars: { client_name: s.name.split(" ")[0], song: t.title, artist: t.project.artist?.name ?? t.project.name, link: `${appUrl()}/split/${s.token}` } });
+    }
+  }
+  revalidatePath(`/split/${token}`);
 }

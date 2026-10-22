@@ -10,6 +10,8 @@ import { ProjectForm } from "@/components/ProjectForm";
 import { TasksPanel } from "@/components/TasksPanel";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { eventColor, eventWhen } from "@/lib/events";
+import { projectCreditsText } from "@/lib/credits";
+import { CopyLink } from "@/components/CopyLink";
 import {
   addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
@@ -25,7 +27,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       company: true,
       manager: true,
       milestones: { orderBy: [{ sortOrder: "asc" }], include: { invoice: true } },
-      tracks: { orderBy: { sortOrder: "asc" } },
+      tracks: { orderBy: { sortOrder: "asc" }, include: { credits: { orderBy: { sortOrder: "asc" } }, splits: true } },
       bookings: { orderBy: { startsAt: "asc" }, include: { room: true } },
       invoices: { orderBy: { issueDate: "desc" } },
       quotes: { orderBy: { issueDate: "desc" } },
@@ -109,7 +111,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               {p.tracks.map((t, i) => (
                 <li key={t.id} className="group flex flex-wrap items-center gap-3 py-2 text-sm">
                   <span className="w-6 text-gray-400">{i + 1}</span>
-                  <span className="flex-1 font-medium">{t.title}</span>
+                  <span className="flex-1">
+                    <Link href={`/projects/${id}/songs/${t.id}`} className="font-medium link">{t.title}</Link>
+                    <span className="ml-2 inline-flex gap-1 align-middle">
+                      {t.splits.length > 0 ? (t.splits.every((x) => x.signedAt) ? <Badge tone="green">splits signed</Badge> : <Badge tone="amber">splits {t.splits.filter((x) => x.signedAt).length}/{t.splits.length}</Badge>) : <Badge>no splits</Badge>}
+                      {t.credits.length > 0 && <Badge tone="teal">{t.credits.length} credits</Badge>}
+                    </span>
+                  </span>
                   <div className="flex gap-0.5">
                     {TRACK_STAGES.map((s) => (
                       <form key={s} action={setTrackStage}>
@@ -131,6 +139,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               <button className="btn-secondary">Add</button>
             </form>
           </Card>
+          {p.tracks.some((t) => t.credits.length || t.splits.length) && (
+            <Card title="Release credits" actions={<div className="flex gap-2"><CopyLink url={projectCreditsText(p, p.tracks, user.studio.name)} label="Copy all credits" /><a href={`/projects/${id}/credits.csv`} className="btn-secondary">CSV</a></div>}>
+              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap font-sans text-sm text-gray-700">{projectCreditsText(p, p.tracks, user.studio.name)}</pre>
+            </Card>
+          )}
           <Card title="Sessions">
             {p.bookings.length === 0 ? <p className="text-sm text-gray-500">No sessions booked.</p> : (
               <ul className="divide-y divide-gray-100">

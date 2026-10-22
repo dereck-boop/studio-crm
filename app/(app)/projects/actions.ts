@@ -9,6 +9,7 @@ import { toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { PROJECT_STATUSES, TRACK_STAGES } from "@/lib/status";
 import { resolveClient } from "@/lib/contacts";
+import { sendSplitSheet } from "@/lib/credits";
 
 const fields = async (fd: FormData, studioId: string) => ({
   name: req(fd, "name", "Name"),
@@ -107,4 +108,93 @@ export async function deleteProject(fd: FormData) {
   const user = await requireUser();
   await db.project.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/projects");
+}
+
+// ─── Songs: details, credits and split sheets ───────────────────────
+
+async function ownTrack(studioId: string, id: string) {
+  const t = await db.track.findFirst({ where: { id, project: { studioId } } });
+  if (!t) throw new Error("Song not found");
+  return t;
+}
+const songPath = (t: { id: string; projectId: string }) => `/projects/${t.projectId}/songs/${t.id}`;
+
+export async function updateTrack(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "id"));
+  const bpm = str(fd, "bpm");
+  await db.track.update({
+    where: { id: t.id },
+    data: { title: req(fd, "title", "Title"), isrc: str(fd, "isrc")?.toUpperCase().replace(/[^A-Z0-9]/g, "") ?? null, bpm: bpm ? Math.round(Number(bpm)) || null : null, key: str(fd, "key"), notes: str(fd, "notes") },
+  });
+  revalidatePath(songPath(t));
+}
+
+export async function addCredit(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "trackId"));
+  const roles = fd.getAll("role").map(String).map((r) => r.trim()).filter(Boolean);
+  if (!roles.length) throw new Error("Pick what they did");
+  const name = req(fd, "name", "Name");
+  const count = await db.trackCredit.count({ where: { trackId: t.id } });
+  await db.trackCredit.createMany({ data: roles.map((role, i) => ({ trackId: t.id, name, role, sortOrder: count + i })) });
+  revalidatePath(songPath(t));
+}
+
+export async function deleteCredit(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "trackId"));
+  await db.trackCredit.deleteMany({ where: { id: req(fd, "id"), trackId: t.id } });
+  revalidatePath(songPath(t));
+}
+
+/** Copies one song's credits onto every other song on the project that has none yet. */
+export async function copyCreditsToAll(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "trackId"));
+  const credits = await db.trackCredit.findMany({ where: { trackId: t.id }, orderBy: { sortOrder: "asc" } });
+  const others = await db.track.findMany({ where: { projectId: t.projectId, id: { not: t.id }, credits: { none: {} } }, select: { id: true } });
+  await db.trackCredit.createMany({ data: others.flatMap((o) => credits.map((c) => ({ trackId: o.id, name: c.name, role: c.role, sortOrder: c.sortOrder }))) });
+  revalidatePath(songPath(t));
+}
+
+/** Any change to the splits clears signatures: people signed the old numbers, not the new ones. */
+async function resetSignatures(trackId: string) {
+  await db.trackSplit.updateMany({ where: { trackId }, data: { signedAt: null, signedName: null, signedIp: null } });
+}
+
+export async function saveSplit(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "trackId"));
+  const percent = Number(str(fd, "percent")?.replace("%", ""));
+  if (!Number.isFinite(percent) || percent <= 0 || percent > 100) throw new Error("Share must be between 0 and 100%");
+  const data = {
+    name: req(fd, "name", "Name"),
+    email: str(fd, "email")?.toLowerCase() ?? null,
+    role: str(fd, "role") ?? "Writer",
+    percent,
+    pro: str(fd, "pro"),
+    ipi: str(fd, "ipi"),
+    publisher: str(fd, "publisher"),
+  };
+  const id = str(fd, "id");
+  if (id) await db.trackSplit.updateMany({ where: { id, trackId: t.id }, data });
+  else await db.trackSplit.create({ data: { ...data, trackId: t.id } });
+  await resetSignatures(t.id);
+  revalidatePath(songPath(t));
+}
+
+export async function deleteSplit(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "trackId"));
+  await db.trackSplit.deleteMany({ where: { id: req(fd, "id"), trackId: t.id } });
+  await resetSignatures(t.id);
+  revalidatePath(songPath(t));
+}
+
+export async function sendSplits(fd: FormData) {
+  const user = await requireUser();
+  const t = await ownTrack(user.studioId, req(fd, "trackId"));
+  const n = await sendSplitSheet(t.id, user.id);
+  redirect(`${songPath(t)}?${n ? `emailed=${encodeURIComponent(`${n} writer${n === 1 ? "" : "s"}`)}` : `email_error=${encodeURIComponent("nobody to send to (everyone has signed, or no emails)")}`}`);
 }

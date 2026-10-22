@@ -3,7 +3,7 @@ import { fullName } from "./format";
 
 /**
  * Folds the duplicate contact into the one being kept: every lead, booking, project, quote,
- * invoice, note, to-do, gear checkout and band membership moves over, blank details are filled
+ * invoice, note, to-do, gear checkout, agreement, package, payment to them and band membership moves over, blank details are filled
  * in from the duplicate, and the duplicate is deleted.
  */
 export async function mergeContacts(studioId: string, keepId: string, dupId: string) {
@@ -30,6 +30,9 @@ export async function mergeContacts(studioId: string, keepId: string, dupId: str
     await tx.note.updateMany(move);
     await tx.task.updateMany(move);
     await tx.equipmentCheckout.updateMany(move);
+    await tx.agreement.updateMany(move);
+    await tx.credit.updateMany(move);
+    await tx.expense.updateMany({ where: { payeeId: dupId }, data: { payeeId: keepId } });
     await tx.project.updateMany({ where: { clientId: dupId }, data: { clientId: keepId } });
     await tx.equipmentIssue.updateMany({ where: { chargeTo: dupId }, data: { chargeTo: keepId } });
     await tx.activity.updateMany({ where: { studioId, entityType: "contact", entityId: dupId }, data: { entityId: keepId } });
@@ -47,6 +50,8 @@ export async function mergeContacts(studioId: string, keepId: string, dupId: str
         companyId: keep.companyId ?? dup.companyId,
         stripeCustomerId: keep.stripeCustomerId ?? dup.stripeCustomerId,
         portalToken: keep.portalToken ?? dup.portalToken,
+        source: keep.source ?? dup.source,
+        w9ReceivedAt: keep.w9ReceivedAt ?? dup.w9ReceivedAt,
         notes: [keep.notes, dup.notes].filter(Boolean).join("\n\n") || null,
         tags: [...new Set([...keep.tags, ...dup.tags])],
       },
