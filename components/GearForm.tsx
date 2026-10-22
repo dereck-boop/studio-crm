@@ -30,6 +30,8 @@ export function GearForm({ gear, locations, action, children }: {
         <datalist id="gear-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist>
       </Field>
       <Field label="Asset tag"><input name="assetTag" defaultValue={gear?.assetTag ?? ""} className="input" /></Field>
+      <Field label="Barcode (optional)"><input name="barcode" defaultValue={gear?.barcode ?? ""} placeholder="Scan an existing sticker, or leave blank" className="input font-mono" /></Field>
+      <Field label="Rental rate ($ per day)"><input name="rentalRate" inputMode="decimal" defaultValue={dollars(gear?.rentalRate)} placeholder="If clients can rent it" className="input" /></Field>
       <Field label="Status">
         <select key={gear?.status} name="status" defaultValue={gear?.status ?? "AVAILABLE"} className="input">
           <option value="AVAILABLE">In service</option><option value="CHECKED_OUT">Out / on loan</option><option value="REPAIR">In repair</option><option value="RETIRED">Sold / retired</option>

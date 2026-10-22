@@ -151,14 +151,14 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 py-3 lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 py-3 lg:hidden print:hidden">
         <span className="font-display text-lg tracking-tight text-white">{studio}</span>
         <span className="ml-auto mr-4"><BellLink unread={unread} /></span>
         <button onClick={() => setOpen(true)} className="text-gray-300" aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </button>
       </div>
-      <aside className="fixed inset-y-0 left-0 z-20 hidden lg:block">{panel}</aside>
+      <aside className="fixed inset-y-0 left-0 z-20 hidden lg:block print:hidden">{panel}</aside>
       {open && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           {panel}

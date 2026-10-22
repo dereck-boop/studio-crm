@@ -21,20 +21,22 @@ import { INTAKE_QUESTIONS, type IntakeAnswers } from "@/lib/intake";
 import { Linkify } from "@/components/Linkify";
 import { activePackages, balanceLabel } from "@/lib/packages";
 import { undoUse, usePackageDay } from "../../packages/actions";
+import { reserveGear, unreserveGear } from "../../equipment/actions";
 
-export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string; gear_error?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
   const flash = await searchParams;
   const b = await db.booking.findFirst({
     where: { id, studioId: user.studioId },
-    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, feeInvoice: true, creditUses: { include: { credit: true } }, _count: { select: { timeEntries: true } } },
+    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, feeInvoice: true, creditUses: { include: { credit: true } }, reservations: { include: { equipment: true } }, _count: { select: { timeEntries: true } } },
   });
   if (!b) notFound();
   const active = !INACTIVE_BOOKING.includes(b.status) && b.status !== "COMPLETED";
   const cancel = active && b.status !== "REQUESTED" ? await cancelProps(b, user.studio) : null;
   const history = await clientHistory(b.contactId, user.studio.lateCancelHours);
   const opts = await bookingOptions(user.studioId);
+  const gearList = !INACTIVE_BOOKING.includes(b.status) ? await db.equipment.findMany({ where: { studioId: user.studioId, status: { not: "RETIRED" } }, orderBy: [{ category: "asc" }, { name: "asc" }], select: { id: true, name: true, category: true, rentalRate: true, status: true } }) : [];
   const packageDays = b.creditUses.filter((u) => u.credit.kind === "PACKAGE");
   const packages = !b.invoice && packageDays.length === 0 ? await activePackages(b.contactId) : [];
   const seriesCount = b.seriesId ? await db.booking.count({ where: { seriesId: b.seriesId } }) : 0;
@@ -178,6 +180,35 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             )}
           </Card>
           {b.contactId && !INACTIVE_BOOKING.includes(b.status) && <AgreementCard contactId={b.contactId} bookingId={b.id} projectId={b.projectId} back={`/bookings/${b.id}`} hasEmail={!!b.contact?.email} />}
+          {!INACTIVE_BOOKING.includes(b.status) && (
+            <div id="gear" className="scroll-mt-6">
+              <Card title="Gear for this session">
+                {flash.gear_error && <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{flash.gear_error}</p>}
+                {b.reservations.length > 0 && (
+                  <ul className="mb-3 divide-y divide-gray-100 text-sm">
+                    {b.reservations.map((r) => (
+                      <li key={r.equipmentId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                        <span><Link href={`/equipment/${r.equipmentId}`} className="link">{r.equipment.name}</Link>{r.billable && <span className="ml-2 text-xs text-gray-500">rental, {r.equipment.rentalRate ? `${money(r.equipment.rentalRate)}/day` : "no rate set"}{r.invoiceItemId && ", billed"}</span>}{r.equipment.status === "REPAIR" && <Badge tone="red">in repair</Badge>}</span>
+                        <form action={unreserveGear}><input type="hidden" name="bookingId" value={id} /><input type="hidden" name="equipmentId" value={r.equipmentId} /><button className="text-xs text-red-600">Remove</button></form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {gearList.length === 0 ? <p className="text-sm text-gray-500">Add gear on the <Link href="/equipment" className="link">Equipment</Link> page to reserve it for sessions.</p> : (
+                  <form action={reserveGear} className="flex flex-wrap items-end gap-2 text-sm">
+                    <input type="hidden" name="bookingId" value={id} />
+                    <label className="min-w-48 flex-1"><span className="label">Reserve</span>
+                      <select name="equipmentId" required className="input"><option value="">Pick an item…</option>{gearList.filter((g) => !b.reservations.some((r) => r.equipmentId === g.id)).map((g) => <option key={g.id} value={g.id}>{g.name}{g.category ? ` (${g.category})` : ""}{g.rentalRate ? ` · ${money(g.rentalRate)}/day` : ""}</option>)}</select>
+                    </label>
+                    <label className="flex items-center gap-1.5 pb-2"><input type="checkbox" name="billable" /> Charge as a rental</label>
+                    {flash.gear_error && <label className="flex items-center gap-1.5 pb-2"><input type="checkbox" name="override" /> Reserve anyway</label>}
+                    <button className="btn-secondary">Reserve</button>
+                  </form>
+                )}
+                <p className="mt-2 text-xs text-gray-500">Reserved gear is checked against other sessions at the same time. Rentals are added to this session&apos;s invoice at the item&apos;s daily rate.</p>
+              </Card>
+            </div>
+          )}
           {!INACTIVE_BOOKING.includes(b.status) && (
             <Card title="Billing">
               {b.invoice ? (

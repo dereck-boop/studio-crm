@@ -733,6 +733,9 @@ model EquipmentIssue {
   repairCost  Int? // cents
   chargeTo    String? // contactId to bill for damage
   resolvedAt  DateTime?
+  resolution  String? // what was done about it
+  expenseId   String? // the repair, logged as an expense
+  invoiceId   String? // the client's bill for the damage
   createdAt   DateTime  @default(now())
 }
 

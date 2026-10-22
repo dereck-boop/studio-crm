@@ -18,6 +18,7 @@ import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
 import { sessionLine } from "@/lib/bookingPrice";
+import { rentalDays } from "@/lib/gear";
 import { packageLine, redeemGiftCard, releaseRemovedGiftCards } from "@/lib/packages";
 import { onBookingConfirmed } from "@/lib/bookingConfirmed";
 
@@ -101,6 +102,7 @@ export async function voidInvoice(fd: FormData) {
     await tx.invoice.updateMany({ where: { depositAppliedToId: inv.id }, data: { depositAppliedToId: null } });
     await tx.booking.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } });
     await tx.timeEntry.updateMany({ where: { invoiceItem: { invoiceId: inv.id } }, data: { invoiceItemId: null } });
+    await tx.equipmentReservation.updateMany({ where: { invoiceItem: { invoiceId: inv.id } }, data: { invoiceItemId: null } });
     await releaseRemovedGiftCards(tx, inv.id, true);
   });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "voided", summary: `Voided invoice ${inv.number}` });
@@ -253,12 +255,15 @@ export async function createDepositInvoice(fd: FormData) {
  */
 export async function invoiceBooking(fd: FormData) {
   const user = await requireUser();
-  const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true, creditUses: { include: { credit: true } } } });
+  const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true, creditUses: { include: { credit: true } }, reservations: { where: { billable: true, invoiceItemId: null }, include: { equipment: true } } } });
   if (!b) throw new Error("Booking not found");
   if (b.invoiceId) redirect(`/invoices/${b.invoiceId}`);
   const label = `${b.title}: ${b.room.name}, ${fmtDate(b.startsAt)}${b.timeTbd ? "" : `, ${fmtTime(b.startsAt)} to ${fmtTime(b.endsAt)}`}`;
   const { quantity, unitPrice, taxable, total } = sessionLine(b);
   const item = { quantity, unitPrice };
+  // Gear rented for the session, at each item's daily rate.
+  const days = rentalDays(b);
+  const rentals = b.reservations.filter((r) => r.equipment.rentalRate).map((r) => ({ equipmentId: r.equipmentId, item: { description: `Gear rental: ${r.equipment.name} (${days} day${days === 1 ? "" : "s"})`, quantity: days, unitPrice: r.equipment.rentalRate!, taxable } }));
   // Prepaid package days used on this session come off as a credit, never more than the session costs.
   let prepaid = 0;
   const packageItems = b.creditUses.filter((u) => u.credit.kind === "PACKAGE").flatMap((u) => {
@@ -272,8 +277,12 @@ export async function invoiceBooking(fd: FormData) {
   const inv = await create(
     user.studioId,
     { contactId, projectId: b.projectId, dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(studio.defaultTaxRate), terms: studio.invoiceTerms, applyDeposits: { bookingIds: [b.id] } },
-    [{ description: label, ...item, taxable }, ...packageItems],
+    [{ description: label, ...item, taxable }, ...rentals.map((r) => r.item), ...packageItems],
   );
+  if (rentals.length) {
+    const lines = await db.invoiceItem.findMany({ where: { invoiceId: inv.id }, orderBy: { sortOrder: "asc" } });
+    await db.$transaction(rentals.map((r, i) => db.equipmentReservation.update({ where: { equipmentId_bookingId: { equipmentId: r.equipmentId, bookingId: b.id } }, data: { invoiceItemId: lines[i + 1]!.id } })));
+  }
   await db.booking.update({ where: { id: b.id }, data: { invoiceId: inv.id, contactId } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Invoiced session “${b.title}” on ${inv.number}` });
   redirect(`/invoices/${inv.id}`);
