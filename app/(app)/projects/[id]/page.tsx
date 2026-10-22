@@ -14,7 +14,7 @@ import { projectCreditsText } from "@/lib/credits";
 import { CopyLink } from "@/components/CopyLink";
 import { startPostFrom } from "../../content/actions";
 import {
-  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
+  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, saveBandLinks, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
@@ -220,6 +220,18 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </div>
         <div className="space-y-6">
           <TasksPanel parent={{ projectId: id }} path={path} studioId={user.studioId} />
+          <Card title="Band page">
+            {p.artist ? (
+              <form action={saveBandLinks} className="space-y-3">
+                <input type="hidden" name="id" value={id} />
+                <label className="block"><span className="label">Listen link (review.quiet.house)</span><input name="reviewUrl" defaultValue={p.reviewUrl ?? ""} placeholder="https://review.quiet.house/…" className="input" /></label>
+                <label className="block"><span className="label">Cover art link</span><input name="artworkUrl" defaultValue={p.artworkUrl ?? ""} placeholder="Dropbox / Drive link" className="input" /></label>
+                <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" name="emailBand" defaultChecked /> Email the band when the listen link changes</label>
+                <button className="btn-secondary btn-sm">Save</button>
+                <p className="text-xs text-gray-500">Shows on <Link href={`/artists/${p.artist.id}#band-page`} className="link">{p.artist.name}</Link>&apos;s private page. Add a link per song on each song&apos;s page.</p>
+              </form>
+            ) : <p className="text-sm text-gray-500">Pick an artist / group in Details to share this project on their private band page.</p>}
+          </Card>
           <Card title="Details">
             <div className="mb-4 flex items-center gap-2 text-sm"><Badge tone={projectTone[p.status]}>{titleCase(p.status)}</Badge> Manager: {p.manager?.name ?? "—"}</div>
             <ProjectForm studioId={user.studioId} project={p} action={updateProject} submit="Save" />

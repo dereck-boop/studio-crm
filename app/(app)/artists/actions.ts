@@ -5,6 +5,9 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { req, str } from "@/lib/form";
 import { linkMember } from "@/lib/artists";
+import { sendTemplate } from "@/lib/email";
+import { emailFlash } from "@/lib/flash";
+import { bandPageUrl, emailBand, newPageToken } from "@/lib/bandPage";
 
 const fields = (fd: FormData) => ({
   name: req(fd, "name", "Name"),
@@ -50,7 +53,9 @@ export async function removeMember(fd: FormData) {
   const user = await requireUser();
   const artistId = req(fd, "artistId");
   if (!(await db.artist.findFirst({ where: { id: artistId, studioId: user.studioId } }))) return;
-  await db.artistMember.deleteMany({ where: { artistId, contactId: req(fd, "contactId") } });
+  const contactId = req(fd, "contactId");
+  await db.artistMember.deleteMany({ where: { artistId, contactId } });
+  await db.artist.updateMany({ where: { id: artistId, leaderId: contactId }, data: { leaderId: null } });
   revalidatePath(`/artists/${artistId}`);
 }
 
@@ -58,4 +63,84 @@ export async function deleteArtist(fd: FormData) {
   const user = await requireUser();
   await db.artist.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/artists");
+}
+
+// ─── Private band page ──────────────────────────────────────────────
+
+async function ownArtist(studioId: string, id: string) {
+  const a = await db.artist.findFirst({ where: { id, studioId } });
+  if (!a) throw new Error("Artist not found");
+  return a;
+}
+
+/** Gives a member their own band page link (a new one each time, so an old forwarded link stays dead). */
+export async function turnOnBandPage(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  await db.artistMember.updateMany({ where: { artistId: a.id, contactId: req(fd, "contactId") }, data: { pageToken: newPageToken() } });
+  revalidatePath(`/artists/${a.id}`);
+}
+
+/** Turns off one member's link right away. */
+export async function turnOffBandPage(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  await db.artistMember.updateMany({ where: { artistId: a.id, contactId: req(fd, "contactId") }, data: { pageToken: null } });
+  revalidatePath(`/artists/${a.id}`);
+}
+
+export async function emailBandPageLink(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  const m = await db.artistMember.findUnique({ where: { artistId_contactId: { artistId: a.id, contactId: req(fd, "contactId") } }, include: { contact: true } });
+  if (!m) throw new Error("Member not found");
+  const token = m.pageToken ?? newPageToken();
+  if (!m.pageToken) await db.artistMember.update({ where: { artistId_contactId: { artistId: a.id, contactId: m.contactId } }, data: { pageToken: token } });
+  const r = await sendTemplate({
+    studioId: user.studioId, key: "band_page_link", to: m.contact.email, userId: user.id,
+    entity: { type: "artist", id: a.id },
+    vars: { client_name: m.contact.firstName, artist: a.name, link: bandPageUrl(token) },
+  });
+  redirect(`/artists/${a.id}${emailFlash(r, m.contact.email)}#band-page`);
+}
+
+/** The leader is the one member who sees invoices, quotes and deposits on the band page. */
+export async function setBandLeader(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  const contactId = str(fd, "contactId");
+  if (contactId && !(await db.artistMember.findUnique({ where: { artistId_contactId: { artistId: a.id, contactId } } }))) return;
+  await db.artist.update({ where: { id: a.id }, data: { leaderId: contactId } });
+  revalidatePath(`/artists/${a.id}`);
+}
+
+export async function addBandResource(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  const title = req(fd, "title", "Title");
+  let url = str(fd, "url");
+  if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+  const everyone = fd.get("everyone") !== null;
+  await db.bandResource.create({ data: { studioId: user.studioId, artistId: everyone ? null : a.id, title, url, body: str(fd, "body") } });
+  if (fd.get("email") !== null) {
+    const bands = everyone ? await db.artist.findMany({ where: { studioId: user.studioId, members: { some: { pageToken: { not: null } } } }, select: { id: true } }) : [a];
+    for (const b of bands) await emailBand(b.id, "band_page_update", { what: title }, user.id);
+  }
+  revalidatePath(`/artists/${a.id}`);
+}
+
+export async function deleteBandResource(fd: FormData) {
+  const user = await requireUser();
+  await db.bandResource.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
+  revalidatePath(`/artists/${req(fd, "artistId")}`);
+}
+
+/** The studio's side of the band page message thread. */
+export async function postBandMessage(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  const body = req(fd, "body", "Message").slice(0, 4000);
+  await db.bandMessage.create({ data: { studioId: user.studioId, artistId: a.id, userId: user.id, body } });
+  if (fd.get("email") !== null) await emailBand(a.id, "band_page_reply", { message: body }, user.id);
+  revalidatePath(`/artists/${a.id}`);
 }

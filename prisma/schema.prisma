@@ -128,6 +128,8 @@ model Studio {
   licenseTiers   LicenseTier[]
   beatSales      BeatSale[]
   syncPitches    SyncPitch[]
+  bandResources  BandResource[]
+  bandMessages   BandMessage[]
 }
 
 enum Role {
@@ -167,6 +169,7 @@ model User {
   activities       Activity[]
   noteLog          Note[]
   notifications    Notification[]
+  bandMessages     BandMessage[]
   createdTasks     Task[]              @relation("TaskCreator")
 }
 
@@ -233,6 +236,8 @@ model Contact {
   beatSales     BeatSale[]
   syncPitches   SyncPitch[]
   campaignSends CampaignRecipient[]
+  leaderOf      Artist[]            @relation("ArtistLeader")
+  bandMessages  BandMessage[]
   artists       ArtistMember[]
   leads         Lead[]
   bookings      Booking[]
@@ -256,10 +261,16 @@ model Artist {
   genre     String?
   website   String?
   notes     String?
+  // The member who handles money: the only one who sees invoices, quotes and deposits on the band page
+  leaderId  String?
+  leader    Contact? @relation("ArtistLeader", fields: [leaderId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   members      ArtistMember[]
+  resources    BandResource[]
+  messages     BandMessage[]
+  pageViews    BandPageView[]
   projects     Project[]
   leads        Lead[]
   noteLog      Note[]
@@ -276,8 +287,52 @@ model ArtistMember {
   contactId String
   contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
   role      String?
+  pageToken String? @unique // this member's own link to the private band page (/band/<token>); null = no access
 
   @@id([artistId, contactId])
+}
+
+// Links and notes the studio shares on band pages: one band, or every band when artistId is empty
+model BandResource {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  artistId  String?
+  artist    Artist?  @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  title     String
+  url       String?
+  body      String?
+  createdAt DateTime @default(now())
+
+  @@index([studioId, artistId])
+}
+
+// Messages on a band page: from a member (contactId) or from the studio (userId)
+model BandMessage {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  artistId  String
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([artistId, createdAt])
+}
+
+model BandPageView {
+  id        String   @id @default(cuid())
+  artistId  String
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  contactId String
+  viewedAt  DateTime @default(now())
+  userAgent String?
+
+  @@index([artistId, contactId, viewedAt])
 }
 
 enum LeadStatus {
@@ -543,6 +598,8 @@ model Project {
   dueDate         DateTime?
   budget          Int? // cents
   description     String?
+  reviewUrl       String? // review.quiet.house link shown on the band page
+  artworkUrl      String? // cover art link for the release kit
   // Wrap-up and session file archive
   deliveredAt     DateTime?
   wrapUpSentAt    DateTime?
@@ -605,6 +662,8 @@ model Track {
   key       String?
   isrc      String?
   notes     String?
+  reviewUrl String? // review.quiet.house link for this song
+  lyrics    String?
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

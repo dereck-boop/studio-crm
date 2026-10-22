@@ -139,6 +139,10 @@ export default async function SongPage({ params, searchParams }: { params: Promi
               <Field label="Key"><input name="key" defaultValue={t.key ?? ""} placeholder="F# minor" className="input" /></Field>
             </div>
             <Field label="Notes"><textarea name="notes" rows={4} defaultValue={t.notes ?? ""} className="input" /></Field>
+            <Field label="Listen link (review.quiet.house)"><input name="reviewUrl" defaultValue={t.reviewUrl ?? ""} placeholder="https://review.quiet.house/…" className="input" /></Field>
+            <label className="-mt-1 flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" name="emailBand" defaultChecked /> Email the band when this link changes</label>
+            <Field label="Lyrics"><textarea name="lyrics" rows={6} defaultValue={t.lyrics ?? ""} className="input" /></Field>
+            <p className="-mt-1 text-xs text-gray-500">The listen link and lyrics show on the band&apos;s private page and in their release kit.</p>
             <button className="btn-primary btn-sm">Save</button>
           </form>
         </Card>

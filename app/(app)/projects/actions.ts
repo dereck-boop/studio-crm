@@ -9,6 +9,7 @@ import { toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { PROJECT_STATUSES, TRACK_STAGES } from "@/lib/status";
 import { resolveClient } from "@/lib/contacts";
+import { emailBand } from "@/lib/bandPage";
 import { sendSplitSheet } from "@/lib/credits";
 import { addMonthsLocal } from "@/lib/expenses";
 import { sendTemplate } from "@/lib/email";
@@ -131,8 +132,16 @@ export async function updateTrack(fd: FormData) {
   const bpm = str(fd, "bpm");
   await db.track.update({
     where: { id: t.id },
-    data: { title: req(fd, "title", "Title"), isrc: str(fd, "isrc")?.toUpperCase().replace(/[^A-Z0-9]/g, "") ?? null, bpm: bpm ? Math.round(Number(bpm)) || null : null, key: str(fd, "key"), notes: str(fd, "notes") },
+    data: {
+      title: req(fd, "title", "Title"), isrc: str(fd, "isrc")?.toUpperCase().replace(/[^A-Z0-9]/g, "") ?? null, bpm: bpm ? Math.round(Number(bpm)) || null : null, key: str(fd, "key"), notes: str(fd, "notes"),
+      reviewUrl: linkOrNull(fd, "reviewUrl"), lyrics: str(fd, "lyrics"),
+    },
   });
+  const reviewUrl = linkOrNull(fd, "reviewUrl");
+  if (reviewUrl && reviewUrl !== t.reviewUrl && fd.get("emailBand") !== null) {
+    const p = await db.project.findUnique({ where: { id: t.projectId } });
+    if (p?.artistId) await emailBand(p.artistId, "band_page_update", { what: `a new listen link for "${req(fd, "title")}"` }, user.id);
+  }
   revalidatePath(songPath(t));
 }
 
@@ -241,4 +250,21 @@ export async function emailArchiveNotice(fd: FormData) {
     vars: { client_name: p.client?.firstName, project: p.name, keep_until: fmtDate(p.keepFilesUntil) },
   });
   redirect(`/projects/${p.id}${emailFlash(r, p.client?.email)}#files`);
+}
+
+const linkOrNull = (fd: FormData, key: string) => {
+  const v = str(fd, key);
+  return v && !/^https?:\/\//i.test(v) ? `https://${v}` : v;
+};
+
+/** The project's review.quiet.house link and cover art for the band page; can email the band when the link changes. */
+export async function saveBandLinks(fd: FormData) {
+  const user = await requireUser();
+  const p = await ownProject(user.studioId, req(fd, "id"));
+  const reviewUrl = linkOrNull(fd, "reviewUrl");
+  await db.project.update({ where: { id: p.id }, data: { reviewUrl, artworkUrl: linkOrNull(fd, "artworkUrl") } });
+  if (p.artistId && reviewUrl && reviewUrl !== p.reviewUrl && fd.get("emailBand") !== null) {
+    await emailBand(p.artistId, "band_page_update", { what: `a new listen link for ${p.name}` }, user.id);
+  }
+  revalidatePath(`/projects/${p.id}`);
 }
