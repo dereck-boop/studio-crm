@@ -18,6 +18,7 @@ import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
 import { sessionLine } from "@/lib/bookingPrice";
+import { onBookingConfirmed } from "@/lib/bookingConfirmed";
 
 const METHODS: PaymentMethod[] = ["STRIPE", "CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "OTHER"];
 
@@ -144,7 +145,10 @@ export async function recordPayment(fd: FormData) {
     return recalcPaid(tx, inv.id);
   });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "paid", summary: `Recorded ${money(amount)} on ${inv.number}` });
-  if (result.confirmedBookingId) await emailBooking(result.confirmedBookingId, "booking_confirmed", user.id);
+  if (result.confirmedBookingId) {
+    await emailBooking(result.confirmedBookingId, "booking_confirmed", user.id);
+    await onBookingConfirmed(result.confirmedBookingId, user.id);
+  }
   if (fd.get("sendReceipt") !== null) {
     const contact = inv.contactId ? await db.contact.findUnique({ where: { id: inv.contactId } }) : null;
     const r = await sendTemplate({

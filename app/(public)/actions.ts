@@ -85,3 +85,18 @@ export async function payInvoice(fd: FormData) {
   });
   redirect(session.url!);
 }
+
+/** The client signs the studio agreement: the typed name, time and IP are kept with the exact text they saw. */
+export async function signAgreement(fd: FormData) {
+  const token = req(fd, "token");
+  const a = await db.agreement.findUnique({ where: { token }, include: { contact: true } });
+  if (!a || a.signedAt) return;
+  const name = req(fd, "name", "Your name");
+  if (fd.get("agree") === null) throw new Error("Please tick the box to agree.");
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  await db.agreement.update({ where: { id: a.id }, data: { signedAt: new Date(), signedName: name, signedIp: ip } });
+  if (a.contactId) await logActivity({ studioId: a.studioId, entityType: "contact", entityId: a.contactId, action: "signed", summary: `${name} signed the recording agreement` });
+  const admins = await db.user.findMany({ where: { studioId: a.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
+  await db.notification.createMany({ data: admins.map((u) => ({ studioId: a.studioId, userId: u.id, title: `${name} signed the agreement`, href: a.contactId ? `/contacts/${a.contactId}` : "/admin/agreement" })) });
+  revalidatePath(`/sign/${token}`);
+}

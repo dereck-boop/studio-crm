@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime, fmtTime, fullName, money, titleCase, toLocalInput
 import { BOOKING_STATUSES, bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { cancelTerms, clientHistory, historyLine, policyNote, type CancelKind, type CancelOutcome } from "@/lib/cancellations";
 import { CancelBooking } from "@/components/CancelBooking";
+import { AgreementCard } from "@/components/AgreementCard";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
 import { RequestResponse } from "@/components/RequestResponse";
@@ -151,6 +152,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               </div>
             )}
           </Card>
+          {b.contactId && !INACTIVE_BOOKING.includes(b.status) && <AgreementCard contactId={b.contactId} bookingId={b.id} projectId={b.projectId} back={`/bookings/${b.id}`} hasEmail={!!b.contact?.email} />}
           {!INACTIVE_BOOKING.includes(b.status) && (
             <Card title="Billing">
               {b.invoice ? (

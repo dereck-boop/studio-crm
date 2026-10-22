@@ -133,6 +133,13 @@ export const EMAIL_TEMPLATES = {
     subject: "Your page with {{studio_name}}",
     body: "Hi {{client_name}},\n\nHere's your private page with us. It shows your upcoming sessions, invoices and what you've paid, and where your project is at:\n{{client_page}}\n\nBookmark it; it's always up to date.\n\nThank you,\n{{sign_off}}",
   },
+  agreement_sent: {
+    label: "Recording agreement to sign",
+    when: "You send the recording agreement, or a session is confirmed with \"email the agreement\" on in Studio Settings.",
+    vars: ["client_name", "link", "client_page"],
+    subject: "Please sign the {{studio_name}} agreement",
+    body: "Hi {{client_name}},\n\nBefore we get to work, please read and sign the studio agreement here:\n{{link}}\n\nIt covers payments, who owns the recordings, your session files and credits. It takes about two minutes.\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",

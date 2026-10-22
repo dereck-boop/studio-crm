@@ -12,6 +12,7 @@ import { BOOKING_STATUSES, INACTIVE_BOOKING } from "@/lib/status";
 import { cancelTerms, type CancelOutcome } from "@/lib/cancellations";
 import { createInvoice as createInvoiceRecord } from "@/lib/invoices";
 import { appUrl } from "@/lib/stripe";
+import { onBookingConfirmed } from "@/lib/bookingConfirmed";
 import { resolveClient } from "@/lib/contacts";
 import { bookingClient, emailBooking } from "@/lib/bookingEmails";
 import { sendEmail } from "@/lib/email";
@@ -71,6 +72,7 @@ export async function createBooking(_: BookingResult, fd: FormData): Promise<Boo
     ),
   );
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: created[0]!.id, action: "created", summary: `Booked “${data.title}”${created.length > 1 ? ` (${created.length} sessions)` : ""}` });
+  if (data.status === "CONFIRMED") await onBookingConfirmed(created[0]!.id, user.id);
   redirect(`/bookings/${created[0]!.id}`);
 }
 
@@ -92,6 +94,7 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   // Saving the form sets the hours on a day-only online request.
   await db.booking.update({ where: { id }, data: { ...data, timeTbd: false, ...(rescheduled ? { rescheduleCount: { increment: 1 } } : {}) } });
   revalidatePath(`/bookings/${id}`);
+  if (data.status === "CONFIRMED" && before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);
   if (moved && data.status === "CONFIRMED" && fd.get("notifyClient") === "on") {
     const r = await emailBooking(id, "booking_changed", user.id);
     return { notice: r.sent ? "Saved, and the client was emailed the new time." : `Saved. Email not sent: ${r.error}` };
@@ -109,6 +112,7 @@ export async function setBookingStatus(fd: FormData) {
   if (status === "CONFIRMED" && before.timeTbd) throw new Error("Set the session hours (Edit booking) before confirming");
   await db.booking.update({ where: { id }, data: { status } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `Booking ${status.toLowerCase()}` });
+  if (status === "CONFIRMED" && before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);
   revalidatePath(`/bookings/${id}`);
   revalidatePath("/bookings");
   const key = status === "CONFIRMED" ? "booking_confirmed" : status === "CANCELLED" ? "booking_cancelled" : null;
@@ -134,6 +138,7 @@ export async function respondToRequest(fd: FormData) {
   if (!b) throw new Error("Booking not found");
   if (status === "CONFIRMED" && b.timeTbd) throw new Error("Set the session hours (Edit booking) before confirming");
   await db.booking.update({ where: { id }, data: { status } });
+  if (status === "CONFIRMED") await onBookingConfirmed(id, user.id);
   const verb = decision === "decline" ? "Declined" : decision === "confirm" ? "Confirmed" : "Accepted as a hold";
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "booking", entityId: id, action: "status_changed", summary: `${verb}: booking request` });
   revalidatePath(`/bookings/${id}`);
@@ -154,6 +159,7 @@ export async function markDepositPaid(fd: FormData) {
   if (!before) throw new Error("Booking not found");
   await db.booking.update({ where: { id }, data: { depositPaidAt: new Date(), status: "CONFIRMED" } });
   revalidatePath(`/bookings/${id}`);
+  if (before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);
   if (before.status !== "CONFIRMED" && before.startsAt > new Date()) {
     const r = await emailBooking(id, "booking_confirmed", user.id);
     redirect(`/bookings/${id}${emailFlash(r, before.contact?.email ?? before.requestEmail)}`);

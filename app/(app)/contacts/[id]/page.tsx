@@ -11,6 +11,7 @@ import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { nameDistance } from "@/lib/mergeContacts";
 import { clientPageUrl } from "@/lib/clientPage";
 import { CopyLink } from "@/components/CopyLink";
+import { AgreementCard } from "@/components/AgreementCard";
 import { clientHistory, historyLine } from "@/lib/cancellations";
 import { addContactToArtist, deleteContact, emailClientPage, mergeContact, removeContactFromArtist, resetClientPage, updateContact } from "../actions";
 
@@ -108,6 +109,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
         </div>
         <div className="space-y-6">
           <TasksPanel parent={{ contactId: id }} path={path} studioId={user.studioId} />
+          <AgreementCard contactId={id} back={path} hasEmail={!!contact.email} />
           <Card title="Bands & artists">
             <ul className="mb-3 divide-y divide-gray-100">
               {contact.artists.length === 0 && <li className="pb-2 text-sm text-gray-500">Not linked to any band or artist yet.</li>}
