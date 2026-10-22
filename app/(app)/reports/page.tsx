@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { fmtDate, format, fullName, money, titleCase } from "@/lib/format";
 import { AGING_BUCKETS, openInvoices, paymentsInYear } from "@/lib/reports";
 import { Card, PageHeader } from "@/components/ui";
+import { MoneyOutlook } from "@/components/MoneyOutlook";
+import { moneyOutlook } from "@/lib/outlook";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -12,10 +14,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const thisYear = Number(format(new Date(), "yyyy"));
   const year = Number((await searchParams).year) || thisYear;
-  const [open, payments, first] = await Promise.all([
+  const [open, payments, first, outlook] = await Promise.all([
     openInvoices(user.studioId),
     paymentsInYear(user.studioId, year),
     db.payment.findFirst({ where: { studioId: user.studioId }, orderBy: { receivedAt: "asc" }, select: { receivedAt: true } }),
+    moneyOutlook(user.studioId),
   ]);
   const firstYear = first ? Math.min(Number(format(first.receivedAt, "yyyy")), thisYear) : thisYear;
   const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i);
@@ -52,6 +55,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         }
       />
       <div className="space-y-6">
+        <div id="outlook" className="scroll-mt-6"><MoneyOutlook outlook={outlook} /></div>
         <Card title={`Who owes what · ${money(owed)} open`}>
           <div className="mb-4 grid gap-3 sm:grid-cols-5">
             {buckets.map((b, n) => (
