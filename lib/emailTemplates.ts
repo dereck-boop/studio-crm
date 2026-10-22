@@ -182,6 +182,13 @@ export const EMAIL_TEMPLATES = {
     subject: "Your session files for {{project}}",
     body: "Hi {{client_name}},\n\nA heads-up: I keep the raw session files for {{project}} until {{keep_until}}, then clear them to make room.\n\nIf you'd like a copy (stems or the full session), just reply before then and I'll send it over.\n\nThank you,\n{{sign_off}}",
   },
+  gift_card: {
+    label: "Gift card",
+    when: "You click \"Email the gift card\" on a gift card or package.",
+    vars: ["client_name", "from", "amount", "code", "link", "booking_link"],
+    subject: "You've got a gift from {{studio_name}}",
+    body: "Hi {{client_name}},\n\n{{from}} got you {{amount}} at {{studio_name}}. Your code is {{code}}.\n\nHere's your gift card (you can print it):\n{{link}}\n\nWhen you're ready, request a day here and mention your code:\n{{booking_link}}\n\nThank you,\n{{sign_off}}",
+  },
   lead_received: {
     label: "Web form auto-reply",
     when: "Someone submits one of your web forms.",

@@ -18,6 +18,7 @@ import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
 import { sessionLine } from "@/lib/bookingPrice";
+import { packageLine, redeemGiftCard, releaseRemovedGiftCards } from "@/lib/packages";
 import { onBookingConfirmed } from "@/lib/bookingConfirmed";
 
 const METHODS: PaymentMethod[] = ["STRIPE", "CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "OTHER"];
@@ -61,6 +62,7 @@ export async function updateInvoice(fd: FormData) {
     await tx.invoice.update({ where: { id: inv.id }, data: { ...data, items: { create: items.map((it, i) => ({ ...it, sortOrder: i })) } } });
     await recalcTotal(tx, inv.id);
     await releaseRemovedCredits(tx, inv.id);
+    await releaseRemovedGiftCards(tx, inv.id);
   });
   revalidatePath(`/invoices/${inv.id}`);
 }
@@ -93,14 +95,25 @@ export async function markSent(fd: FormData) {
 export async function voidInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
-  // A voided bill frees what it billed: credited deposits, sessions and timed work can go on a new one.
-  await db.$transaction([
-    db.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } }),
-    db.invoice.updateMany({ where: { depositAppliedToId: inv.id }, data: { depositAppliedToId: null } }),
-    db.booking.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } }),
-    db.timeEntry.updateMany({ where: { invoiceItem: { invoiceId: inv.id } }, data: { invoiceItemId: null } }),
-  ]);
+  // A voided bill frees what it billed: credited deposits, sessions, timed work and gift card balances.
+  await db.$transaction(async (tx) => {
+    await tx.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } });
+    await tx.invoice.updateMany({ where: { depositAppliedToId: inv.id }, data: { depositAppliedToId: null } });
+    await tx.booking.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } });
+    await tx.timeEntry.updateMany({ where: { invoiceItem: { invoiceId: inv.id } }, data: { invoiceItemId: null } });
+    await releaseRemovedGiftCards(tx, inv.id, true);
+  });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "voided", summary: `Voided invoice ${inv.number}` });
+  revalidatePath(`/invoices/${inv.id}`);
+}
+
+/** Takes a gift card's balance off what's owed on this invoice. */
+export async function applyGiftCard(fd: FormData) {
+  const user = await requireUser();
+  const inv = await own(user.studioId, req(fd, "id"));
+  if (inv.status === "VOID" || inv.status === "PAID") throw new Error("Nothing to pay on this invoice");
+  const { amount, card } = await redeemGiftCard(user.studioId, inv.id, req(fd, "code", "Gift card code"));
+  await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "updated", summary: `Applied ${money(amount)} from gift card ${card.code} on ${inv.number}` });
   revalidatePath(`/invoices/${inv.id}`);
 }
 
@@ -240,18 +253,26 @@ export async function createDepositInvoice(fd: FormData) {
  */
 export async function invoiceBooking(fd: FormData) {
   const user = await requireUser();
-  const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true } });
+  const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true, creditUses: { include: { credit: true } } } });
   if (!b) throw new Error("Booking not found");
   if (b.invoiceId) redirect(`/invoices/${b.invoiceId}`);
   const label = `${b.title}: ${b.room.name}, ${fmtDate(b.startsAt)}${b.timeTbd ? "" : `, ${fmtTime(b.startsAt)} to ${fmtTime(b.endsAt)}`}`;
-  const { quantity, unitPrice, taxable } = sessionLine(b);
+  const { quantity, unitPrice, taxable, total } = sessionLine(b);
   const item = { quantity, unitPrice };
+  // Prepaid package days used on this session come off as a credit, never more than the session costs.
+  let prepaid = 0;
+  const packageItems = b.creditUses.filter((u) => u.credit.kind === "PACKAGE").flatMap((u) => {
+    const value = Math.min(total - prepaid, u.amount * (u.credit.dayValue ?? total));
+    if (value <= 0) return [];
+    prepaid += value;
+    return [{ description: `${packageLine(u.credit.code)}: ${u.amount} day${u.amount === 1 ? "" : "s"}`, quantity: 1, unitPrice: -value, taxable }];
+  });
   const contactId = await bookingContact(user.studioId, b);
   const studio = user.studio;
   const inv = await create(
     user.studioId,
     { contactId, projectId: b.projectId, dueDate: new Date(Date.now() + 14 * 864e5), taxRate: Number(studio.defaultTaxRate), terms: studio.invoiceTerms, applyDeposits: { bookingIds: [b.id] } },
-    [{ description: label, ...item, taxable }],
+    [{ description: label, ...item, taxable }, ...packageItems],
   );
   await db.booking.update({ where: { id: b.id }, data: { invoiceId: inv.id, contactId } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "invoice", entityId: inv.id, action: "created", summary: `Invoiced session “${b.title}” on ${inv.number}` });

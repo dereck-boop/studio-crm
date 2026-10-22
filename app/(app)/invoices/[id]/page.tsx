@@ -14,7 +14,8 @@ import { CopyLink } from "@/components/CopyLink";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
-import { applyDeposits, deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, setInvoiceDeposit, setReminders, updateInvoice, voidInvoice } from "../actions";
+import { balanceLabel, expired, remaining } from "@/lib/packages";
+import { applyDeposits, applyGiftCard, deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, setInvoiceDeposit, setReminders, updateInvoice, voidInvoice } from "../actions";
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
@@ -25,10 +26,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     include: { contact: true, project: true, quote: true, depositBooking: true, depositCredits: true, depositAppliedTo: true, items: { orderBy: { sortOrder: "asc" } }, payments: { orderBy: { receivedAt: "desc" } }, views: { orderBy: { viewedAt: "desc" } }, studio: true },
   });
   if (!inv) notFound();
-  const [opts, deposits] = await Promise.all([
+  const [opts, deposits, cards] = await Promise.all([
     financeOptions(user.studioId),
     inv.isDeposit || inv.status === "VOID" ? [] : unappliedDeposits(user.studioId, { contactId: inv.contactId, projectId: inv.projectId, excludeId: inv.id }),
+    inv.contact
+      ? db.credit.findMany({ where: { studioId: user.studioId, kind: "GIFT", OR: [{ contactId: inv.contact.id }, ...(inv.contact.email ? [{ recipientEmail: inv.contact.email.toLowerCase() }] : [])] }, include: { uses: true } })
+      : [],
   ]);
+  const giftCards = cards.filter((g) => remaining(g) > 0 && !expired(g));
   const due = balance(inv);
   const reminder = nextReminder(inv, inv.studio);
   const now = dueNow(inv);
@@ -133,6 +138,18 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 </p>
                 <button className="btn-primary btn-sm">Take {deposits.length === 1 ? "it" : "them"} off this invoice</button>
               </form>
+            </Card>
+          )}
+          {!inv.isDeposit && !["VOID", "PAID"].includes(inv.status) && due > 0 && (
+            <Card title="Gift card">
+              <form action={applyGiftCard} className="flex flex-wrap items-end gap-2 text-sm">
+                {hidden}
+                <label className="flex-1"><span className="label">Code</span><input name="code" required list="client-gift-cards" placeholder="e.g. QU-7K3F9P" className="input font-mono uppercase" /></label>
+                <button className="btn-secondary">Apply gift card</button>
+                <datalist id="client-gift-cards">{giftCards.map((g) => <option key={g.id} value={g.code}>{balanceLabel(g)}</option>)}</datalist>
+              </form>
+              {giftCards.length > 0 && <p className="mt-2 text-xs text-gray-600">This client has {giftCards.map((g) => `${g.code} (${balanceLabel(g)})`).join(", ")}.</p>}
+              <p className="mt-2 text-xs text-gray-500">Takes the card&apos;s balance (up to what&apos;s owed) off as a line. Delete the line to give it back.</p>
             </Card>
           )}
           {inv.depositAppliedTo && (

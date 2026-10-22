@@ -19,6 +19,8 @@ import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { deleteBooking, markDepositPaid, sendIntakeNow, setBookingStatus, updateBooking } from "../actions";
 import { INTAKE_QUESTIONS, type IntakeAnswers } from "@/lib/intake";
 import { Linkify } from "@/components/Linkify";
+import { activePackages, balanceLabel } from "@/lib/packages";
+import { undoUse, usePackageDay } from "../../packages/actions";
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
   const user = await requireUser();
@@ -26,13 +28,15 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const flash = await searchParams;
   const b = await db.booking.findFirst({
     where: { id, studioId: user.studioId },
-    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, feeInvoice: true, _count: { select: { timeEntries: true } } },
+    include: { room: true, type: true, contact: true, project: true, engineer: true, service: true, depositInvoice: true, invoice: true, feeInvoice: true, creditUses: { include: { credit: true } }, _count: { select: { timeEntries: true } } },
   });
   if (!b) notFound();
   const active = !INACTIVE_BOOKING.includes(b.status) && b.status !== "COMPLETED";
   const cancel = active && b.status !== "REQUESTED" ? await cancelProps(b, user.studio) : null;
   const history = await clientHistory(b.contactId, user.studio.lateCancelHours);
   const opts = await bookingOptions(user.studioId);
+  const packageDays = b.creditUses.filter((u) => u.credit.kind === "PACKAGE");
+  const packages = !b.invoice && packageDays.length === 0 ? await activePackages(b.contactId) : [];
   const seriesCount = b.seriesId ? await db.booking.count({ where: { seriesId: b.seriesId } }) : 0;
   const reply = b.status === "REQUESTED" ? await requestReply(b) : null;
   const centsStr = (c: number | null) => (c != null ? String(c / 100) : "");
@@ -179,11 +183,26 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               {b.invoice ? (
                 <p className="text-sm">Billed on <Link href={`/invoices/${b.invoice.id}`} className="link">invoice {b.invoice.number}</Link> ({money(b.invoice.total)}, {titleCase(b.invoice.status).toLowerCase()}).</p>
               ) : (
+                <>
+                {packageDays.map((u) => (
+                  <div key={u.id} className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                    <span>Prepaid: {u.amount} day from <Link href={`/packages/${u.credit.id}`} className="link">{u.credit.title}</Link> ({u.credit.code}). The invoice takes it off.</span>
+                    <form action={undoUse}><input type="hidden" name="useId" value={u.id} /><input type="hidden" name="back" value={`/bookings/${id}`} /><button className="text-xs link">Undo</button></form>
+                  </div>
+                ))}
+                {packages.map((p) => (
+                  <form key={p.id} action={usePackageDay} className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm">
+                    <input type="hidden" name="bookingId" value={id} /><input type="hidden" name="creditId" value={p.id} />
+                    <span>{fullName(b.contact!)} has a package: <strong>{p.title}</strong>, {balanceLabel(p)}.</span>
+                    <button className="btn-secondary btn-sm">Use a package day</button>
+                  </form>
+                ))}
                 <form action={invoiceBooking} className="space-y-2 text-sm">
                   <input type="hidden" name="bookingId" value={id} />
                   <p className="text-gray-600">Makes a draft invoice for this session{b.rate != null ? ` at ${money(b.rate)}` : " priced from the package or studio rate"}{b.depositPaidAt && b.depositInvoice ? ", with the paid deposit taken off" : ""}. You can edit it before sending.</p>
                   <button className="btn-primary btn-sm">Create invoice for this session</button>
                 </form>
+                </>
               )}
             </Card>
           )}
