@@ -61,6 +61,24 @@ model Studio {
   googleEmail          String?
   googleSyncedAt       DateTime?
   stripeAccountId      String?
+  // Growth: content, social, audience
+  brandVoice           String? // how the studio talks and who it's for, used when AI drafts posts
+  contentPillars       String[] // the 3 to 5 themes posts rotate through
+  contentTargets       Json? // posts per week by platform, e.g. { "Instagram": 2, "TikTok": 1 }
+  goals                Json? // monthly targets: { revenue (cents), bookedDays, posts, newClients, followers }
+  weeklySummary        Boolean   @default(true) // Monday email: money in, bookings, content and what converted
+  lastWeeklySummaryAt  DateTime?
+  referralReward       Int       @default(0) // cents of gift-card credit for a client whose referral pays; 0 = off
+  bioIntro             String? // line under the logo on the link-in-bio page
+  portfolioIntro       String? // line at the top of the public Work page
+  beatStoreIntro       String? // line at the top of the public beat store
+  instagramToken       String? // sealed long-lived Instagram API token
+  instagramUserId      String?
+  instagramUsername    String?
+  instagramTokenAt     DateTime? // when the token was last refreshed (they last 60 days)
+  youtubeRefreshToken  String? // sealed
+  youtubeChannelId     String?
+  youtubeChannelTitle  String?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -96,6 +114,20 @@ model Studio {
   deadlines      Deadline[]
   agreements     Agreement[]
   credits        Credit[]
+  contentPosts   ContentPost[]
+  followerCounts FollowerCount[]
+  peers          PeerAccount[]
+  trackedLinks   TrackedLink[]
+  portfolio      PortfolioItem[]
+  testimonials   Testimonial[]
+  campaigns      Campaign[]
+  releases       Release[]
+  incomeSources  IncomeSource[]
+  income         IncomeEntry[]
+  beats          Beat[]
+  licenseTiers   LicenseTier[]
+  beatSales      BeatSale[]
+  syncPitches    SyncPitch[]
 }
 
 enum Role {
@@ -162,9 +194,9 @@ model Company {
 }
 
 model Contact {
-  id               String    @id @default(cuid())
+  id               String       @id @default(cuid())
   studioId         String
-  studio           Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  studio           Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
   firstName        String
   lastName         String?
   email            String?
@@ -172,28 +204,44 @@ model Contact {
   role             String? // artist, producer, manager, A&R…
   title            String? // job title at their company
   companyId        String?
-  company          Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  company          Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
   stripeCustomerId String?
-  portalToken      String?   @unique // client portal access (file delivery/review)
+  portalToken      String?      @unique // client portal access (file delivery/review)
   notes            String?
   tags             String[]
   source           String? // how they found the studio: Instagram, referral, website…
   w9ReceivedAt     DateTime? // for people the studio pays (session players, engineers)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  networkRole      String? // in the network directory: session player, mastering engineer, designer, curator…
+  rate             String? // what they charge, as free text ("$150/song")
+  referralCode     String?      @unique // personal referral link /r/<code>
+  referredById     String? // the client who referred them
+  referredBy       Contact?     @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referralRewardAt DateTime? // the referrer was credited for this client
+  unsubscribedAt   DateTime? // opted out of newsletters (never of invoices or booking emails)
+  firstLinkId      String? // the tracked link that first brought them in
+  firstLink        TrackedLink? @relation(fields: [firstLinkId], references: [id], onDelete: SetNull)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
-  expenses   Expense[]
-  agreements Agreement[]
-  credits    Credit[]
-  artists    ArtistMember[]
-  leads      Lead[]
-  bookings   Booking[]
-  projects   Project[]           @relation("ProjectClient")
-  quotes     Quote[]
-  invoices   Invoice[]
-  checkouts  EquipmentCheckout[]
-  noteLog    Note[]
-  tasks      Task[]
+  expenses      Expense[]
+  agreements    Agreement[]
+  credits       Credit[]
+  referrals     Contact[]           @relation("Referrals")
+  contentPosts  ContentPost[]
+  testimonials  Testimonial[]
+  releases      Release[]
+  beatSales     BeatSale[]
+  syncPitches   SyncPitch[]
+  campaignSends CampaignRecipient[]
+  artists       ArtistMember[]
+  leads         Lead[]
+  bookings      Booking[]
+  projects      Project[]           @relation("ProjectClient")
+  quotes        Quote[]
+  invoices      Invoice[]
+  checkouts     EquipmentCheckout[]
+  noteLog       Note[]
+  tasks         Task[]
 
   @@index([studioId, lastName])
   @@index([studioId, email])
@@ -211,11 +259,13 @@ model Artist {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members   ArtistMember[]
-  projects  Project[]
-  leads     Lead[]
-  noteLog   Note[]
-  timeTasks TimeTask[]
+  members      ArtistMember[]
+  projects     Project[]
+  leads        Lead[]
+  noteLog      Note[]
+  timeTasks    TimeTask[]
+  contentPosts ContentPost[]
+  releases     Release[]
 
   @@index([studioId, name])
 }
@@ -240,37 +290,42 @@ enum LeadStatus {
 }
 
 model Lead {
-  id          String     @id @default(cuid())
+  id          String       @id @default(cuid())
   studioId    String
-  studio      Studio     @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  studio      Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
   title       String
-  status      LeadStatus @default(NEW)
+  status      LeadStatus   @default(NEW)
   source      String? // web form, referral, instagram…
   contactId   String?
-  contact     Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
   // Raw details as submitted, before a contact exists
   name        String?
   email       String?
   phone       String?
   artistId    String? // band / group the lead is for
   artistName  String? // band / artist name as submitted, before it's in Artists
-  artist      Artist?    @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  artist      Artist?      @relation(fields: [artistId], references: [id], onDelete: SetNull)
   projectType String? // Single, EP, Album, Podcast…
   serviceType String?
   budget      Int? // cents
   desiredDate DateTime?
   message     String?
   formId      String?
-  form        LeadForm?  @relation(fields: [formId], references: [id], onDelete: SetNull)
+  form        LeadForm?    @relation(fields: [formId], references: [id], onDelete: SetNull)
   formData    Json?
+  linkId      String? // tracked link they came through
+  link        TrackedLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  postId      String? // the post a DM was about
+  post        ContentPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  handle      String? // social handle, for DM leads
   ownerId     String?
-  owner       User?      @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  owner       User?        @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   lostReason  String?
   convertedAt DateTime?
-  projectId   String?    @unique
-  project     Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  projectId   String?      @unique
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   noteLog Note[]
   tasks   Task[]
@@ -417,6 +472,9 @@ model Booking {
   intakeAnsweredAt  DateTime?
   intakeAnswers     Json? // { [questionKey]: answer }
   googleEventId     String?
+  linkId            String? // tracked link the request came through
+  link              TrackedLink?           @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  referralCode      String? // a client's referral code the request came with
   agreements        Agreement[]
   creditUses        CreditUse[]
 
@@ -491,24 +549,30 @@ model Project {
   archiveLocation String? // drive / folder where the session files live
   archivedAt      DateTime?
   keepFilesUntil  DateTime?
+  feedbackToken   String?       @unique // the client's "say a few words" page
   archiveNoticeAt DateTime? // studio was reminded the keep-until date is close
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  expenses    Expense[]
-  agreements  Agreement[]
-  lead        Lead?
-  milestones  Milestone[]
-  tasks       Task[]
-  bookings    Booking[]
-  quotes      Quote[]
-  invoices    Invoice[]
-  timeEntries TimeEntry[]
-  files       FileAsset[]
-  deliveries  Delivery[]
-  tracks      Track[]
-  noteLog     Note[]
-  events      Event[]
+  expenses     Expense[]
+  agreements   Agreement[]
+  lead         Lead?
+  milestones   Milestone[]
+  tasks        Task[]
+  bookings     Booking[]
+  quotes       Quote[]
+  invoices     Invoice[]
+  timeEntries  TimeEntry[]
+  files        FileAsset[]
+  deliveries   Delivery[]
+  tracks       Track[]
+  noteLog      Note[]
+  events       Event[]
+  contentPosts ContentPost[]
+  portfolio    PortfolioItem[]
+  testimonials Testimonial[]
+  releases     Release[]
+  income       IncomeEntry[]
 
   @@index([studioId, status])
 }
@@ -545,10 +609,12 @@ model Track {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  files    FileAsset[]
-  bookings BookingTrack[]
-  credits  TrackCredit[]
-  splits   TrackSplit[]
+  files     FileAsset[]
+  bookings  BookingTrack[]
+  credits   TrackCredit[]
+  splits    TrackSplit[]
+  posts     ContentPost[]
+  portfolio PortfolioItem[]
 }
 
 // Who did what on a song (recording engineer, mixer, bass…), for liner notes and release metadata
@@ -884,6 +950,7 @@ model Invoice {
   feeBookings    Booking[]     @relation("BookingFee")
   creditSale     Credit?       @relation("CreditSale")
   creditUses     CreditUse[]
+  beatSale       BeatSale?
 
   @@unique([studioId, number])
   @@index([studioId, status])
@@ -1233,4 +1300,382 @@ model CreditUse {
   createdAt DateTime @default(now())
 
   @@index([creditId])
+}
+
+// ---------------------------------------------------------------------------
+// Growth: content and social, tracked links, portfolio, newsletter, releases,
+// royalties, beat store and sync pitching
+// ---------------------------------------------------------------------------
+
+model ContentPost {
+  id             String       @id @default(cuid())
+  studioId       String
+  studio         Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title          String
+  pillar         String?
+  format         String? // Reel, Carousel, Photo, Short, TikTok, Story, Video, Substack post
+  platforms      String[]
+  status         String       @default("IDEA") // IDEA, DRAFTING, READY, SCHEDULED, POSTED
+  scheduledAt    DateTime?
+  postedAt       DateTime?
+  hook           String?
+  caption        String?
+  hashtags       String?
+  script         String?
+  notes          String?
+  mediaUrl       String? // public link to the video or image (needed to post to Instagram from here)
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  artistId       String?
+  artist         Artist?      @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  trackId        String?
+  track          Track?       @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  releaseId      String?
+  release        Release?     @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  artistOk       Boolean      @default(false) // the artist agreed to be featured
+  linkId         String?      @unique // the post's own tracked link
+  link           TrackedLink? @relation("PostLink", fields: [linkId], references: [id], onDelete: SetNull)
+  postUrls       Json? // { "Instagram": "https://instagram.com/p/…" }
+  igMediaId      String?
+  ytVideoId      String?
+  schedulerId    String? // id at the posting service (Ayrshare)
+  publishError   String?
+  remindedAt     DateTime?
+  statsUpdatedAt DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  stats PostStat[]
+  leads Lead[]
+
+  @@index([studioId, status])
+  @@index([studioId, scheduledAt])
+}
+
+model PostStat {
+  id         String      @id @default(cuid())
+  postId     String
+  post       ContentPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform   String
+  capturedAt DateTime    @default(now())
+  views      Int?
+  reach      Int?
+  likes      Int?
+  comments   Int?
+  saves      Int?
+  shares     Int?
+  source     String      @default("manual") // manual, instagram, youtube
+
+  @@index([postId, platform, capturedAt])
+}
+
+/// Follower counts over time, for the studio's own accounts (peerId null) and for peers being watched.
+model FollowerCount {
+  id       String       @id @default(cuid())
+  studioId String
+  studio   Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  peerId   String?
+  peer     PeerAccount? @relation(fields: [peerId], references: [id], onDelete: Cascade)
+  platform String
+  date     DateTime
+  count    Int
+  source   String       @default("manual")
+
+  @@index([studioId, platform, date])
+  @@index([peerId, date])
+}
+
+/// Other studios, producers and engineers whose accounts are worth learning from.
+model PeerAccount {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  platform  String
+  handle    String
+  url       String?
+  notes     String? // what works for them: formats, hooks, posting times
+  createdAt DateTime @default(now())
+
+  counts FollowerCount[]
+}
+
+/// A short link (/go/<slug>) that counts clicks and credits the bookings, leads and money it brings in.
+model TrackedLink {
+  id          String   @id @default(cuid())
+  studioId    String
+  studio      Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  slug        String   @unique
+  label       String
+  destination String // a full URL, or a path on this site such as /book/quiethouse-recording
+  platform    String? // where the link is shared: Instagram, TikTok, YouTube, Email…
+  inBio       Boolean  @default(false) // a button on the link-in-bio page
+  bioOrder    Int      @default(0)
+  clicks      Int      @default(0)
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  clickLog LinkClick[]
+  bookings Booking[]
+  leads    Lead[]
+  contacts Contact[]
+  post     ContentPost? @relation("PostLink")
+
+  @@index([studioId, archived])
+}
+
+model LinkClick {
+  id       String      @id @default(cuid())
+  linkId   String
+  link     TrackedLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  at       DateTime    @default(now())
+  referrer String?
+
+  @@index([linkId, at])
+}
+
+/// A credit on the public Work page.
+model PortfolioItem {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title     String
+  artist    String
+  role      String? // Recorded, Mixed, Mastered, Produced
+  year      Int?
+  coverUrl  String?
+  listenUrl String?
+  quote     String?
+  quoteBy   String?
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  trackId   String?
+  track     Track?   @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  published Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([studioId, sortOrder])
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name      String
+  body      String
+  canShare  Boolean  @default(true) // the client said it can be shared publicly
+  approved  Boolean  @default(false) // the studio chose to show it
+  createdAt DateTime @default(now())
+
+  @@index([studioId, createdAt])
+}
+
+model Campaign {
+  id        String    @id @default(cuid())
+  studioId  String
+  studio    Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  subject   String
+  body      String
+  audience  String    @default("clients") // see AUDIENCES in lib/newsletter.ts
+  tag       String? // for the "tag" audience
+  status    String    @default("DRAFT") // DRAFT, SENT
+  sentAt    DateTime?
+  sentCount Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  recipients CampaignRecipient[]
+
+  @@index([studioId, createdAt])
+}
+
+model CampaignRecipient {
+  id         String    @id @default(cuid())
+  campaignId String
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId  String?
+  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  email      String
+  sentAt     DateTime?
+  error      String?
+
+  @@index([campaignId])
+}
+
+model Release {
+  id           String   @id @default(cuid())
+  studioId     String
+  studio       Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title        String
+  type         String   @default("Single") // Single, EP, Album
+  own          Boolean  @default(false) // the studio's own release, not a client's
+  artistId     String?
+  artist       Artist?  @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  contactId    String?
+  contact      Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  releaseDate  DateTime
+  distributor  String?
+  upc          String?
+  isrc         String?
+  presaveUrl   String?
+  smartLinkUrl String?
+  eventId      String? // the Release event on the calendar
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  steps  ReleaseStep[]
+  posts  ContentPost[]
+  income IncomeEntry[]
+
+  @@index([studioId, releaseDate])
+}
+
+model ReleaseStep {
+  id        String    @id @default(cuid())
+  releaseId String
+  release   Release   @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  title     String
+  dueDate   DateTime
+  doneAt    DateTime?
+  sortOrder Int       @default(0)
+
+  @@index([releaseId, sortOrder])
+}
+
+/// Somewhere money arrives from outside invoices: a PRO, SoundExchange, a distributor, a label paying points.
+model IncomeSource {
+  id                String   @id @default(cuid())
+  studioId          String
+  studio            Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name              String
+  kind              String // see INCOME_KINDS in lib/royalties.ts
+  expectEveryMonths Int? // usual gap between payouts; flagged when one is late
+  notes             String? // e.g. "3 points on Song X, paid after recoup"
+  createdAt         DateTime @default(now())
+
+  entries IncomeEntry[]
+}
+
+model IncomeEntry {
+  id          String        @id @default(cuid())
+  studioId    String
+  studio      Studio        @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  sourceId    String?
+  source      IncomeSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  kind        String
+  date        DateTime
+  amount      Int // cents
+  period      String? // "Q2 2026"
+  songTitle   String?
+  releaseId   String?
+  release     Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  beatId      String?
+  beat        Beat?         @relation(fields: [beatId], references: [id], onDelete: SetNull)
+  syncPitchId String?       @unique
+  syncPitch   SyncPitch?    @relation(fields: [syncPitchId], references: [id], onDelete: SetNull)
+  notes       String?
+  createdAt   DateTime      @default(now())
+
+  @@index([studioId, date])
+}
+
+model Beat {
+  id          String    @id @default(cuid())
+  studioId    String
+  studio      Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title       String
+  bpm         Int?
+  key         String?
+  genre       String?
+  moods       String[]
+  previewUrl  String? // public audio (tagged MP3) played on the store
+  artworkUrl  String?
+  mp3Url      String? // private delivery links, sent only after payment
+  wavUrl      String?
+  stemsUrl    String?
+  published   Boolean   @default(false) // shown on the beat store
+  syncReady   Boolean   @default(false) // cleared for TV/film: no samples, one-stop
+  exclusiveAt DateTime? // sold exclusively: off the store
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sales   BeatSale[]
+  pitches SyncPitch[]
+  income  IncomeEntry[]
+
+  @@index([studioId, published])
+}
+
+model LicenseTier {
+  id        String   @id @default(cuid())
+  studioId  String
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name      String
+  price     Int // cents
+  files     String[] // mp3, wav, stems
+  terms     String // license text; {{beat}}, {{buyer}}, {{artist}}, {{date}}, {{studio_name}} are filled in
+  exclusive Boolean  @default(false)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+
+  sales BeatSale[]
+}
+
+model BeatSale {
+  id          String      @id @default(cuid())
+  studioId    String
+  studio      Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  beatId      String
+  beat        Beat        @relation(fields: [beatId], references: [id], onDelete: Cascade)
+  tierId      String
+  tier        LicenseTier @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  contactId   String?
+  contact     Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  invoiceId   String      @unique
+  invoice     Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  buyerName   String
+  buyerEmail  String
+  artistName  String?
+  licenseText String // the license as agreed, kept even if the tier's terms change later
+  token       String      @unique // the buyer's license and download page
+  deliveredAt DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@index([studioId, createdAt])
+}
+
+model SyncPitch {
+  id         String    @id @default(cuid())
+  studioId   String
+  studio     Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  beatId     String?
+  beat       Beat?     @relation(fields: [beatId], references: [id], onDelete: SetNull)
+  songTitle  String? // a song that isn't in the beat catalog
+  target     String // music supervisor, library or agency
+  outlet     String? // the show, film, brand or brief
+  contactId  String?
+  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  pitchedAt  DateTime
+  status     String    @default("Pitched") // Pitched, Shortlisted, Placed, Passed
+  fee        Int? // cents
+  followUpAt DateTime?
+  notes      String?
+  createdAt  DateTime  @default(now())
+
+  income IncomeEntry?
+
+  @@index([studioId, pitchedAt])
 }

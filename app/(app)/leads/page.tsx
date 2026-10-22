@@ -25,6 +25,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         actions={
           <>
             <Link href={board ? "/leads?view=list" : "/leads"} className="btn-secondary">{board ? "List view" : "Board view"}</Link>
+            <Link href="/leads/dm" className="btn-secondary">Log a DM</Link>
             <Link href="/leads/new" className="btn-primary">New lead</Link>
           </>
         }

@@ -12,6 +12,8 @@ import { RevenueChart, type RevenuePoint } from "@/components/RevenueChart";
 import { winBackList } from "@/lib/followUps";
 import { Badge, Card } from "@/components/ui";
 import { postMessage } from "./actions";
+import { monthProgress } from "@/lib/goals";
+import { GoalBars } from "@/components/GoalBars";
 
 const RANGES = { week: "This week", month: "This month", year: "This year" } as const;
 type Range = keyof typeof RANGES;
@@ -50,10 +52,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     eventsBetween(sid, todayStart, addDays(todayStart, 21)),
   ]);
 
-  const [deadlines, winBack, outlook] = await Promise.all([
+  const [deadlines, winBack, outlook, goals] = await Promise.all([
     db.deadline.findMany({ where: { studioId: sid, dueDate: { lt: addDays(todayStart, 30) } }, orderBy: { dueDate: "asc" }, take: 5 }),
     winBackList(sid, 6),
     moneyOutlook(sid),
+    monthProgress(user.studio),
   ]);
 
   const months: RevenuePoint[] = Array.from({ length: 12 }, (_, m) => ({ month: format(new Date(Date.UTC(year, m, 15)), "MMM"), payments: 0, invoices: 0, quotes: 0 }));
@@ -130,6 +133,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </Card>
 
       <div className="mb-6"><MoneyOutlook outlook={outlook} compact /></div>
+
+      {goals.rows.length > 0 && (
+        <Card className="mb-6" title={`${format(now, "MMMM")} goals`} actions={<Link href="/goals" className="text-sm link">Goals →</Link>}>
+          <GoalBars rows={goals.rows} elapsed={goals.elapsed} />
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Today's bookings" actions={<Link href="/bookings?view=day" className="text-sm link">Calendar →</Link>}>

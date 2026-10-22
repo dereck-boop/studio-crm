@@ -12,6 +12,7 @@ import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { eventColor, eventWhen } from "@/lib/events";
 import { projectCreditsText } from "@/lib/credits";
 import { CopyLink } from "@/components/CopyLink";
+import { startPostFrom } from "../../content/actions";
 import {
   addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
@@ -51,6 +52,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         subtitle={[p.type, p.artist?.name, p.client && fullName(p.client)].filter(Boolean).join(" · ")}
         actions={
           <>
+            <form action={startPostFrom}><input type="hidden" name="projectId" value={id} /><button className="btn-secondary">Make a post</button></form>
             <Link href={`/quotes/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-secondary">New quote</Link>
             <Link href={`/invoices/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-secondary">New invoice</Link>
             <Link href={`/bookings/new?projectId=${id}${p.clientId ? `&contactId=${p.clientId}` : ""}`} className="btn-primary">Book session</Link>
@@ -158,7 +160,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               </ul>
             )}
           </Card>
-          <Card title="Release dates & events" actions={<Link href={`/events?projectId=${id}&kind=Release`} className="text-sm link">+ Add</Link>}>
+          <Card title="Release dates & events" actions={<div className="flex gap-3"><Link href={`/releases?projectId=${id}`} className="text-sm link">Plan a release</Link><Link href={`/events?projectId=${id}&kind=Release`} className="text-sm link">+ Add</Link></div>}>
             {p.events.length === 0 ? <p className="text-sm text-gray-500">No release date or events yet.</p> : (
               <ul className="divide-y divide-gray-100">
                 {p.events.map((e) => (

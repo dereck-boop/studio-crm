@@ -9,6 +9,7 @@ import { fromRows, totals } from "@/lib/money";
 import { clientPageUrl } from "@/lib/clientPage";
 import { appUrl } from "@/lib/stripe";
 import { adminJobs } from "@/lib/adminJobs";
+import { growthJobs } from "@/lib/growthJobs";
 
 /**
  * Daily job (Vercel Cron, see vercel.json): emails clients a reminder for tomorrow's confirmed
@@ -72,8 +73,9 @@ export async function GET(req: Request) {
   const billing = await billingReminders();
   const sessions = await sessionFollowUps(today);
   const admin = await adminJobs(today);
+  const growth = await growthJobs(today);
 
-  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions, ...admin });
+  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions, ...admin, ...growth });
 }
 
 /** Payment reminders (before due, on the due date, then every few days overdue) and quote follow-ups. */

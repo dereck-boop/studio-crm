@@ -8,6 +8,8 @@ import { notifyStudio } from "@/lib/email";
 import { fmtDate, format, parseLocal } from "@/lib/format";
 import { appUrl } from "@/lib/stripe";
 import { REQUEST_SERVICES, socialUrl } from "@/lib/requestServices";
+import { attribution, sourceFrom } from "@/lib/links";
+import { setReferrer } from "@/lib/referrals";
 
 const startOfToday = () => parseLocal(format(new Date(), "yyyy-MM-dd"))!;
 
@@ -51,6 +53,12 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     const social = socialUrl(req(fd, "social", "Instagram / social media link"));
     const notes = req(fd, "notes", "Message");
     const contact = await db.contact.findFirst({ where: { studioId: studio.id, email } });
+    const came = await attribution(fd, studio.id);
+    if (contact) {
+      await db.contact.updateMany({ where: { id: contact.id, firstLinkId: null }, data: { firstLinkId: came.link?.id } });
+      if (!contact.source && sourceFrom(came)) await db.contact.update({ where: { id: contact.id }, data: { source: sourceFrom(came) } });
+      await setReferrer(contact.id, came.referralCode);
+    }
 
     const bookings = await db.$transaction(
       starts.map((startsAt) =>
@@ -73,6 +81,8 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
             requestService: service,
             requestNotes: notes,
             timeTbd: true,
+            linkId: came.link?.id,
+            referralCode: came.referralCode,
           },
         }),
       ),
@@ -91,7 +101,7 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     await notifyStudio(
       studio.id,
       `Booking request: ${name}, ${dayList}`,
-      `${name} (${email}${phone ? `, ${phone}` : ""}) requested ${service} for ${artist} in ${room.name} on ${dayList}.\n${social}\n\nSet the hours on each booking before confirming.\n\n${notes}\n\n${bookings.map((b) => `${fmtDate(b.startsAt)}: ${appUrl()}/bookings/${b.id}`).join("\n")}`,
+      `${name} (${email}${phone ? `, ${phone}` : ""}) requested ${service} for ${artist} in ${room.name} on ${dayList}.\n${social}${sourceFrom(came) ? `\nCame from: ${sourceFrom(came)}` : ""}\n\nSet the hours on each booking before confirming.\n\n${notes}\n\n${bookings.map((b) => `${fmtDate(b.startsAt)}: ${appUrl()}/bookings/${b.id}`).join("\n")}`,
     );
     return { ok: true };
   } catch (e) {

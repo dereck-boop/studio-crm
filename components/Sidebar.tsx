@@ -6,6 +6,7 @@ import {
   BarChart3, Bell, Boxes, Briefcase, Building2, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
   Clock, FileText, FolderUp, LayoutGrid, LogOut, Megaphone, Menu, Mic2, Receipt, Settings, UserPlus, Users,
   ClipboardList, DoorOpen, Mail, Tag, X, Wallet, Gift, Landmark, AlarmClock, FileSignature,
+  Sparkles, Link2, TrendingUp, Newspaper, Images, Rocket, Coins, Disc3, Contact, Target, SlidersHorizontal, MessageCircle,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
@@ -43,6 +44,24 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
       // Mix review and delivery live in the studio's own review site.
       { href: "https://review.quiet.house", label: "Files & Review", icon: FolderUp },
       { href: "/equipment", label: "Equipment", icon: Boxes },
+    ],
+  },
+  {
+    title: "Growth",
+    collapsible: true,
+    items: [
+      { href: "/content", label: "Content", icon: Sparkles },
+      { href: "/links", label: "Links & Bio", icon: Link2 },
+      { href: "/content/stats", label: "Social Stats", icon: TrendingUp },
+      { href: "/leads/dm", label: "DM Inbox", icon: MessageCircle },
+      { href: "/newsletter", label: "Newsletter", icon: Newspaper },
+      { href: "/portfolio", label: "Portfolio & Reviews", icon: Images },
+      { href: "/releases", label: "Releases", icon: Rocket },
+      { href: "/royalties", label: "Royalties & Income", icon: Coins },
+      { href: "/beats", label: "Beats & Sync", icon: Disc3 },
+      { href: "/network", label: "Network", icon: Contact },
+      { href: "/goals", label: "Goals", icon: Target },
+      { href: "/content/settings", label: "Growth Settings", icon: SlidersHorizontal },
     ],
   },
   {

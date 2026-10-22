@@ -5,7 +5,7 @@ import type { FormField } from "@/lib/leadForms";
 
 const INPUT_TYPES: Record<string, string> = { email: "email", tel: "tel", date: "date", number: "number", text: "text" };
 
-export function PublicLeadForm({ formId, fields, embedded }: { formId: string; fields: FormField[]; embedded: boolean }) {
+export function PublicLeadForm({ formId, fields, embedded, attribution }: { formId: string; fields: FormField[]; embedded: boolean; attribution?: { ref?: string; referral?: string } }) {
   const [state, action, pending] = useActionState(submitLeadForm, null);
   const [started] = useState(() => Date.now());
   const ref = useRef<HTMLDivElement>(null);
@@ -32,6 +32,8 @@ export function PublicLeadForm({ formId, fields, embedded }: { formId: string; f
           <input type="hidden" name="formId" value={formId} />
           <input type="hidden" name="t" value={started} />
           <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+          {attribution?.ref && <input type="hidden" name="ref" value={attribution.ref} />}
+          {attribution?.referral && <input type="hidden" name="referral" value={attribution.referral} />}
           {fields.map((f) => (
             <label key={f.id} className="block">
               <span className="label">{f.label}{f.required && <span className="text-red-500"> *</span>}</span>

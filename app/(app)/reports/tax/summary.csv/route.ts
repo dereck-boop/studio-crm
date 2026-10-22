@@ -14,6 +14,7 @@ export async function GET(req: Request) {
     ["Income"],
     ["Payments received", dollars(t.gross)],
     ["Refunds", dollars(-t.refunds)],
+    ["Royalties, points, sync and licensing (outside invoices)", dollars(t.otherIncomeTotal)],
     ["Net income received", dollars(t.income)],
     ["Of which sales tax collected", dollars(t.salesTax)],
     [],

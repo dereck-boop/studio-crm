@@ -6,15 +6,16 @@ import { PublicLeadForm } from "@/components/PublicLeadForm";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
-export default async function PublicFormPage({ params, searchParams }: { params: Promise<{ studio: string; form: string }>; searchParams: Promise<{ embed?: string }> }) {
+export default async function PublicFormPage({ params, searchParams }: { params: Promise<{ studio: string; form: string }>; searchParams: Promise<{ embed?: string; ref?: string; r?: string }> }) {
   const { studio: studioSlug, form: formSlug } = await params;
-  const embedded = Boolean((await searchParams).embed);
+  const sp = await searchParams;
+  const embedded = Boolean(sp.embed);
   const studio = await db.studio.findUnique({ where: { slug: studioSlug } });
   const form = studio ? await db.leadForm.findFirst({ where: { studioId: studio.id, slug: formSlug } }) : null;
   if (!studio || !form) notFound();
 
   const body = form.active ? (
-    <PublicLeadForm formId={form.id} fields={parseFields(form.fields)} embedded={embedded} />
+    <PublicLeadForm formId={form.id} fields={parseFields(form.fields)} embedded={embedded} attribution={{ ref: sp.ref?.slice(0, 60), referral: sp.r?.slice(0, 20) }} />
   ) : (
     <p className="text-center text-gray-600">This form isn&apos;t accepting submissions right now. Email {studio.email ?? studio.name} instead.</p>
   );

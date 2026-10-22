@@ -98,6 +98,19 @@ Holds and confirmed sessions go onto the owner's Google Calendar, and busy times
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**: Web application; **Authorized redirect URI** `https://<your-site>/api/google/callback` (Settings shows the exact address).
 5. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel → Environment Variables (Production), redeploy, then **Settings → Google Calendar → Connect**.
 
+### Growth: content, social, newsletter, releases, beats (optional keys)
+
+Everything under **Growth** in the sidebar works without extra keys; these turn on the automatic parts. Fill in **Growth Settings** first (brand voice, content pillars, posts per week, bio and store intros).
+
+- **AI drafts** (`ANTHROPIC_API_KEY`, from [console.anthropic.com](https://console.anthropic.com)): drafts captions, hooks and hashtags in your voice, suggests ideas from recent projects, and drafts newsletters. A few cents per draft.
+- **Instagram stats and posting** (`INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`): needs an Instagram Business or Creator account. At [developers.facebook.com](https://developers.facebook.com) create an app (type Business), add **Instagram → API setup with Instagram login**, add the permissions `instagram_business_basic`, `instagram_business_manage_insights` and `instagram_business_content_publish`, set the redirect URL to `https://<your-site>/api/instagram/callback`, and add yourself as an Instagram tester (Roles). Then **Growth Settings → Connect Instagram**. The token refreshes itself.
+- **YouTube stats**: uses the same Google keys as Calendar sync. Enable **YouTube Data API v3** in the Google project, add the scope `.../auth/youtube.readonly` and the redirect URI `https://<your-site>/api/youtube/callback`, then **Growth Settings → Connect YouTube**.
+- **TikTok, YouTube Shorts, Facebook and others** (`AYRSHARE_API_KEY`, optional, paid): posts through [Ayrshare](https://www.ayrshare.com). Without it, posts due that day come in the morning email with the caption ready to paste.
+- **Tracked links**: `/go/<name>` counts clicks and credits the booking requests, web forms, clients and payments that follow within 30 days. The link-in-bio page is `/bio/<studio>`, the Work page `/work/<studio>`, the beat store `/store/<studio>`, and each client's referral link `/r/<code>`.
+- **Newsletter**: sends through Resend in batches with an unsubscribe link; people who unsubscribe never get newsletters again (invoices and booking emails still go out).
+- **Beat store**: buyers pay a normal invoice by card; the license and download links are emailed when it's paid, and an exclusive takes the beat off the store. Have a music lawyer read the license wording under **Beats & Sync → License tiers** before you sell.
+- The morning email lists posts due, release steps and sync follow-ups; the Monday summary (tick it in Growth Settings) covers money, sessions, posts, inquiries and goals.
+
 ### Restore from a backup
 
 Into a new, empty Postgres database:

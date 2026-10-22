@@ -8,6 +8,7 @@ import { ContactForm } from "@/components/ContactForm";
 import { NotesPanel } from "@/components/NotesPanel";
 import { TasksPanel } from "@/components/TasksPanel";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
+import { referralUrl } from "@/lib/referrals";
 import { nameDistance } from "@/lib/mergeContacts";
 import { clientPageUrl } from "@/lib/clientPage";
 import { CopyLink } from "@/components/CopyLink";
@@ -27,9 +28,13 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
       projects: { orderBy: { createdAt: "desc" } },
       bookings: { orderBy: { startsAt: "desc" }, take: 10, include: { room: true } },
       invoices: { orderBy: { issueDate: "desc" }, take: 10 },
+      referredBy: { select: { id: true, firstName: true, lastName: true } },
+      referrals: { select: { id: true, firstName: true, lastName: true, referralRewardAt: true } },
+      firstLink: { select: { label: true, platform: true } },
     },
   });
   if (!contact) notFound();
+  const referral = await referralUrl(id);
   const path = `/contacts/${id}`;
   const clientPage = await clientPageUrl(id);
   const history = await clientHistory(id, user.studio.lateCancelHours);
@@ -109,6 +114,15 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
         </div>
         <div className="space-y-6">
           <TasksPanel parent={{ contactId: id }} path={path} studioId={user.studioId} />
+          <Card title="Referrals">
+            <p className="text-sm text-gray-600">{contact.firstName}&apos;s personal link. Anyone who books through it is credited to them{user.studio.referralReward ? <>, and {contact.firstName} gets a {money(user.studio.referralReward)} gift card when that client pays</> : ""}.</p>
+            <p className="mt-2 break-all text-sm font-medium">{referral}</p>
+            <div className="mt-2"><CopyLink url={referral} label="Copy referral link" /></div>
+            {contact.referredBy && <p className="mt-3 text-sm">Referred by <Link href={`/contacts/${contact.referredBy.id}`} className="link">{fullName(contact.referredBy)}</Link>{contact.referralRewardAt && " (thank-you sent)"}</p>}
+            {contact.firstLink && <p className="mt-1 text-sm text-gray-600">First came in through: {contact.firstLink.platform ?? "link"}, {contact.firstLink.label}</p>}
+            {contact.referrals.length > 0 && <p className="mt-3 text-sm">Has referred: {contact.referrals.map((r, i) => <span key={r.id}>{i > 0 && ", "}<Link href={`/contacts/${r.id}`} className="link">{fullName(r)}</Link></span>)}</p>}
+            {!user.studio.referralReward && <p className="mt-3 text-xs text-gray-500">Set a thank-you amount in <Link href="/content/settings" className="link">Growth settings</Link> to reward referrals automatically.</p>}
+          </Card>
           <AgreementCard contactId={id} back={path} hasEmail={!!contact.email} />
           <Card title="Bands & artists">
             <ul className="mb-3 divide-y divide-gray-100">

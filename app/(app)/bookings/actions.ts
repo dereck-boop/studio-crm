@@ -15,6 +15,7 @@ import { appUrl } from "@/lib/stripe";
 import { onBookingConfirmed } from "@/lib/bookingConfirmed";
 import { sendIntake } from "@/lib/intake";
 import { resolveClient } from "@/lib/contacts";
+import { creditRequest } from "@/lib/referrals";
 import { bookingClient, emailBooking } from "@/lib/bookingEmails";
 import { sendEmail } from "@/lib/email";
 import { emailFlash } from "@/lib/flash";
@@ -96,6 +97,8 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   const rescheduled = toDateInput(before.startsAt) !== toDateInput(data.startsAt) && ["HOLD", "CONFIRMED"].includes(before.status);
   // Saving the form sets the hours on a day-only online request.
   await db.booking.update({ where: { id }, data: { ...data, timeTbd: false, ...(rescheduled ? { rescheduleCount: { increment: 1 } } : {}) } });
+  // A client added to an online request inherits how they found the studio.
+  if (data.contactId && data.contactId !== before.contactId) await creditRequest(data.contactId, before);
   revalidatePath(`/bookings/${id}`);
   syncSoon(id);
   if (data.status === "CONFIRMED" && before.status !== "CONFIRMED") await onBookingConfirmed(id, user.id);

@@ -4,8 +4,10 @@ import { notifyStudio, sendTemplate } from "./email";
 import { fmtDate, fullName } from "./format";
 import { clientPageUrl } from "./clientPage";
 import { appUrl } from "./stripe";
+import { feedbackUrl } from "./testimonials";
 
-const reviewLine = (url: string | null) => (url ? `If you enjoyed working together, a quick Google review helps a small studio more than you'd think:\n${url}` : "");
+const reviewLine = (url: string | null, feedback?: string) =>
+  [url ? `If you enjoyed working together, a quick Google review helps a small studio more than you'd think:\n${url}` : "", feedback ? `Or say a few words about working together here (I may share them on my site):\n${feedback}` : ""].filter(Boolean).join("\n\n");
 
 /** The morning after a project is marked Delivered: thank the client, ask for the release date and a review. */
 export async function sendWrapUps(today: Date) {
@@ -20,7 +22,7 @@ export async function sendWrapUps(today: Date) {
       key: "project_wrapup",
       to: p.client?.email,
       entity: { type: "project", id: p.id },
-      vars: { client_name: p.client?.firstName, project: p.name, review_line: reviewLine(p.studio.reviewUrl), booking_link: `${appUrl()}/book/${p.studio.slug}`, client_page: await clientPageUrl(p.clientId) },
+      vars: { client_name: p.client?.firstName, project: p.name, review_line: reviewLine(p.studio.reviewUrl, p.clientId ? await feedbackUrl(p.id) : undefined), booking_link: `${appUrl()}/book/${p.studio.slug}`, client_page: await clientPageUrl(p.clientId) },
     });
     // Stamped even when there's no client email or the email is off, so it isn't retried every day.
     await db.project.update({ where: { id: p.id }, data: { wrapUpSentAt: new Date() } });

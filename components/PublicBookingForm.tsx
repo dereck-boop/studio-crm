@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { requestBooking } from "@/app/book/[slug]/actions";
 
 type Opt = { value: string; label: string };
+export type Attribution = { ref?: string; referral?: string };
 
 function Field({ label, optional, wide, children }: { label: string; optional?: boolean; wide?: boolean; children: React.ReactNode }) {
   return (
@@ -63,7 +64,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const input = "w-full rounded border border-gray-300 bg-white px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-black focus:ring-4 focus:ring-accent/50";
 
-export function PublicBookingForm({ slug, rooms, services, today, embedded }: { slug: string; rooms: Opt[]; services: string[]; today: string; embedded?: boolean }) {
+export function PublicBookingForm({ slug, rooms, services, today, embedded, attribution }: { slug: string; rooms: Opt[]; services: string[]; today: string; embedded?: boolean; attribution?: Attribution }) {
   const [state, action, pending] = useActionState(requestBooking, null);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -78,7 +79,7 @@ export function PublicBookingForm({ slug, rooms, services, today, embedded }: { 
     return () => ro.disconnect();
   }, [embedded, state]);
 
-  return <div ref={ref}>{state?.ok ? <Received /> : <Fields slug={slug} rooms={rooms} services={services} today={today} action={action} pending={pending} error={state?.error} />}</div>;
+  return <div ref={ref}>{state?.ok ? <Received /> : <Fields slug={slug} rooms={rooms} services={services} today={today} action={action} pending={pending} error={state?.error} attribution={attribution} />}</div>;
 }
 
 function Received() {
@@ -91,10 +92,13 @@ function Received() {
   );
 }
 
-function Fields({ slug, rooms, services, today, action, pending, error }: { slug: string; rooms: Opt[]; services: string[]; today: string; action: (fd: FormData) => void; pending: boolean; error?: string }) {
+function Fields({ slug, rooms, services, today, action, pending, error, attribution }: { slug: string; rooms: Opt[]; services: string[]; today: string; action: (fd: FormData) => void; pending: boolean; error?: string; attribution?: Attribution }) {
   return (
     <form action={action} className="space-y-8">
       <input type="hidden" name="slug" value={slug} />
+      {/* Which tracked link or referral brought them here (from ?ref= / ?r=, also passed into embeds). */}
+      {attribution?.ref && <input type="hidden" name="ref" value={attribution.ref} />}
+      {attribution?.referral && <input type="hidden" name="referral" value={attribution.referral} />}
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       <Section title="About you">
         <Field label="First name"><input name="firstName" required autoComplete="given-name" className={input} /></Field>
