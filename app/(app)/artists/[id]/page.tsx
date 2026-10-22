@@ -12,7 +12,7 @@ import { NotesPanel } from "@/components/NotesPanel";
 import { Badge, Card, EmailFlash, Field, PageHeader } from "@/components/ui";
 import { ClientSelect } from "@/components/ClientSelect";
 import {
-  addBandResource, addMember, deleteArtist, deleteBandResource, emailBandPageLink, postBandMessage, removeMember, setBandLeader, turnOffBandPage, turnOnBandPage, updateArtist,
+  addBandResource, addMember, deleteArtist, deleteBandResource, emailBandPageLink, postBandMessage, removeMember, setBandLeader, setBandReviewUrl, turnOffBandPage, turnOnBandPage, updateArtist,
 } from "../actions";
 import { invoiceTime } from "../../invoices/actions";
 
@@ -102,6 +102,15 @@ export default async function ArtistPage({ params, searchParams }: { params: Pro
                   })}
                 </ul>
               )}
+              <form action={setBandReviewUrl} className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+                <input type="hidden" name="artistId" value={id} />
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label="Review link (review.quiet.house)" className="min-w-64 flex-1"><input name="reviewUrl" defaultValue={a.reviewUrl ?? ""} placeholder="https://review.quiet.house/…" className="input" /></Field>
+                  <button className="btn-secondary">Save</button>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" name="emailBand" defaultChecked /> Email the band when this link changes</label>
+                <p className="text-xs text-gray-500">The band page&apos;s &ldquo;Listen and leave notes&rdquo; button only shows once this is filled in.</p>
+              </form>
               {a.members.length > 0 && (
                 <form action={setBandLeader} className="mt-3 flex flex-wrap items-end gap-2 border-t border-gray-100 pt-3">
                   <input type="hidden" name="artistId" value={id} />

@@ -6,7 +6,7 @@ import { balance, isOverdue } from "@/lib/invoices";
 import { fromRows, totals } from "@/lib/money";
 import { TRACK_STAGES } from "@/lib/status";
 import { creditLines, splitTotal } from "@/lib/credits";
-import { recordBandPageView, REVIEW_URL } from "@/lib/bandPage";
+import { recordBandPageView } from "@/lib/bandPage";
 import { Badge } from "@/components/ui";
 import { CopyLink } from "@/components/CopyLink";
 import { Linkify } from "@/components/Linkify";
@@ -126,7 +126,7 @@ export default async function BandPage({ params, searchParams }: { params: Promi
         </Section>
       )}
 
-      <Section title="In progress" action={<a href={REVIEW_URL} target="_blank" rel="noreferrer" className="text-sm link">Listen and leave notes →</a>}>
+      <Section title="In progress" action={a.reviewUrl && <a href={a.reviewUrl} target="_blank" rel="noreferrer" className="text-sm link">Listen and leave notes →</a>}>
         {inProgress.length === 0 ? <p className="py-2 text-sm text-gray-500">Nothing in progress right now.</p> : (
           <div className="space-y-6 py-2">{inProgress.map((p) => <ProjectBlock key={p.id} p={p} />)}</div>
         )}
@@ -210,7 +210,7 @@ export default async function BandPage({ params, searchParams }: { params: Promi
       </div>
 
       {finished.length > 0 && (
-        <Section title="Projects we've made" action={<a href={REVIEW_URL} target="_blank" rel="noreferrer" className="text-sm link">Listen →</a>}>
+        <Section title="Projects we've made" action={a.reviewUrl && <a href={a.reviewUrl} target="_blank" rel="noreferrer" className="text-sm link">Listen →</a>}>
           <div className="space-y-6 py-2">{finished.map((p) => <ProjectBlock key={p.id} p={p} finished />)}</div>
         </Section>
       )}

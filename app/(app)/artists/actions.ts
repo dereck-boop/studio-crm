@@ -104,6 +104,17 @@ export async function emailBandPageLink(fd: FormData) {
   redirect(`/artists/${a.id}${emailFlash(r, m.contact.email)}#band-page`);
 }
 
+/** The band's review.quiet.house link; until it's set the band page shows no "Listen and leave notes" button. */
+export async function setBandReviewUrl(fd: FormData) {
+  const user = await requireUser();
+  const a = await ownArtist(user.studioId, req(fd, "artistId"));
+  let reviewUrl = str(fd, "reviewUrl");
+  if (reviewUrl && !/^https?:\/\//i.test(reviewUrl)) reviewUrl = `https://${reviewUrl}`;
+  await db.artist.update({ where: { id: a.id }, data: { reviewUrl } });
+  if (reviewUrl && reviewUrl !== a.reviewUrl && fd.get("emailBand") !== null) await emailBand(a.id, "band_page_update", { what: "a link to listen and leave notes" }, user.id);
+  revalidatePath(`/artists/${a.id}`);
+}
+
 /** The leader is the one member who sees invoices, quotes and deposits on the band page. */
 export async function setBandLeader(fd: FormData) {
   const user = await requireUser();
