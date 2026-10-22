@@ -71,6 +71,44 @@ Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → D
 - **Closed days**: an event of kind "Closed" (or any event with "Studio is closed" ticked) stops the public booking page taking requests for those days, and staff bookings on them show a conflict you can override.
 - **Calendar feed**: on the Events page an owner or admin clicks **Create calendar address**, then subscribes to it in Google Calendar (Other calendars → From URL) or Apple Calendar. It includes bookings (90 days back, about a year ahead) and events. **New address** revokes the old one.
 
+### Running the business side
+
+- **Backups**: every Monday the daily job emails each owner a full backup (`.json.gz`, without receipt photos). **Settings → Download everything** gets a complete copy any time, photos included. Passwords, two-step keys and the Google connection are never in a backup.
+- **Expenses and profit** (Financials → Expenses): log spending with a receipt photo, mark monthly bills to repeat, tie costs to a project (its page shows profit). Stripe's card fees are recorded automatically.
+- **Tax time** (Reports → Tax time): the year's income, spending by Schedule C line, profit, the tax set-aside, who needs a 1099-NEC (with W-9 tracking), and CSVs for your accountant or QuickBooks / Wave / Xero.
+- **Cancellations and no-shows**: "Cancel" on a booking applies your policy from Settings (late-cancel hours and fee %, no-show fee %): keep the deposit, invoice the rest, or let it go, with the client email shown first. Contact and booking pages show each client's cancel / no-show / reschedule history.
+- **Business deadlines** (Financials → Business Deadlines): estimated taxes, 1099s, insurance, licenses and renewals with email reminders before each one; repeating ones roll forward when marked done.
+- **Recording agreement** (Administration → Agreement): write it once, send it for an online signature (typed name, time and IP saved), optionally automatically when a session is confirmed. Off until you turn it on in Settings.
+- **Credits and split sheets**: on each song, who played and engineered (copy-ready for distributors) and a songwriter split sheet each writer signs from their own link.
+- **Follow-ups**: a wrap-up email (with your review link) after a project is delivered, a release check-in, a "past clients to check in with" list and Repeat business report (with where clients came from).
+- **Pre-session questionnaire**: sent when a session is confirmed (on by default); answers show on the booking.
+- **Session files**: on each project, where the files are archived and how long you keep them; clients are emailed before files are cleared.
+- **Packages and gift cards** (Financials → Packages & Gift Cards): sell prepaid days (used one per booking, credited on the session invoice) or gift cards (applied on any invoice by code, printable page at `/gift/<code>`).
+- **Money outlook** (dashboard and Reports): the next three months of expected income, usual spending and tax set-aside.
+- **Two-step login**: each person turns it on under their name (bottom left) with any authenticator app; 10 backup codes; an owner can reset someone who lost their phone (Administration → Team).
+- **Gear**: reserve items on a booking (clash-checked; rentals billed at the item's daily rate), check items out and in on the Scan page with a USB/Bluetooth scanner, a phone camera, or the QR label (Equipment → Print labels), and log damage and repairs (as an expense, and billed to the client if they caused it).
+
+### Google Calendar sync (optional)
+
+Holds and confirmed sessions go onto the owner's Google Calendar, and busy times already there warn about clashes and show on Bookings.
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com), create a project (e.g. "Studio CRM").
+2. **APIs & Services → Library**: enable **Google Calendar API**.
+3. **APIs & Services → OAuth consent screen**: External; app name and your email; add the scopes `openid`, `email` and `.../auth/calendar.events`. Then **Publish app** so it's "In production" (in "Testing", Google disconnects it every 7 days). Google will show an "unverified app" warning when you connect; click Advanced → continue, since it's your own app.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**: Web application; **Authorized redirect URI** `https://<your-site>/api/google/callback` (Settings shows the exact address).
+5. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel → Environment Variables (Production), redeploy, then **Settings → Google Calendar → Connect**.
+
+### Restore from a backup
+
+Into a new, empty Postgres database:
+
+```bash
+DATABASE_URL="postgresql://…" npx prisma migrate deploy
+DATABASE_URL="postgresql://…" npx tsx scripts/restore-backup.ts quiethouse-backup-2026-10-26.json.gz
+```
+
+It prints a temporary password for everyone; change it after signing in. Two-step login and the Google connection need setting up again. Then point `DATABASE_URL` in Vercel at the new database and redeploy.
+
 ## What's built (phase 1)
 
 | Area | Status |
@@ -108,4 +146,7 @@ The database already models every module below; these phases add the screens and
 - ✅ Events: release dates, showcases, meetings, workshops and closed days, on the Bookings calendar, dashboard and project pages; closed days block online requests and warn on new bookings
 - ✅ In-app notifications (bell in the sidebar) for booking requests, new leads, quote replies and card payments
 - ✅ Calendar feed: subscribe in Google or Apple Calendar to see bookings and events (read-only, refreshes on the calendar app's schedule)
-- Not built yet: reserving gear on bookings, barcode check in/out, damage log, lead-source / room-utilization / engineer-hours reports, a custom report builder, two-way Google Calendar sync
+- ✅ Gear reservations on bookings, barcode / QR check in and out, damage and repair log
+- ✅ Two-way Google Calendar sync
+- ✅ Business admin: backups, expenses and profit, tax pack and 1099s, cancellation policy, business deadlines, recording agreement, credits and split sheets, follow-ups, pre-session questionnaire, file archive tracking, packages and gift cards, money outlook, two-step login
+- Not built yet: room-utilization / engineer-hours reports, a custom report builder
