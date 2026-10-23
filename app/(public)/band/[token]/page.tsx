@@ -50,6 +50,7 @@ export default async function BandPage({ params, searchParams }: { params: Promi
     orderBy: { updatedAt: "desc" },
   });
   const projectIds = projects.map((p) => p.id);
+  // The band's projects, plus anything made out to the leader that isn't tied to a project.
   const sessionScope = [{ projectId: { in: projectIds } }, ...(a.leaderId ? [{ projectId: null, contactId: a.leaderId }] : [])];
   const [bookings, releases, agreements, invoices, quotes, resources, messages] = await Promise.all([
     db.booking.findMany({
@@ -66,8 +67,8 @@ export default async function BandPage({ params, searchParams }: { params: Promi
       where: { studioId: s.id, sentAt: { not: null }, OR: [{ contactId: me.contactId }, ...(isLeader ? [{ projectId: { in: projectIds } }] : [])] },
       orderBy: { createdAt: "desc" },
     }),
-    isLeader ? db.invoice.findMany({ where: { studioId: s.id, projectId: { in: projectIds }, status: { in: ["SENT", "PARTIAL", "PAID"] } }, orderBy: { issueDate: "desc" } }) : [],
-    isLeader ? db.quote.findMany({ where: { studioId: s.id, projectId: { in: projectIds }, status: { in: ["SENT", "ACCEPTED"] } }, include: { items: true }, orderBy: { issueDate: "desc" } }) : [],
+    isLeader ? db.invoice.findMany({ where: { studioId: s.id, OR: sessionScope, status: { in: ["SENT", "PARTIAL", "PAID"] } }, orderBy: { issueDate: "desc" } }) : [],
+    isLeader ? db.quote.findMany({ where: { studioId: s.id, OR: sessionScope, status: { in: ["SENT", "ACCEPTED"] } }, include: { items: true }, orderBy: { issueDate: "desc" } }) : [],
     db.bandResource.findMany({ where: { studioId: s.id, OR: [{ artistId: a.id }, { artistId: null }] }, orderBy: { createdAt: "desc" } }),
     db.bandMessage.findMany({ where: { artistId: a.id }, include: { contact: true, user: true }, orderBy: { createdAt: "desc" }, take: 50 }),
   ]);

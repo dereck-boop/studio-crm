@@ -70,7 +70,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Pro
           </Card>
           <div id="band-page" className="scroll-mt-6">
             <Card title="Private band page">
-              <p className="mb-3 text-sm text-gray-600">Each member gets their own link to the band&apos;s page: projects, songs in progress, review links, releases, credits, sessions, what you share and messages. Turn off one person&apos;s link any time without affecting the others. Only the leader sees invoices, quotes and deposits.</p>
+              <p className="mb-3 text-sm text-gray-600">Each member gets their own link to the band&apos;s page: projects, songs in progress, review links, releases, credits, sessions, what you share and messages. Turn off one person&apos;s link any time without affecting the others. Only the leader sees invoices, quotes and deposits: sent ones (not drafts) on this band&apos;s projects, plus any made out to the leader that aren&apos;t on a project.</p>
               {a.members.length === 0 ? <p className="text-sm text-gray-500">Add members above first.</p> : (
                 <ul className="divide-y divide-gray-100">
                   {a.members.map((m) => {
