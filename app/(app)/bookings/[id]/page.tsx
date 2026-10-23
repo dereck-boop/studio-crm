@@ -11,6 +11,8 @@ import { AgreementCard } from "@/components/AgreementCard";
 import { BookingForm } from "@/components/BookingForm";
 import { CopyLink } from "@/components/CopyLink";
 import { RequestResponse } from "@/components/RequestResponse";
+import { EmailPreview } from "@/components/EmailPreview";
+import { invoiceEmailDraft } from "@/lib/invoiceEmail";
 import { getTemplate, studioVars } from "@/lib/email";
 import { bookingClient } from "@/lib/bookingEmails";
 import { appUrl } from "@/lib/stripe";
@@ -36,6 +38,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const cancel = active && b.status !== "REQUESTED" ? await cancelProps(b, user.studio) : null;
   const history = await clientHistory(b.contactId, user.studio.lateCancelHours);
   const opts = await bookingOptions(user.studioId);
+  const depositDraft = b.depositAmount && !b.depositPaidAt && b.depositInvoice ? await invoiceEmailDraft(b.depositInvoice.id) : null;
   const gearList = !INACTIVE_BOOKING.includes(b.status) ? await db.equipment.findMany({ where: { studioId: user.studioId, status: { not: "RETIRED" } }, orderBy: [{ category: "asc" }, { name: "asc" }], select: { id: true, name: true, category: true, rentalRate: true, status: true } }) : [];
   const packageDays = b.creditUses.filter((u) => u.credit.kind === "PACKAGE");
   const packages = !b.invoice && packageDays.length === 0 ? await activePackages(b.contactId) : [];
@@ -157,10 +160,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                 {b.depositInvoice ? (
                   <>
                     <div className="flex flex-wrap gap-2">
-                      <form action={emailInvoice}>
-                        <input type="hidden" name="id" value={b.depositInvoice.id} /><input type="hidden" name="back" value={`/bookings/${id}`} />
-                        <button className="btn-primary btn-sm">Email deposit link</button>
-                      </form>
+                      {depositDraft && <EmailPreview action={emailInvoice} id={b.depositInvoice.id} back={`/bookings/${id}`} draft={depositDraft} label="Email deposit link" className="btn-primary btn-sm" />}
                       <CopyLink url={`${appUrl()}/i/${b.depositInvoice.publicToken}`} label="Copy deposit pay link" />
                       <Link href={`/invoices/${b.depositInvoice.id}`} className="btn-secondary">Invoice {b.depositInvoice.number}</Link>
                     </div>

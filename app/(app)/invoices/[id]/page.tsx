@@ -11,6 +11,8 @@ import { deviceName } from "@/lib/invoiceViews";
 import { invoiceTone } from "@/lib/status";
 import { appUrl, stripe } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
+import { EmailPreview } from "@/components/EmailPreview";
+import { invoiceEmailDraft } from "@/lib/invoiceEmail";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
@@ -33,6 +35,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       ? db.credit.findMany({ where: { studioId: user.studioId, kind: "GIFT", OR: [{ contactId: inv.contact.id }, ...(inv.contact.email ? [{ recipientEmail: inv.contact.email.toLowerCase() }] : [])] }, include: { uses: true } })
       : [],
   ]);
+  const emailDraft = inv.status !== "PAID" && inv.status !== "VOID" ? await invoiceEmailDraft(inv.id) : null;
   const giftCards = cards.filter((g) => remaining(g) > 0 && !expired(g));
   const due = balance(inv);
   const reminder = nextReminder(inv, inv.studio);
@@ -62,7 +65,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           inv.status !== "VOID" && (
             <>
               <CopyLink url={`${appUrl()}/i/${inv.publicToken}`} label={stripe() ? "Copy pay link" : "Copy client link"} />
-              {inv.status !== "PAID" && <form action={emailInvoice}>{hidden}<button className="btn-primary">Email to client</button></form>}
+              {emailDraft && <EmailPreview action={emailInvoice} id={id} draft={emailDraft} />}
               {inv.status === "DRAFT" && <form action={markSent}>{hidden}<button className="btn-secondary">Mark as sent</button></form>}
             </>
           )
