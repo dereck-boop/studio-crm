@@ -8,6 +8,8 @@ import { editorRows, fromRows } from "@/lib/money";
 import { quoteTone } from "@/lib/status";
 import { appUrl } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
+import { EmailPreview } from "@/components/EmailPreview";
+import { quoteEmailDraft } from "@/lib/invoiceEmail";
 import { DocumentView } from "@/components/DocumentView";
 import { FinanceForm } from "@/components/FinanceForm";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
@@ -22,7 +24,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     include: { contact: true, items: { orderBy: { sortOrder: "asc" } }, invoice: true, studio: true },
   });
   if (!q) notFound();
-  const opts = await financeOptions(user.studioId);
+  const [opts, emailDraft] = await Promise.all([financeOptions(user.studioId), q.invoice ? null : quoteEmailDraft(q.id)]);
   const status = (s: string, label: string, cls = "btn-secondary") => (
     <form action={setQuoteStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value={s} /><button className={cls}>{label}</button></form>
   );
@@ -34,7 +36,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         actions={
           <>
             <CopyLink url={`${appUrl()}/q/${q.publicToken}`} />
-            {!q.invoice && <form action={emailQuote}><input type="hidden" name="id" value={id} /><button className="btn-secondary">Email to client</button></form>}
+            {emailDraft && <EmailPreview action={emailQuote} id={id} draft={emailDraft} className="btn-secondary" />}
             {q.status === "DRAFT" && status("SENT", "Mark as sent")}
             {q.invoice ? (
               <Link href={`/invoices/${q.invoice.id}`} className="btn-primary">Open invoice {q.invoice.number}</Link>

@@ -17,7 +17,7 @@ import { emailBooking } from "@/lib/bookingEmails";
 import { sendTemplate } from "@/lib/email";
 import { sendInvoiceEmail } from "@/lib/invoiceEmail";
 import { clientPageUrl } from "@/lib/clientPage";
-import { emailFlash } from "@/lib/flash";
+import { emailFlash, reviewed } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 import { resolveClient } from "@/lib/contacts";
 import { sessionLine } from "@/lib/bookingPrice";
@@ -122,11 +122,11 @@ export async function applyGiftCard(fd: FormData) {
   revalidatePath(`/invoices/${inv.id}`);
 }
 
-/** Emails the invoice (or booking deposit request) to the client and marks it sent. */
+/** Emails the invoice (or booking deposit request) to the client and marks it sent, using the subject and message as reviewed on the page. */
 export async function emailInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
-  const result = await sendInvoiceEmail(inv.id, user.id);
+  const result = await sendInvoiceEmail(inv.id, user.id, reviewed(fd));
   revalidatePath(`/invoices/${inv.id}`);
   redirect(`${str(fd, "back") ?? `/invoices/${inv.id}`}${emailFlash(result, result.to)}`);
 }

@@ -79,13 +79,16 @@ export async function sendTemplate(opts: {
   vars: Record<string, string | null | undefined>;
   entity?: { type: string; id: string };
   userId?: string | null;
+  /** Subject and message as reviewed and edited on the page; sent as written, even if the template is turned off. */
+  override?: { subject: string; text: string } | null;
 }): Promise<SendResult> {
   try {
     if (!opts.to) return { sent: false, error: "No email address" };
     const [tpl, studio] = await Promise.all([getTemplate(opts.studioId, opts.key), db.studio.findUnique({ where: { id: opts.studioId } })]);
-    if (!tpl.enabled) return { sent: false, error: "Template is turned off" };
+    if (!tpl.enabled && !opts.override) return { sent: false, error: "Template is turned off" };
     const vars = { studio_name: studio?.name, sign_off: studio?.emailSignOff || studio?.name, studio_email: studio?.email, studio_phone: studio?.phone, ...opts.vars };
-    const result = await sendEmail({ to: opts.to, subject: render(tpl.subject, vars), text: render(tpl.body, vars), replyTo: studio?.email });
+    const { subject, text } = opts.override ?? { subject: render(tpl.subject, vars), text: render(tpl.body, vars) };
+    const result = await sendEmail({ to: opts.to, subject, text, replyTo: studio?.email });
     if (result.sent && opts.entity) {
       await logActivity({
         studioId: opts.studioId,

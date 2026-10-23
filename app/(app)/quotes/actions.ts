@@ -8,12 +8,12 @@ import { logActivity } from "@/lib/activity";
 import { money, toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { invoiceFromQuote } from "@/lib/quotes";
-import { fromRows, parseItems, totals } from "@/lib/money";
+import { parseItems } from "@/lib/money";
 import { nextNumber } from "@/lib/numbering";
 import { resolveClient } from "@/lib/contacts";
-import { sendTemplate } from "@/lib/email";
+import { sendQuoteEmail } from "@/lib/invoiceEmail";
+import { reviewed } from "@/lib/flash";
 import { emailFlash } from "@/lib/flash";
-import { appUrl } from "@/lib/stripe";
 
 async function fields(fd: FormData, studioId: string) {
   return {
@@ -62,30 +62,14 @@ export async function updateQuote(fd: FormData) {
   revalidatePath(`/quotes/${id}`);
 }
 
-/** Emails the quote link to the client and marks it sent. */
+/** Emails the quote link to the client and marks it sent, using the subject and message as reviewed on the page. */
 export async function emailQuote(fd: FormData) {
   const user = await requireUser();
-  const q = await db.quote.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true, items: true } });
+  const q = await db.quote.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!q) throw new Error("Quote not found");
-  const to = q.contact?.email;
-  const result = !to
-    ? { sent: false, error: "the client has no email address. Add one to the contact first." }
-    : await sendTemplate({
-        studioId: user.studioId,
-        key: "quote_sent",
-        to,
-        userId: user.id,
-        entity: { type: "quote", id: q.id },
-        vars: {
-          client_name: q.contact?.firstName,
-          number: q.number,
-          total: money(totals(fromRows(q.items), Number(q.taxRate), q.discount).total),
-          link: `${appUrl()}/q/${q.publicToken}`,
-        },
-      });
-  if (result.sent) await db.quote.update({ where: { id: q.id }, data: { status: q.status === "DRAFT" ? "SENT" : q.status, sentAt: q.sentAt ?? new Date() } });
+  const result = await sendQuoteEmail(q.id, user.id, reviewed(fd));
   revalidatePath(`/quotes/${q.id}`);
-  redirect(`/quotes/${q.id}${emailFlash(result, to)}`);
+  redirect(`/quotes/${q.id}${emailFlash(result, result.to)}`);
 }
 
 export async function setQuoteStatus(fd: FormData) {
