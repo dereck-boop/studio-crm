@@ -33,6 +33,7 @@ model Studio {
   depositPercent       Int       @default(50) // default booking deposit %
   depositMinimum       Int       @default(100000) // cents; no automatic deposit on sessions under this
   emailSignOff         String? // name under "Thank you," in client emails; falls back to the studio name
+  creditName           String? // the engineer's name in project credit lines ("Recorded by <name> at <studio>")
   invoiceTerms         String? // default terms on new invoices
   quoteTerms           String? // default terms on new quotes
   paymentInstructions  String? // other ways to pay (Venmo, Zelle, check), shown on invoices
@@ -601,6 +602,10 @@ model Project {
   description     String?
   reviewUrl       String? // review.quiet.house link shown on the band page
   artworkUrl      String? // cover art link for the release kit
+  // What the studio did on the project, for the credit line in credits and the release kit
+  didTrack        Boolean       @default(false)
+  didMix          Boolean       @default(false)
+  didMaster       Boolean       @default(false)
   // Wrap-up and session file archive
   deliveredAt     DateTime?
   wrapUpSentAt    DateTime?

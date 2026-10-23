@@ -10,11 +10,11 @@ import { ProjectForm } from "@/components/ProjectForm";
 import { TasksPanel } from "@/components/TasksPanel";
 import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { eventColor, eventWhen } from "@/lib/events";
-import { projectCreditsText } from "@/lib/credits";
+import { projectCreditsText, studioCreditLine } from "@/lib/credits";
 import { CopyLink } from "@/components/CopyLink";
 import { startPostFrom } from "../../content/actions";
 import {
-  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, saveBandLinks, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
+  addMilestone, addTrack, deleteMilestone, deleteProject, deleteTrack, emailArchiveNotice, saveArchive, saveBandLinks, saveStudioCredit, setProjectStatus, setTrackStage, toggleMilestone, updateProject,
 } from "../actions";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
@@ -144,8 +144,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             </form>
           </Card>
           {p.tracks.some((t) => t.credits.length || t.splits.length) && (
-            <Card title="Release credits" actions={<div className="flex gap-2"><CopyLink url={projectCreditsText(p, p.tracks, user.studio.name)} label="Copy all credits" /><a href={`/projects/${id}/credits.csv`} className="btn-secondary">CSV</a></div>}>
-              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap font-sans text-sm text-gray-700">{projectCreditsText(p, p.tracks, user.studio.name)}</pre>
+            <Card title="Release credits" actions={<div className="flex gap-2"><CopyLink url={projectCreditsText(p, p.tracks, studioCreditLine(p, user.studio))} label="Copy all credits" /><a href={`/projects/${id}/credits.csv`} className="btn-secondary">CSV</a></div>}>
+              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap font-sans text-sm text-gray-700">{projectCreditsText(p, p.tracks, studioCreditLine(p, user.studio))}</pre>
             </Card>
           )}
           <Card title="Sessions">
@@ -220,6 +220,19 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </div>
         <div className="space-y-6">
           <TasksPanel parent={{ projectId: id }} path={path} studioId={user.studioId} />
+          <Card title="Your credit">
+            <form action={saveStudioCredit} className="space-y-3">
+              <input type="hidden" name="id" value={id} />
+              <div className="flex flex-wrap gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="checkbox" name="didTrack" defaultChecked={p.didTrack} /> Tracked</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="didMix" defaultChecked={p.didMix} /> Mixed</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="didMaster" defaultChecked={p.didMaster} /> Mastered</label>
+              </div>
+              <label className="block"><span className="label">Credit as</span><input name="creditName" defaultValue={user.studio.creditName ?? user.name} className="input" /></label>
+              <button className="btn-secondary btn-sm">Save</button>
+              <p className="text-xs text-gray-500">Shows in the credits, release kit and band page as: <strong className="text-gray-700">{studioCreditLine(p, user.studio)}</strong>. &ldquo;Credit as&rdquo; is the same on every project.</p>
+            </form>
+          </Card>
           <Card title="Band page">
             {p.artist ? (
               <form action={saveBandLinks} className="space-y-3">

@@ -257,6 +257,16 @@ const linkOrNull = (fd: FormData, key: string) => {
   return v && !/^https?:\/\//i.test(v) ? `https://${v}` : v;
 };
 
+/** What the studio did on the project (Tracked / Mixed / Mastered) and the name it's credited under. */
+export async function saveStudioCredit(fd: FormData) {
+  const user = await requireUser();
+  const p = await ownProject(user.studioId, req(fd, "id"));
+  await db.project.update({ where: { id: p.id }, data: { didTrack: fd.get("didTrack") !== null, didMix: fd.get("didMix") !== null, didMaster: fd.get("didMaster") !== null } });
+  const creditName = str(fd, "creditName");
+  if (creditName) await db.studio.update({ where: { id: user.studioId }, data: { creditName } });
+  revalidatePath(`/projects/${p.id}`);
+}
+
 /** The project's review.quiet.house link and cover art for the band page; can email the band when the link changes. */
 export async function saveBandLinks(fd: FormData) {
   const user = await requireUser();
