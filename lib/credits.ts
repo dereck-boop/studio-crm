@@ -21,14 +21,25 @@ export function creditLines(credits: { name: string; role: string }[]) {
   return [...byRole.entries()].map(([role, names]) => `${role}: ${names.join(", ")}`);
 }
 
+/**
+ * The studio's credit line for a project from what it did, e.g. "Recorded and Mixed by Dereck Blackburn at
+ * Quiethouse Recording". Without any ticked it falls back to "Recorded at <studio>".
+ */
+export function studioCreditLine(project: { didTrack: boolean; didMix: boolean; didMaster: boolean }, studio: { name: string; creditName: string | null }) {
+  const did = [project.didTrack && "Recorded", project.didMix && "Mixed", project.didMaster && "Mastered"].filter((x): x is string => Boolean(x));
+  if (!did.length || !studio.creditName) return `Recorded at ${studio.name}`;
+  const what = did.length === 1 ? did[0] : `${did.slice(0, -1).join(", ")} and ${did.at(-1)}`;
+  return `${what} by ${studio.creditName} at ${studio.name}`;
+}
+
 /** Credits for every song on a project, ready to paste into a distributor or liner notes. */
-export function projectCreditsText(project: { name: string; artist?: { name: string } | null }, tracks: { title: string; isrc: string | null; credits: { name: string; role: string }[]; splits: { name: string; role: string; percent: unknown }[] }[], studioName: string) {
+export function projectCreditsText(project: { name: string; artist?: { name: string } | null }, tracks: { title: string; isrc: string | null; credits: { name: string; role: string }[]; splits: { name: string; role: string; percent: unknown }[] }[], creditLine: string) {
   const parts = tracks.map((t) => {
     const lines = [`${t.title}${t.isrc ? ` (ISRC ${t.isrc})` : ""}`, ...creditLines(t.credits)];
     if (t.splits.length) lines.push(`Written by: ${t.splits.filter((s) => s.role !== "Publisher").map((s) => s.name).join(", ")}`);
     return lines.join("\n");
   });
-  return [`${project.artist ? `${project.artist.name}: ` : ""}${project.name}`, ...parts, `Recorded at ${studioName}`].join("\n\n");
+  return [`${project.artist ? `${project.artist.name}: ` : ""}${project.name}`, ...parts, creditLine].join("\n\n");
 }
 
 /**

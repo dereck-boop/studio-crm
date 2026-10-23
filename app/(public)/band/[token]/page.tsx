@@ -5,7 +5,7 @@ import { fmtDate, fmtDateTime, fmtTime, fullName, money } from "@/lib/format";
 import { balance, isOverdue } from "@/lib/invoices";
 import { fromRows, totals } from "@/lib/money";
 import { TRACK_STAGES } from "@/lib/status";
-import { creditLines, splitTotal } from "@/lib/credits";
+import { creditLines, splitTotal, studioCreditLine } from "@/lib/credits";
 import { recordBandPageView } from "@/lib/bandPage";
 import { Badge } from "@/components/ui";
 import { CopyLink } from "@/components/CopyLink";
@@ -221,13 +221,15 @@ export default async function BandPage({ params, searchParams }: { params: Promi
           <p className="py-2 text-sm text-gray-500">Everything your distributor asks for, ready to copy.</p>
           {kitProjects.map((p) => {
             const release = releases.find((r) => r.projectId === p.id);
-            const kit = releaseKit(a.name, p, release, s.name);
+            const credit = studioCreditLine(p, s);
+            const kit = releaseKit(a.name, p, release, credit);
             return (
               <div key={p.id} className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-medium text-gray-900">{p.name}</div>
                   <CopyLink url={kit} label="Copy release kit" />
                 </div>
+                <p className="mt-1 text-sm text-gray-700">{credit}</p>
                 <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-gray-500">
                   {release?.upc && <span>UPC {release.upc}</span>}
                   {p.artworkUrl && <a href={p.artworkUrl} target="_blank" rel="noreferrer" className="link">Cover art</a>}
@@ -357,7 +359,7 @@ function ProjectBlock({ p, finished }: { p: ProjectWithSongs; finished?: boolean
 }
 
 /** Plain-text release kit for one project: codes, credits, splits and lyrics for the distributor. */
-function releaseKit(artist: string, p: ProjectWithSongs, release: { upc: string | null; releaseDate: Date } | undefined, studioName: string) {
+function releaseKit(artist: string, p: ProjectWithSongs, release: { upc: string | null; releaseDate: Date } | undefined, creditLine: string) {
   const head = [`${artist}: ${p.name}${p.type ? ` (${p.type})` : ""}`];
   if (release) head.push(`Release date: ${fmtDate(release.releaseDate)}`);
   if (release?.upc) head.push(`UPC: ${release.upc}`);
@@ -374,7 +376,7 @@ function releaseKit(artist: string, p: ProjectWithSongs, release: { upc: string 
     if (t.lyrics) lines.push("", "Lyrics:", t.lyrics);
     return lines.join("\n");
   });
-  return [head.join("\n"), ...songs, `Recorded at ${studioName}`].join("\n\n");
+  return [head.join("\n"), ...songs, creditLine].join("\n\n");
 }
 
 function Tile({ label, value, good }: { label: string; value: React.ReactNode; good?: boolean }) {
