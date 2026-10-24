@@ -21,7 +21,6 @@ export async function saveGrowthSettings(fd: FormData) {
       weeklySummary: fd.get("weeklySummary") !== null,
       bioIntro: str(fd, "bioIntro"),
       portfolioIntro: str(fd, "portfolioIntro"),
-      beatStoreIntro: str(fd, "beatStoreIntro"),
     },
   });
   revalidatePath("/content/settings");

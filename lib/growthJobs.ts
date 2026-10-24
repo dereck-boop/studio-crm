@@ -109,7 +109,7 @@ async function contentDigest(today: Date) {
       ].filter(Boolean).join("\n")).join("\n\n")}`);
     }
     if (steps.length) parts.push(`RELEASE STEPS DUE\n\n${steps.map((s) => `• ${s.release.title}: ${s.title} (${s.dueDate < today ? `was due ${fmtDate(s.dueDate)}` : "today"})\n  ${appUrl()}/releases/${s.releaseId}`).join("\n")}`);
-    if (pitches.length) parts.push(`SYNC PITCHES TO FOLLOW UP\n\n${pitches.map((p) => `• ${p.target}${p.outlet ? ` (${p.outlet})` : ""}: ${p.songTitle ?? "pitch"}`).join("\n")}\n${appUrl()}/beats#pitches`);
+    if (pitches.length) parts.push(`SYNC PITCHES TO FOLLOW UP\n\n${pitches.map((p) => `• ${p.target}${p.outlet ? ` (${p.outlet})` : ""}: ${p.songTitle ?? "pitch"}`).join("\n")}\n${appUrl()}/sync`);
     const r = await notifyStudio(id, posts.length ? `Today: ${posts.length} post${posts.length > 1 ? "s" : ""} to go out` : "Today's release and pitch to-dos", parts.join("\n\n\n"));
     // Marked even if email isn't set up, so the same post isn't in tomorrow's email too.
     if (posts.length) await db.contentPost.updateMany({ where: { id: { in: posts.map((p) => p.id) } }, data: { remindedAt: new Date() } });

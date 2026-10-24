@@ -196,13 +196,6 @@ export const EMAIL_TEMPLATES = {
     subject: "Thanks for sending {{friend}} my way",
     body: "Hi {{client_name}},\n\nThanks for recommending me to {{friend}}. As a thank-you, here's {{amount}} toward your next session. Your code is {{code}}:\n{{gift_link}}\n\nKnow someone else who's recording? Your personal link is:\n{{referral_link}}\n\nThank you,\n{{sign_off}}",
   },
-  beat_delivery: {
-    label: "Beat license and files",
-    when: "A beat store purchase is paid.",
-    vars: ["client_name", "beat", "license", "link"],
-    subject: "Your license and files for \"{{beat}}\"",
-    body: "Hi {{client_name}},\n\nThanks for picking up \"{{beat}}\" ({{license}}). Your license and download links are here:\n{{link}}\n\nSend me the song when it's out and I'll share it.\n\nThank you,\n{{sign_off}}",
-  },
   band_page_link: {
     label: "Band page link",
     when: "You click \"Email link\" next to a member on an artist's private band page card.",

@@ -19,7 +19,7 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
   const platforms = byPlatform(all);
   const bio = all.filter((r) => r.inBio && !r.archived);
   const bioUrl = `${appUrl()}/bio/${studio.slug}`;
-  const destLabel = (d: string) => (d === `/book/${studio.slug}` ? "Booking page" : d === `/work/${studio.slug}` ? "Work page" : d === `/store/${studio.slug}` ? "Beat store" : d);
+  const destLabel = (d: string) => (d === `/book/${studio.slug}` ? "Booking page" : d === `/work/${studio.slug}` ? "Work page" : d);
 
   return (
     <>
@@ -91,7 +91,6 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
                 <select name="preset" className="input" defaultValue="book">
                   <option value="book">Booking page</option>
                   <option value="work">Work page</option>
-                  <option value="store">Beat store</option>
                   <option value="">Another address (below)</option>
                 </select>
               </Field>

@@ -62,7 +62,7 @@ export async function profitByMonth(studioId: string, year: number) {
   ]);
   const months = MONTHS.map((label) => ({ label, income: 0, spent: 0 }));
   payments.forEach((p) => (months[p.month]!.income += p.net));
-  // Royalties, points, sync fees and beat leases paid outside invoices count as income too.
+  // Royalties, points and sync fees paid outside invoices count as income too.
   otherIncome.forEach((r) => (months[r.month]!.income += r.amount));
   expenses.forEach((e) => (months[e.month]!.spent += e.amount));
   fees.forEach((f) => (months[f.month]!.spent += f.amount));

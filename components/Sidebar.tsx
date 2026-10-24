@@ -59,7 +59,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
       { href: "/portfolio", label: "Portfolio & Reviews", icon: Images },
       { href: "/releases", label: "Releases", icon: Rocket },
       { href: "/royalties", label: "Royalties & Income", icon: Coins },
-      { href: "/beats", label: "Beats & Sync", icon: Disc3 },
+      { href: "/sync", label: "Sync pitches", icon: Disc3 },
       { href: "/network", label: "Network", icon: Contact },
       { href: "/goals", label: "Goals", icon: Target },
       { href: "/content/settings", label: "Growth Settings", icon: SlidersHorizontal },
