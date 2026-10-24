@@ -31,6 +31,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
       referredBy: { select: { id: true, firstName: true, lastName: true } },
       referrals: { select: { id: true, firstName: true, lastName: true, referralRewardAt: true } },
       firstLink: { select: { label: true, platform: true } },
+      _count: { select: { sentArtists: true, sentProjects: true } },
     },
   });
   if (!contact) notFound();
@@ -64,6 +65,12 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
       {merged && <div className="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">Merged {merged} into this contact. Their bookings, invoices, projects and notes are all here now.</div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {(contact._count.sentArtists > 0 || contact._count.sentProjects > 0 || contact.producerPageToken) && (
+            <Card title="Producer / engineer">
+              <p className="mb-3 text-sm text-gray-600">{contact.firstName} has sent you {contact._count.sentArtists} {contact._count.sentArtists === 1 ? "band" : "bands"}. Their page groups every band, project and review link in one place.</p>
+              <Link href={`/producers/${id}`} className="btn-secondary">Open producer page</Link>
+            </Card>
+          )}
           <Card title="Client page">
             <p className="mb-3 text-sm text-gray-600">A private page for {contact.firstName}: upcoming sessions, quotes, invoices with what&apos;s been paid, and project progress. Linked from every invoice and quote they get.</p>
             <div className="flex flex-wrap gap-2">

@@ -228,6 +228,13 @@ export default async function ArtistPage({ params, searchParams }: { params: Pro
             <Field label="Kind"><input name="kind" defaultValue={a.kind} className="input" /></Field>
             <Field label="Genre"><input name="genre" defaultValue={a.genre ?? ""} className="input" /></Field>
             <Field label="Website"><input name="website" defaultValue={a.website ?? ""} className="input" /></Field>
+            <Field label="Sent by (producer / engineer)">
+              <select key={a.referrerId ?? ""} name="referrerId" defaultValue={a.referrerId ?? ""} className="input">
+                <option value="">Nobody (came to you directly)</option>
+                {contacts.map((c) => <option key={c.id} value={c.id}>{fullName(c)}</option>)}
+              </select>
+            </Field>
+            {a.referrerId && <Link href={`/producers/${a.referrerId}`} className="block text-xs link">Open their producer page →</Link>}
             <Field label="Notes"><textarea name="notes" rows={3} defaultValue={a.notes ?? ""} className="input" /></Field>
             <button className="btn-primary">Save</button>
           </form>
