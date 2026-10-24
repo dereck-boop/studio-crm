@@ -86,7 +86,7 @@ export default async function RoyaltiesPage({ searchParams }: { searchParams: Pr
               <Field label="Notes"><input name="notes" className="input" /></Field>
               <button className="btn-primary w-full">Add</button>
             </form>
-            <p className="mt-3 text-xs text-gray-500">Beat store sales and anything you invoiced are already counted; don&apos;t log those here.</p>
+            <p className="mt-3 text-xs text-gray-500">Anything you invoiced is already counted; don&apos;t log those here.</p>
           </Card>
           {bySong.length > 0 && (
             <Card title="Top earners (all time)">

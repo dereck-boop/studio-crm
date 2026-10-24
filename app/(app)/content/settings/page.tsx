@@ -51,7 +51,6 @@ export default async function GrowthSettingsPage({ searchParams }: { searchParam
               <h2 className="border-t border-gray-100 pt-4 text-lg text-black sm:col-span-2">Public pages</h2>
               <Field label="Link-in-bio intro line"><input name="bioIntro" defaultValue={studio.bioIntro ?? ""} className="input" placeholder="Recording, mixing and mastering" /></Field>
               <Field label="Work page intro"><input name="portfolioIntro" defaultValue={studio.portfolioIntro ?? ""} className="input" placeholder="Records made at Quiethouse" /></Field>
-              <Field label="Beat store intro"><input name="beatStoreIntro" defaultValue={studio.beatStoreIntro ?? ""} className="input" placeholder="Instrumentals by Dereck. Lease or buy exclusive." /></Field>
               <label className="flex items-start gap-2 self-end text-sm"><input type="checkbox" name="weeklySummary" defaultChecked={studio.weeklySummary} className="mt-1" /><span>Email me a summary every Monday: money in, sessions, posts, inquiries and goals.</span></label>
               <div className="sm:col-span-2"><button className="btn-primary">Save</button></div>
             </form>
@@ -104,7 +103,6 @@ export default async function GrowthSettingsPage({ searchParams }: { searchParam
             <ul className="space-y-1 text-sm">
               <li><a href={`${appUrl()}/bio/${studio.slug}`} className="link" target="_blank" rel="noreferrer">Link in bio</a></li>
               <li><a href={`${appUrl()}/work/${studio.slug}`} className="link" target="_blank" rel="noreferrer">Work / portfolio</a></li>
-              <li><a href={`${appUrl()}/store/${studio.slug}`} className="link" target="_blank" rel="noreferrer">Beat store</a></li>
             </ul>
           </Card>
         </div>

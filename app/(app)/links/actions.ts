@@ -9,7 +9,6 @@ function destination(fd: FormData, studioSlug: string) {
   const preset = str(fd, "preset");
   if (preset === "book") return `/book/${studioSlug}`;
   if (preset === "work") return `/work/${studioSlug}`;
-  if (preset === "store") return `/store/${studioSlug}`;
   const url = req(fd, "destination", "Where it goes");
   if (url.startsWith("/")) return url;
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;

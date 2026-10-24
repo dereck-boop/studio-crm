@@ -1,7 +1,7 @@
 import { addMonths } from "date-fns";
 import { db } from "./db";
 
-export const INCOME_KINDS = ["PRO (performance)", "SoundExchange", "Mechanical (The MLC)", "Distributor", "Producer points", "Sync fee", "Beat lease", "YouTube / Content ID", "Other"];
+export const INCOME_KINDS = ["PRO (performance)", "SoundExchange", "Mechanical (The MLC)", "Distributor", "Producer points", "Sync fee", "YouTube / Content ID", "Other"];
 
 /** Sources whose next payout is overdue: nothing received within the usual gap plus a month's grace. */
 export async function lateSources(studioId: string) {
