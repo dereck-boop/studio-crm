@@ -26,6 +26,7 @@ export async function ProjectForm({ studioId, project, defaults, action, submit 
       <ClientSelect name="clientId" defaultValue={project?.clientId ?? defaults?.clientId} placeholder="None" options={contacts.map((c) => ({ value: c.id, label: fullName(c) }))} />
       <Field label="Artist / group"><Select name="artistId" defaultValue={project?.artistId ?? defaults?.artistId} placeholder="None" options={artists.map((a) => ({ value: a.id, label: a.name }))} /></Field>
       <Field label="Company"><Select name="companyId" defaultValue={project?.companyId} placeholder="None" options={companies.map((c) => ({ value: c.id, label: c.name }))} /></Field>
+      <Field label="Sent by (if not the band's usual)"><Select name="referrerId" defaultValue={project?.referrerId} placeholder="Same as the band" options={contacts.map((c) => ({ value: c.id, label: fullName(c) }))} /></Field>
       <Field label="Project manager"><Select name="managerId" defaultValue={project?.managerId} placeholder="—" options={team.map((u) => ({ value: u.id, label: u.name }))} /></Field>
       <Field label="Budget ($)"><input name="budget" inputMode="decimal" defaultValue={project?.budget ? String(project.budget / 100) : ""} className="input" /></Field>
       <Field label="Start"><input name="startDate" type="date" defaultValue={toDateInput(project?.startDate)} className="input" /></Field>

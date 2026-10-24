@@ -25,8 +25,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     where: { id, studioId: user.studioId },
     include: {
       client: true,
-      artist: true,
+      artist: { include: { referrer: true } },
       company: true,
+      referrer: true,
       manager: true,
       milestones: { orderBy: [{ sortOrder: "asc" }], include: { invoice: true } },
       tracks: { orderBy: { sortOrder: "asc" }, include: { credits: { orderBy: { sortOrder: "asc" } }, splits: true } },
@@ -45,11 +46,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const hours = p.timeEntries.reduce((s, t) => s + ((t.endedAt ?? new Date()).getTime() - t.startedAt.getTime()) / 36e5, 0);
   const spent = p.expenses.reduce((s, e) => s + e.amount, 0);
   const bookedHours = p.bookings.filter((b) => !INACTIVE_BOOKING.includes(b.status)).reduce((s, b) => s + (b.endsAt.getTime() - b.startsAt.getTime()) / 36e5, 0);
+  const sentBy = p.referrer ?? p.artist?.referrer;
   return (
     <>
       <PageHeader
         title={p.name}
-        subtitle={[p.type, p.artist?.name, p.client && fullName(p.client)].filter(Boolean).join(" · ")}
+        subtitle={<>
+          {[p.type, p.artist?.name, p.client && fullName(p.client)].filter(Boolean).join(" · ")}
+          {sentBy && <> · sent by <Link href={`/producers/${sentBy.id}`} className="link">{fullName(sentBy)}</Link></>}
+        </>}
         actions={
           <>
             <form action={startPostFrom}><input type="hidden" name="projectId" value={id} /><button className="btn-secondary">Make a post</button></form>

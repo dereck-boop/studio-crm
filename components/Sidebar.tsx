@@ -6,7 +6,7 @@ import {
   BarChart3, Bell, Boxes, Briefcase, Building2, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
   Clock, FileText, FolderUp, LayoutGrid, LogOut, Megaphone, Menu, Mic2, Receipt, Settings, UserPlus, Users,
   ClipboardList, DoorOpen, Mail, Tag, X, Wallet, Gift, Landmark, AlarmClock, FileSignature,
-  Sparkles, Link2, TrendingUp, Newspaper, Images, Rocket, Coins, Disc3, Contact, Target, SlidersHorizontal, MessageCircle,
+  Sparkles, Link2, Headphones, TrendingUp, Newspaper, Images, Rocket, Coins, Disc3, Contact, Target, SlidersHorizontal, MessageCircle,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
@@ -29,6 +29,7 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
       { href: "/leads", label: "Leads", icon: UserPlus },
       { href: "/contacts", label: "Contacts", icon: Users },
       { href: "/artists", label: "Artists / Groups", icon: Mic2 },
+      { href: "/producers", label: "Producers / Engineers", icon: Headphones },
       { href: "/companies", label: "Companies", icon: Building2 },
       { href: "/events", label: "Events", icon: Megaphone },
     ],

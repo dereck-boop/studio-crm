@@ -22,6 +22,7 @@ const fields = async (fd: FormData, studioId: string) => ({
   clientId: await resolveClient(fd, studioId, "clientId"),
   artistId: str(fd, "artistId"),
   companyId: str(fd, "companyId"),
+  referrerId: str(fd, "referrerId"),
   managerId: str(fd, "managerId"),
   startDate: date(fd, "startDate"),
   dueDate: date(fd, "dueDate"),

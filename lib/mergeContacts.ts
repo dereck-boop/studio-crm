@@ -34,6 +34,8 @@ export async function mergeContacts(studioId: string, keepId: string, dupId: str
     await tx.credit.updateMany(move);
     await tx.expense.updateMany({ where: { payeeId: dupId }, data: { payeeId: keepId } });
     await tx.project.updateMany({ where: { clientId: dupId }, data: { clientId: keepId } });
+    await tx.project.updateMany({ where: { referrerId: dupId }, data: { referrerId: keepId } });
+    await tx.artist.updateMany({ where: { referrerId: dupId }, data: { referrerId: keepId } });
     await tx.equipmentIssue.updateMany({ where: { chargeTo: dupId }, data: { chargeTo: keepId } });
     await tx.activity.updateMany({ where: { studioId, entityType: "contact", entityId: dupId }, data: { entityId: keepId } });
 

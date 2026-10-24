@@ -210,6 +210,13 @@ export const EMAIL_TEMPLATES = {
     subject: "Your private {{artist}} page",
     body: "Hi {{client_name}},\n\nHere's your own private page for {{artist}} at {{studio_name}}: projects, songs in progress, review links, release plans and anything I share with the band.\n\n{{link}}\n\nThis link is just for you, so please don't forward it. Bookmark it and check back any time.\n\nThank you,\n{{sign_off}}",
   },
+  producer_page_link: {
+    label: "Producer page link",
+    when: "You click \"Email link\" on a producer or engineer's page.",
+    vars: ["client_name", "link"],
+    subject: "Everything you've sent to {{studio_name}}",
+    body: "Hi {{client_name}},\n\nHere's your own private page at {{studio_name}}: every band you've sent my way, where each project is at, and the review links to listen and leave notes, all in one place.\n\n{{link}}\n\nThis link is just for you, so please don't forward it. Bookmark it and check back any time.\n\nThank you,\n{{sign_off}}",
+  },
   band_page_update: {
     label: "Band page: something new",
     when: "You add a review link or resource to a band page and leave \"Email the band\" ticked. Goes to each member who has a link.",

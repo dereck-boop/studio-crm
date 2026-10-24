@@ -198,34 +198,38 @@ model Company {
 }
 
 model Contact {
-  id               String       @id @default(cuid())
-  studioId         String
-  studio           Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  firstName        String
-  lastName         String?
-  email            String?
-  phone            String?
-  role             String? // artist, producer, manager, A&R…
-  title            String? // job title at their company
-  companyId        String?
-  company          Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  stripeCustomerId String?
-  portalToken      String?      @unique // client portal access (file delivery/review)
-  notes            String?
-  tags             String[]
-  source           String? // how they found the studio: Instagram, referral, website…
-  w9ReceivedAt     DateTime? // for people the studio pays (session players, engineers)
-  networkRole      String? // in the network directory: session player, mastering engineer, designer, curator…
-  rate             String? // what they charge, as free text ("$150/song")
-  referralCode     String?      @unique // personal referral link /r/<code>
-  referredById     String? // the client who referred them
-  referredBy       Contact?     @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
-  referralRewardAt DateTime? // the referrer was credited for this client
-  unsubscribedAt   DateTime? // opted out of newsletters (never of invoices or booking emails)
-  firstLinkId      String? // the tracked link that first brought them in
-  firstLink        TrackedLink? @relation(fields: [firstLinkId], references: [id], onDelete: SetNull)
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  id                   String       @id @default(cuid())
+  studioId             String
+  studio               Studio       @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  firstName            String
+  lastName             String?
+  email                String?
+  phone                String?
+  role                 String? // artist, producer, manager, A&R…
+  title                String? // job title at their company
+  companyId            String?
+  company              Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  stripeCustomerId     String?
+  portalToken          String?      @unique // client portal access (file delivery/review)
+  notes                String?
+  tags                 String[]
+  source               String? // how they found the studio: Instagram, referral, website…
+  w9ReceivedAt         DateTime? // for people the studio pays (session players, engineers)
+  networkRole          String? // in the network directory: session player, mastering engineer, designer, curator…
+  rate                 String? // what they charge, as free text ("$150/song")
+  referralCode         String?      @unique // personal referral link /r/<code>
+  referredById         String? // the client who referred them
+  referredBy           Contact?     @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referralRewardAt     DateTime? // the referrer was credited for this client
+  unsubscribedAt       DateTime? // opted out of newsletters (never of invoices or booking emails)
+  firstLinkId          String? // the tracked link that first brought them in
+  firstLink            TrackedLink? @relation(fields: [firstLinkId], references: [id], onDelete: SetNull)
+  // Producers and engineers who send the studio work: their own private page (/producer/<token>); null = no access
+  producerPageToken    String?      @unique
+  producerPageOpenedAt DateTime?
+  producerPageVisits   Int          @default(0)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
   expenses      Expense[]
   agreements    Agreement[]
@@ -238,6 +242,8 @@ model Contact {
   syncPitches   SyncPitch[]
   campaignSends CampaignRecipient[]
   leaderOf      Artist[]            @relation("ArtistLeader")
+  sentArtists   Artist[]            @relation("ArtistReferrer")
+  sentProjects  Project[]           @relation("ProjectReferrer")
   bandMessages  BandMessage[]
   artists       ArtistMember[]
   leads         Lead[]
@@ -254,20 +260,23 @@ model Contact {
 }
 
 model Artist {
-  id        String   @id @default(cuid())
-  studioId  String
-  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
-  name      String
-  kind      String   @default("Artist") // Artist, Band, Group, Choir…
-  genre     String?
-  website   String?
-  notes     String?
+  id         String   @id @default(cuid())
+  studioId   String
+  studio     Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name       String
+  kind       String   @default("Artist") // Artist, Band, Group, Choir…
+  genre      String?
+  website    String?
+  notes      String?
   // The member who handles money: the only one who sees invoices, quotes and deposits on the band page
-  leaderId  String?
-  reviewUrl String? // the band's review.quiet.house link; the band page's "Listen" buttons stay hidden until it's set
-  leader    Contact? @relation("ArtistLeader", fields: [leaderId], references: [id], onDelete: SetNull)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  leaderId   String?
+  reviewUrl  String? // the band's review.quiet.house link; the band page's "Listen" buttons stay hidden until it's set
+  leader     Contact? @relation("ArtistLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  // The producer or engineer who sent this artist to the studio
+  referrerId String?
+  referrer   Contact? @relation("ArtistReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   members      ArtistMember[]
   resources    BandResource[]
@@ -281,6 +290,7 @@ model Artist {
   releases     Release[]
 
   @@index([studioId, name])
+  @@index([referrerId])
 }
 
 model ArtistMember {
@@ -601,6 +611,9 @@ model Project {
   budget          Int? // cents
   description     String?
   reviewUrl       String? // review.quiet.house link shown on the band page
+  // Who sent this one project when it isn't the artist's usual producer (empty = the artist's "Sent by")
+  referrerId      String?
+  referrer        Contact?      @relation("ProjectReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
   artworkUrl      String? // cover art link for the release kit
   // What the studio did on the project, for the credit line in credits and the release kit
   didTrack        Boolean       @default(false)

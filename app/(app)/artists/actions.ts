@@ -15,6 +15,7 @@ const fields = (fd: FormData) => ({
   genre: str(fd, "genre"),
   website: str(fd, "website"),
   notes: str(fd, "notes"),
+  referrerId: str(fd, "referrerId"),
 });
 
 export async function createArtist(fd: FormData) {
