@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -30,28 +31,28 @@ function fields(fd: FormData) {
   };
 }
 
-export async function createContact(fd: FormData) {
+async function createContact(fd: FormData) {
   const user = await requireUser();
   const c = await db.contact.create({ data: { studioId: user.studioId, ...fields(fd) } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "contact", entityId: c.id, action: "created", summary: `Added contact ${c.firstName}` });
   redirect(`/contacts/${c.id}`);
 }
 
-export async function updateContact(fd: FormData) {
+async function updateContact(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.contact.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
   revalidatePath(`/contacts/${id}`);
 }
 
-export async function deleteContact(fd: FormData) {
+async function deleteContact(fd: FormData) {
   const user = await requireUser();
   await db.contact.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/contacts");
 }
 
 /** Adds this person to a band/artist, typed by name (created in Artists if new). */
-export async function addContactToArtist(fd: FormData) {
+async function addContactToArtist(fd: FormData) {
   const user = await requireUser();
   const contact = await db.contact.findFirst({ where: { id: req(fd, "contactId"), studioId: user.studioId } });
   if (!contact) return;
@@ -61,7 +62,7 @@ export async function addContactToArtist(fd: FormData) {
   revalidatePath(`/contacts/${contact.id}`);
 }
 
-export async function removeContactFromArtist(fd: FormData) {
+async function removeContactFromArtist(fd: FormData) {
   const user = await requireUser();
   const contactId = req(fd, "contactId");
   if (!(await db.contact.findFirst({ where: { id: contactId, studioId: user.studioId } }))) return;
@@ -69,7 +70,7 @@ export async function removeContactFromArtist(fd: FormData) {
   revalidatePath(`/contacts/${contactId}`);
 }
 
-export async function mergeContact(fd: FormData) {
+async function mergeContact(fd: FormData) {
   const user = await requireUser();
   const keepId = req(fd, "keepId");
   const { keep, dupName } = await mergeContacts(user.studioId, keepId, req(fd, "dupId", "Contact to merge"));
@@ -78,7 +79,7 @@ export async function mergeContact(fd: FormData) {
 }
 
 /** Imports first name, last name and email from an uploaded CSV, skipping emails already here. */
-export async function importContacts(fd: FormData) {
+async function importContacts(fd: FormData) {
   const user = await requireUser();
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CSV file to import");
@@ -99,7 +100,7 @@ export async function importContacts(fd: FormData) {
 }
 
 /** Emails the client their private page link (upcoming sessions, invoices, project progress). */
-export async function emailClientPage(fd: FormData) {
+async function emailClientPage(fd: FormData) {
   const user = await requireUser();
   const c = await db.contact.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!c) throw new Error("Contact not found");
@@ -110,8 +111,20 @@ export async function emailClientPage(fd: FormData) {
 }
 
 /** New private link for the client page; the old one stops working. */
-export async function resetClientPage(fd: FormData) {
+async function resetClientPage(fd: FormData) {
   const user = await requireUser();
   await db.contact.updateMany({ where: { id: req(fd, "id"), studioId: user.studioId }, data: { portalToken: null } });
   revalidatePath(`/contacts/${req(fd, "id")}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createContactAction = safe(createContact);
+const updateContactAction = safe(updateContact);
+const deleteContactAction = safe(deleteContact);
+const addContactToArtistAction = safe(addContactToArtist);
+const removeContactFromArtistAction = safe(removeContactFromArtist);
+const mergeContactAction = safe(mergeContact);
+const importContactsAction = safe(importContacts);
+const emailClientPageAction = safe(emailClientPage);
+const resetClientPageAction = safe(resetClientPage);
+export { createContactAction as createContact, updateContactAction as updateContact, deleteContactAction as deleteContact, addContactToArtistAction as addContactToArtist, removeContactFromArtistAction as removeContactFromArtist, mergeContactAction as mergeContact, importContactsAction as importContacts, emailClientPageAction as emailClientPage, resetClientPageAction as resetClientPage };

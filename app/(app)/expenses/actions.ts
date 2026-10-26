@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -36,7 +37,7 @@ async function receiptFrom(fd: FormData) {
   return { name: file.name || "receipt", mimeType: file.type, data: Buffer.from(await file.arrayBuffer()) };
 }
 
-export async function createExpense(fd: FormData) {
+async function createExpense(fd: FormData) {
   const user = await requireUser();
   const data = await fields(fd, user.studioId);
   const receipt = await receiptFrom(fd);
@@ -47,7 +48,7 @@ export async function createExpense(fd: FormData) {
   if (back) redirect(back);
 }
 
-export async function updateExpense(fd: FormData) {
+async function updateExpense(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const before = await db.expense.findFirst({ where: { id, studioId: user.studioId } });
@@ -63,15 +64,22 @@ export async function updateExpense(fd: FormData) {
   revalidatePath("/expenses");
 }
 
-export async function removeReceipt(fd: FormData) {
+async function removeReceipt(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.expenseReceipt.deleteMany({ where: { expenseId: id, expense: { studioId: user.studioId } } });
   revalidatePath(`/expenses/${id}`);
 }
 
-export async function deleteExpense(fd: FormData) {
+async function deleteExpense(fd: FormData) {
   const user = await requireUser();
   await db.expense.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/expenses");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createExpenseAction = safe(createExpense);
+const updateExpenseAction = safe(updateExpense);
+const removeReceiptAction = safe(removeReceipt);
+const deleteExpenseAction = safe(deleteExpense);
+export { createExpenseAction as createExpense, updateExpenseAction as updateExpense, removeReceiptAction as removeReceipt, deleteExpenseAction as deleteExpense };

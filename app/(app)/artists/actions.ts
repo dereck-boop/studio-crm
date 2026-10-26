@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -18,7 +19,7 @@ const fields = (fd: FormData) => ({
   referrerId: str(fd, "referrerId"),
 });
 
-export async function createArtist(fd: FormData) {
+async function createArtist(fd: FormData) {
   const user = await requireUser();
   const a = await db.artist.create({ data: { studioId: user.studioId, ...fields(fd) } });
   const contactId = str(fd, "contactId");
@@ -26,14 +27,14 @@ export async function createArtist(fd: FormData) {
   redirect(`/artists/${a.id}`);
 }
 
-export async function updateArtist(fd: FormData) {
+async function updateArtist(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.artist.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
   revalidatePath(`/artists/${id}`);
 }
 
-export async function addMember(fd: FormData) {
+async function addMember(fd: FormData) {
   const user = await requireUser();
   const artistId = req(fd, "artistId");
   const contactId = req(fd, "contactId", "Contact");
@@ -50,7 +51,7 @@ export async function addMember(fd: FormData) {
   revalidatePath(`/artists/${artistId}`);
 }
 
-export async function removeMember(fd: FormData) {
+async function removeMember(fd: FormData) {
   const user = await requireUser();
   const artistId = req(fd, "artistId");
   if (!(await db.artist.findFirst({ where: { id: artistId, studioId: user.studioId } }))) return;
@@ -60,7 +61,7 @@ export async function removeMember(fd: FormData) {
   revalidatePath(`/artists/${artistId}`);
 }
 
-export async function deleteArtist(fd: FormData) {
+async function deleteArtist(fd: FormData) {
   const user = await requireUser();
   await db.artist.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/artists");
@@ -75,7 +76,7 @@ async function ownArtist(studioId: string, id: string) {
 }
 
 /** Gives a member their own band page link (a new one each time, so an old forwarded link stays dead). */
-export async function turnOnBandPage(fd: FormData) {
+async function turnOnBandPage(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   await db.artistMember.updateMany({ where: { artistId: a.id, contactId: req(fd, "contactId") }, data: { pageToken: newPageToken() } });
@@ -83,14 +84,14 @@ export async function turnOnBandPage(fd: FormData) {
 }
 
 /** Turns off one member's link right away. */
-export async function turnOffBandPage(fd: FormData) {
+async function turnOffBandPage(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   await db.artistMember.updateMany({ where: { artistId: a.id, contactId: req(fd, "contactId") }, data: { pageToken: null } });
   revalidatePath(`/artists/${a.id}`);
 }
 
-export async function emailBandPageLink(fd: FormData) {
+async function emailBandPageLink(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   const m = await db.artistMember.findUnique({ where: { artistId_contactId: { artistId: a.id, contactId: req(fd, "contactId") } }, include: { contact: true } });
@@ -106,7 +107,7 @@ export async function emailBandPageLink(fd: FormData) {
 }
 
 /** The band's review.quiet.house link; until it's set the band page shows no "Listen and leave notes" button. */
-export async function setBandReviewUrl(fd: FormData) {
+async function setBandReviewUrl(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   let reviewUrl = str(fd, "reviewUrl");
@@ -117,7 +118,7 @@ export async function setBandReviewUrl(fd: FormData) {
 }
 
 /** The leader is the one member who sees invoices, quotes and deposits on the band page. */
-export async function setBandLeader(fd: FormData) {
+async function setBandLeader(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   const contactId = str(fd, "contactId");
@@ -126,7 +127,7 @@ export async function setBandLeader(fd: FormData) {
   revalidatePath(`/artists/${a.id}`);
 }
 
-export async function addBandResource(fd: FormData) {
+async function addBandResource(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   const title = req(fd, "title", "Title");
@@ -141,14 +142,14 @@ export async function addBandResource(fd: FormData) {
   revalidatePath(`/artists/${a.id}`);
 }
 
-export async function deleteBandResource(fd: FormData) {
+async function deleteBandResource(fd: FormData) {
   const user = await requireUser();
   await db.bandResource.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath(`/artists/${req(fd, "artistId")}`);
 }
 
 /** The studio's side of the band page message thread. */
-export async function postBandMessage(fd: FormData) {
+async function postBandMessage(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
   const body = req(fd, "body", "Message").slice(0, 4000);
@@ -156,3 +157,19 @@ export async function postBandMessage(fd: FormData) {
   if (fd.get("email") !== null) await emailBand(a.id, "band_page_reply", { message: body }, user.id);
   revalidatePath(`/artists/${a.id}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createArtistAction = safe(createArtist);
+const updateArtistAction = safe(updateArtist);
+const addMemberAction = safe(addMember);
+const removeMemberAction = safe(removeMember);
+const deleteArtistAction = safe(deleteArtist);
+const turnOnBandPageAction = safe(turnOnBandPage);
+const turnOffBandPageAction = safe(turnOffBandPage);
+const emailBandPageLinkAction = safe(emailBandPageLink);
+const setBandReviewUrlAction = safe(setBandReviewUrl);
+const setBandLeaderAction = safe(setBandLeader);
+const addBandResourceAction = safe(addBandResource);
+const deleteBandResourceAction = safe(deleteBandResource);
+const postBandMessageAction = safe(postBandMessage);
+export { createArtistAction as createArtist, updateArtistAction as updateArtist, addMemberAction as addMember, removeMemberAction as removeMember, deleteArtistAction as deleteArtist, turnOnBandPageAction as turnOnBandPage, turnOffBandPageAction as turnOffBandPage, emailBandPageLinkAction as emailBandPageLink, setBandReviewUrlAction as setBandReviewUrl, setBandLeaderAction as setBandLeader, addBandResourceAction as addBandResource, deleteBandResourceAction as deleteBandResource, postBandMessageAction as postBandMessage };

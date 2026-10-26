@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -23,7 +24,7 @@ function fields(fd: FormData) {
   };
 }
 
-export async function createRelease(fd: FormData) {
+async function createRelease(fd: FormData) {
   const user = await requireUser();
   const releaseDate = date(fd, "releaseDate");
   if (!releaseDate) throw new Error("Pick the release date");
@@ -34,7 +35,7 @@ export async function createRelease(fd: FormData) {
   redirect(`/releases/${r.id}`);
 }
 
-export async function saveRelease(fd: FormData) {
+async function saveRelease(fd: FormData) {
   const user = await requireUser();
   const r = await db.release.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!r) return;
@@ -44,7 +45,7 @@ export async function saveRelease(fd: FormData) {
   revalidatePath(`/releases/${r.id}`);
 }
 
-export async function toggleStep(fd: FormData) {
+async function toggleStep(fd: FormData) {
   const user = await requireUser();
   const s = await db.releaseStep.findFirst({ where: { id: req(fd, "id"), release: { studioId: user.studioId } } });
   if (!s) return;
@@ -52,7 +53,7 @@ export async function toggleStep(fd: FormData) {
   revalidatePath(`/releases/${s.releaseId}`);
 }
 
-export async function addStep(fd: FormData) {
+async function addStep(fd: FormData) {
   const user = await requireUser();
   const r = await db.release.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { steps: true } });
   const dueDate = date(fd, "dueDate");
@@ -61,7 +62,7 @@ export async function addStep(fd: FormData) {
   revalidatePath(`/releases/${r.id}`);
 }
 
-export async function deleteRelease(fd: FormData) {
+async function deleteRelease(fd: FormData) {
   const user = await requireUser();
   const r = await db.release.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!r) return;
@@ -70,3 +71,11 @@ export async function deleteRelease(fd: FormData) {
   await db.release.delete({ where: { id: r.id } });
   redirect("/releases");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createReleaseAction = safe(createRelease);
+const saveReleaseAction = safe(saveRelease);
+const toggleStepAction = safe(toggleStep);
+const addStepAction = safe(addStep);
+const deleteReleaseAction = safe(deleteRelease);
+export { createReleaseAction as createRelease, saveReleaseAction as saveRelease, toggleStepAction as toggleStep, addStepAction as addStep, deleteReleaseAction as deleteRelease };

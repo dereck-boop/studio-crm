@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { randomBytes } from "crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -45,7 +46,7 @@ async function fields(fd: FormData, studioId: string) {
   };
 }
 
-export async function createEvent(fd: FormData) {
+async function createEvent(fd: FormData) {
   const user = await requireUser();
   const e = await db.event.create({ data: { studioId: user.studioId, ...(await fields(fd, user.studioId)) } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "event", entityId: e.id, action: "created", summary: `Added event “${e.title}”` });
@@ -53,28 +54,36 @@ export async function createEvent(fd: FormData) {
   redirect(str(fd, "back") ?? "/events");
 }
 
-export async function updateEvent(fd: FormData) {
+async function updateEvent(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.event.updateMany({ where: { id, studioId: user.studioId }, data: await fields(fd, user.studioId) });
   redirect("/events");
 }
 
-export async function deleteEvent(fd: FormData) {
+async function deleteEvent(fd: FormData) {
   const user = await requireUser();
   await db.event.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/events");
 }
 
 /** Turn the calendar feed on, or give it a new secret address (the old one stops working). */
-export async function resetCalendarFeed() {
+async function resetCalendarFeed() {
   const user = await requireRole("ADMIN");
   await db.studio.update({ where: { id: user.studioId }, data: { calendarToken: randomBytes(18).toString("base64url") } });
   revalidatePath("/events");
 }
 
-export async function disableCalendarFeed() {
+async function disableCalendarFeed() {
   const user = await requireRole("ADMIN");
   await db.studio.update({ where: { id: user.studioId }, data: { calendarToken: null } });
   revalidatePath("/events");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createEventAction = safe(createEvent);
+const updateEventAction = safe(updateEvent);
+const deleteEventAction = safe(deleteEvent);
+const resetCalendarFeedAction = safe(resetCalendarFeed);
+const disableCalendarFeedAction = safe(disableCalendarFeed);
+export { createEventAction as createEvent, updateEventAction as updateEvent, deleteEventAction as deleteEvent, resetCalendarFeedAction as resetCalendarFeed, disableCalendarFeedAction as disableCalendarFeed };

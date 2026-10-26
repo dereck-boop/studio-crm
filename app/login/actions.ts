@@ -1,10 +1,11 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, destroySession, endTwoStep, pendingTwoStep, startTwoStep, verifyPassword } from "@/lib/auth";
 import { checkCode, openSecret, useRecoveryCode } from "@/lib/totp";
 
-export async function login(_: string | null, fd: FormData) {
+async function login(_: string | null, fd: FormData) {
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const user = await db.user.findUnique({ where: { email } });
@@ -20,7 +21,7 @@ export async function login(_: string | null, fd: FormData) {
 }
 
 /** Second step: the 6-digit code from the authenticator app, or one of the backup codes. */
-export async function verifyTwoStep(_: string | null, fd: FormData) {
+async function verifyTwoStep(_: string | null, fd: FormData) {
   const pending = await pendingTwoStep();
   if (!pending) redirect("/login");
   const user = await db.user.findUnique({ where: { id: pending.userId } });
@@ -47,7 +48,13 @@ export async function verifyTwoStep(_: string | null, fd: FormData) {
   redirect("/dashboard");
 }
 
-export async function logout() {
+async function logout() {
   await destroySession();
   redirect("/login");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const loginAction = safe(login);
+const verifyTwoStepAction = safe(verifyTwoStep);
+const logoutAction = safe(logout);
+export { loginAction as login, verifyTwoStepAction as verifyTwoStep, logoutAction as logout };

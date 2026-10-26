@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { PaymentMethod } from "@prisma/client";
@@ -45,7 +46,7 @@ async function own(studioId: string, id: string) {
   return inv;
 }
 
-export async function createInvoice(fd: FormData) {
+async function createInvoice(fd: FormData) {
   const user = await requireUser();
   const items = parseItems(str(fd, "items"));
   if (!items.length) throw new Error("Add at least one line item");
@@ -54,7 +55,7 @@ export async function createInvoice(fd: FormData) {
   redirect(`/invoices/${inv.id}`);
 }
 
-export async function updateInvoice(fd: FormData) {
+async function updateInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status === "VOID") throw new Error("Void invoices can't be edited");
@@ -72,7 +73,7 @@ export async function updateInvoice(fd: FormData) {
 }
 
 /** Credit any paid booking deposits for this invoice's client or project. */
-export async function applyDeposits(fd: FormData) {
+async function applyDeposits(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status === "VOID" || inv.isDeposit) throw new Error("Deposits can't be credited on this invoice");
@@ -82,21 +83,21 @@ export async function applyDeposits(fd: FormData) {
 }
 
 /** Turn the automatic payment reminders off or back on for one invoice. */
-export async function setReminders(fd: FormData) {
+async function setReminders(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   await db.invoice.update({ where: { id: inv.id }, data: { remindersPaused: fd.get("paused") === "1" } });
   revalidatePath(`/invoices/${inv.id}`);
 }
 
-export async function markSent(fd: FormData) {
+async function markSent(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: inv.sentAt ?? new Date(), status: inv.status === "DRAFT" ? "SENT" : inv.status } });
   revalidatePath(`/invoices/${inv.id}`);
 }
 
-export async function voidInvoice(fd: FormData) {
+async function voidInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   // A voided bill frees what it billed: credited deposits, sessions, timed work and gift card balances.
@@ -113,7 +114,7 @@ export async function voidInvoice(fd: FormData) {
 }
 
 /** Takes a gift card's balance off what's owed on this invoice. */
-export async function applyGiftCard(fd: FormData) {
+async function applyGiftCard(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status === "VOID" || inv.status === "PAID") throw new Error("Nothing to pay on this invoice");
@@ -123,7 +124,7 @@ export async function applyGiftCard(fd: FormData) {
 }
 
 /** Emails the invoice (or booking deposit request) to the client and marks it sent, using the subject and message as reviewed on the page. */
-export async function emailInvoice(fd: FormData) {
+async function emailInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   const result = await sendInvoiceEmail(inv.id, user.id, reviewed(fd));
@@ -132,7 +133,7 @@ export async function emailInvoice(fd: FormData) {
 }
 
 /** Ask for a deposit (a % of the total) on the pay link before the rest, or clear it to ask for the full balance. */
-export async function setInvoiceDeposit(fd: FormData) {
+async function setInvoiceDeposit(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   const percent = fd.get("clear") ? null : int(fd, "depositPercent");
@@ -142,7 +143,7 @@ export async function setInvoiceDeposit(fd: FormData) {
   revalidatePath(`/invoices/${inv.id}`);
 }
 
-export async function recordPayment(fd: FormData) {
+async function recordPayment(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   const amount = toCents(fd.get("amount"));
@@ -184,7 +185,7 @@ export async function recordPayment(fd: FormData) {
   revalidatePath(`/invoices/${inv.id}`);
 }
 
-export async function deletePayment(fd: FormData) {
+async function deletePayment(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   const p = await db.payment.findFirst({ where: { id: req(fd, "paymentId"), invoiceId: inv.id } });
@@ -198,7 +199,7 @@ export async function deletePayment(fd: FormData) {
   revalidatePath(`/invoices/${inv.id}`);
 }
 
-export async function deleteInvoice(fd: FormData) {
+async function deleteInvoice(fd: FormData) {
   const user = await requireUser();
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status !== "DRAFT" || inv.amountPaid > 0) throw new Error("Only unpaid drafts can be deleted. Void it instead.");
@@ -207,7 +208,7 @@ export async function deleteInvoice(fd: FormData) {
 }
 
 /** Bill a project milestone: draft invoice for its amount, linked back to the milestone. */
-export async function invoiceMilestone(fd: FormData) {
+async function invoiceMilestone(fd: FormData) {
   const user = await requireUser();
   const m = await db.milestone.findFirst({ where: { id: req(fd, "milestoneId"), project: { studioId: user.studioId } }, include: { project: true } });
   if (!m || !m.billAmount) throw new Error("Milestone has no bill amount");
@@ -238,7 +239,7 @@ async function bookingContact(
 }
 
 /** Create (or open) the deposit invoice for a booking. Ensures the booking has a client contact. */
-export async function createDepositInvoice(fd: FormData) {
+async function createDepositInvoice(fd: FormData) {
   const user = await requireUser();
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true } });
   if (!b || !b.depositAmount) throw new Error("Set a deposit amount on the booking first");
@@ -257,7 +258,7 @@ export async function createDepositInvoice(fd: FormData) {
  * Bill a session: a draft invoice priced from the booking (its quoted rate, else the package or
  * studio rate × hours), with the session's paid deposit taken off. The booking is marked billed.
  */
-export async function invoiceBooking(fd: FormData) {
+async function invoiceBooking(fd: FormData) {
   const user = await requireUser();
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true, creditUses: { include: { credit: true } }, reservations: { where: { billable: true, invoiceItemId: null }, include: { equipment: true } } } });
   if (!b) throw new Error("Booking not found");
@@ -293,7 +294,7 @@ export async function invoiceBooking(fd: FormData) {
 }
 
 /** Bill a band/artist's unbilled time: one line per timed task (hours × rate). Entries are marked billed. */
-export async function invoiceTime(fd: FormData) {
+async function invoiceTime(fd: FormData) {
   const user = await requireUser();
   const artist = await db.artist.findFirst({ where: { id: req(fd, "artistId"), studioId: user.studioId } });
   if (!artist) throw new Error("Band / artist not found");
@@ -330,7 +331,7 @@ export async function invoiceTime(fd: FormData) {
  * Nothing is emailed: the invoices are never marked sent and reminders are paused. Rows already
  * imported (same invoice number, or same day, client and amount) are skipped, so re-running is safe.
  */
-export async function importInvoices(fd: FormData) {
+async function importInvoices(fd: FormData) {
   const user = await requireRole("ADMIN");
   const bundled = str(fd, "bundled") === "wave2026";
   const file = fd.get("file");
@@ -392,3 +393,23 @@ export async function importInvoices(fd: FormData) {
   const s = plan.skipped;
   redirect(`/invoices/import?added=${added}&total=${sum}&contacts=${newContacts}&already=${already}&unpaid=${s.unpaid}&otherYear=${s.otherYear}&repeat=${s.repeat}&noDate=${s.noDate}&noCustomer=${s.noCustomer}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createInvoiceAction = safe(createInvoice);
+const updateInvoiceAction = safe(updateInvoice);
+const applyDepositsAction = safe(applyDeposits);
+const setRemindersAction = safe(setReminders);
+const markSentAction = safe(markSent);
+const voidInvoiceAction = safe(voidInvoice);
+const applyGiftCardAction = safe(applyGiftCard);
+const emailInvoiceAction = safe(emailInvoice);
+const setInvoiceDepositAction = safe(setInvoiceDeposit);
+const recordPaymentAction = safe(recordPayment);
+const deletePaymentAction = safe(deletePayment);
+const deleteInvoiceAction = safe(deleteInvoice);
+const invoiceMilestoneAction = safe(invoiceMilestone);
+const createDepositInvoiceAction = safe(createDepositInvoice);
+const invoiceBookingAction = safe(invoiceBooking);
+const invoiceTimeAction = safe(invoiceTime);
+const importInvoicesAction = safe(importInvoices);
+export { createInvoiceAction as createInvoice, updateInvoiceAction as updateInvoice, applyDepositsAction as applyDeposits, setRemindersAction as setReminders, markSentAction as markSent, voidInvoiceAction as voidInvoice, applyGiftCardAction as applyGiftCard, emailInvoiceAction as emailInvoice, setInvoiceDepositAction as setInvoiceDeposit, recordPaymentAction as recordPayment, deletePaymentAction as deletePayment, deleteInvoiceAction as deleteInvoice, invoiceMilestoneAction as invoiceMilestone, createDepositInvoiceAction as createDepositInvoice, invoiceBookingAction as invoiceBooking, invoiceTimeAction as invoiceTime, importInvoicesAction as importInvoices };

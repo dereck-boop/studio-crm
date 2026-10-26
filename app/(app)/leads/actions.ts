@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { LeadStatus } from "@prisma/client";
@@ -36,7 +37,7 @@ async function resolveArtist(fd: FormData, studioId: string, contactId: string |
   return { artistId: artist.id, artistName: null };
 }
 
-export async function createLead(fd: FormData) {
+async function createLead(fd: FormData) {
   const user = await requireUser();
   const data = fields(fd);
   const lead = await db.lead.create({
@@ -46,7 +47,7 @@ export async function createLead(fd: FormData) {
   redirect(`/leads/${lead.id}`);
 }
 
-export async function updateLead(fd: FormData) {
+async function updateLead(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const data = fields(fd);
@@ -54,7 +55,7 @@ export async function updateLead(fd: FormData) {
   revalidatePath(`/leads/${id}`);
 }
 
-export async function setLeadStatus(fd: FormData) {
+async function setLeadStatus(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const status = req(fd, "status") as LeadStatus;
@@ -69,7 +70,7 @@ export async function setLeadStatus(fd: FormData) {
 }
 
 /** Win the lead: ensure a contact exists, create the project, link everything. */
-export async function convertLead(fd: FormData) {
+async function convertLead(fd: FormData) {
   const user = await requireUser();
   const lead = await db.lead.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!lead) throw new Error("Lead not found");
@@ -116,8 +117,16 @@ export async function convertLead(fd: FormData) {
   redirect(`/projects/${project.id}`);
 }
 
-export async function deleteLead(fd: FormData) {
+async function deleteLead(fd: FormData) {
   const user = await requireUser();
   await db.lead.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/leads");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createLeadAction = safe(createLead);
+const updateLeadAction = safe(updateLead);
+const setLeadStatusAction = safe(setLeadStatus);
+const convertLeadAction = safe(convertLead);
+const deleteLeadAction = safe(deleteLead);
+export { createLeadAction as createLead, updateLeadAction as updateLead, setLeadStatusAction as setLeadStatus, convertLeadAction as convertLead, deleteLeadAction as deleteLead };

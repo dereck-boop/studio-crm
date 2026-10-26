@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { db } from "@/lib/db";
 import { closedOn } from "@/lib/events";
 import { logActivity } from "@/lib/activity";
@@ -23,7 +24,7 @@ const listDays = (days: Date[]) => {
 
 export type RequestResult = { ok?: boolean; error?: string } | null;
 
-export async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestResult> {
+async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestResult> {
   if (str(fd, "website")) return { ok: true }; // honeypot: bots fill hidden fields
   try {
     const studio = await db.studio.findUnique({ where: { slug: req(fd, "slug") } });
@@ -108,3 +109,7 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     return { error: (e as Error).message };
   }
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const requestBookingAction = safe(requestBooking);
+export { requestBookingAction as requestBooking };

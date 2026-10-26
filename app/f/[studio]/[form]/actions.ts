@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { db } from "@/lib/db";
 import { findArtist } from "@/lib/artists";
 import { logActivity } from "@/lib/activity";
@@ -13,7 +14,7 @@ import { setReferrer } from "@/lib/referrals";
 export type SubmitResult = { ok?: string; error?: string } | null;
 
 /** Public web form submission: creates a lead, alerts the studio and auto-replies to the sender. */
-export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<SubmitResult> {
+async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<SubmitResult> {
   if (str(fd, "website")) return { ok: "Thanks!" }; // honeypot
   const started = Number(str(fd, "t") ?? 0);
   if (started && Date.now() - started < 2500) return { ok: "Thanks!" }; // submitted faster than a person can type
@@ -88,3 +89,7 @@ export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<Sub
   }
   return { ok: form.successText };
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const submitLeadFormAction = safe(submitLeadForm);
+export { submitLeadFormAction as submitLeadForm };

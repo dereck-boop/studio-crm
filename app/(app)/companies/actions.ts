@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -24,14 +25,14 @@ async function addPerson(fd: FormData, studioId: string, companyId: string) {
   });
 }
 
-export async function createCompany(fd: FormData) {
+async function createCompany(fd: FormData) {
   const user = await requireUser();
   const c = await db.company.create({ data: { studioId: user.studioId, ...fields(fd) } });
   await addPerson(fd, user.studioId, c.id);
   redirect(`/companies/${c.id}`);
 }
 
-export async function addCompanyPerson(fd: FormData) {
+async function addCompanyPerson(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   if (!(await db.company.findFirst({ where: { id, studioId: user.studioId } }))) return;
@@ -39,15 +40,22 @@ export async function addCompanyPerson(fd: FormData) {
   revalidatePath(`/companies/${id}`);
 }
 
-export async function updateCompany(fd: FormData) {
+async function updateCompany(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.company.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
   revalidatePath(`/companies/${id}`);
 }
 
-export async function deleteCompany(fd: FormData) {
+async function deleteCompany(fd: FormData) {
   const user = await requireUser();
   await db.company.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/companies");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createCompanyAction = safe(createCompany);
+const addCompanyPersonAction = safe(addCompanyPerson);
+const updateCompanyAction = safe(updateCompany);
+const deleteCompanyAction = safe(deleteCompany);
+export { createCompanyAction as createCompany, addCompanyPersonAction as addCompanyPerson, updateCompanyAction as updateCompany, deleteCompanyAction as deleteCompany };

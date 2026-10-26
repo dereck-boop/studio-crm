@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -25,7 +26,7 @@ function fields(fd: FormData) {
   };
 }
 
-export async function savePortfolioItem(fd: FormData) {
+async function savePortfolioItem(fd: FormData) {
   const user = await requireUser();
   const id = str(fd, "id");
   if (id) await db.portfolioItem.updateMany({ where: { id, studioId: user.studioId }, data: fields(fd) });
@@ -33,14 +34,14 @@ export async function savePortfolioItem(fd: FormData) {
   revalidatePath("/portfolio");
 }
 
-export async function deletePortfolioItem(fd: FormData) {
+async function deletePortfolioItem(fd: FormData) {
   const user = await requireUser();
   await db.portfolioItem.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath("/portfolio");
 }
 
 /** One click from a finished song: title, artist, year and the studio's roles from its credits. */
-export async function addFromTrack(fd: FormData) {
+async function addFromTrack(fd: FormData) {
   const user = await requireUser();
   const t = await db.track.findFirst({ where: { id: req(fd, "trackId"), project: { studioId: user.studioId } }, include: { credits: true, project: { include: { artist: true, client: true } } } });
   if (!t) return;
@@ -54,7 +55,7 @@ export async function addFromTrack(fd: FormData) {
   revalidatePath("/portfolio");
 }
 
-export async function setTestimonial(fd: FormData) {
+async function setTestimonial(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const what = req(fd, "what");
@@ -63,14 +64,14 @@ export async function setTestimonial(fd: FormData) {
   revalidatePath("/portfolio");
 }
 
-export async function addTestimonial(fd: FormData) {
+async function addTestimonial(fd: FormData) {
   const user = await requireUser();
   await db.testimonial.create({ data: { studioId: user.studioId, name: req(fd, "name", "Name"), body: req(fd, "body", "What they said"), approved: true, canShare: true } });
   revalidatePath("/portfolio");
 }
 
 /** Adds credits from a CSV upload, or Dereck's bundled Bandcamp list when no file is chosen. */
-export async function importPortfolioCsv(fd: FormData) {
+async function importPortfolioCsv(fd: FormData) {
   const user = await requireUser();
   const file = fd.get("file");
   const csv = file instanceof File && file.size > 0 ? await file.text() : fd.get("bundled") ? BANDCAMP_CREDITS_CSV : null;
@@ -83,3 +84,12 @@ export async function importPortfolioCsv(fd: FormData) {
   revalidatePath(`/work/${user.studio.slug}`);
   redirect(`/portfolio?imported=${create.filter((c) => c.published).length}&hidden=${create.filter((c) => !c.published).length}&skipped=${skipped}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const savePortfolioItemAction = safe(savePortfolioItem);
+const deletePortfolioItemAction = safe(deletePortfolioItem);
+const addFromTrackAction = safe(addFromTrack);
+const setTestimonialAction = safe(setTestimonial);
+const addTestimonialAction = safe(addTestimonial);
+const importPortfolioCsvAction = safe(importPortfolioCsv);
+export { savePortfolioItemAction as savePortfolioItem, deletePortfolioItemAction as deletePortfolioItem, addFromTrackAction as addFromTrack, setTestimonialAction as setTestimonial, addTestimonialAction as addTestimonial, importPortfolioCsvAction as importPortfolioCsv };

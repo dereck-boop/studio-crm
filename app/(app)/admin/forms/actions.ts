@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -12,7 +13,7 @@ async function uniqueSlug(studioId: string, base: string, exceptId?: string) {
   return slug;
 }
 
-export async function createLeadForm() {
+async function createLeadForm() {
   const user = await requireRole("ADMIN");
   const count = await db.leadForm.count({ where: { studioId: user.studioId } });
   const name = count ? `Contact form ${count + 1}` : "Contact form";
@@ -22,7 +23,7 @@ export async function createLeadForm() {
   redirect(`/admin/forms/${form.id}`);
 }
 
-export async function saveLeadForm(fd: FormData) {
+async function saveLeadForm(fd: FormData) {
   const user = await requireRole("ADMIN");
   const id = req(fd, "id");
   const fields = parseFields(str(fd, "fields") ?? "[]");
@@ -44,8 +45,14 @@ export async function saveLeadForm(fd: FormData) {
   redirect(`/admin/forms/${id}?saved=1`);
 }
 
-export async function deleteLeadForm(fd: FormData) {
+async function deleteLeadForm(fd: FormData) {
   const user = await requireRole("ADMIN");
   await db.leadForm.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/admin/forms");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createLeadFormAction = safe(createLeadForm);
+const saveLeadFormAction = safe(saveLeadForm);
+const deleteLeadFormAction = safe(deleteLeadForm);
+export { createLeadFormAction as createLeadForm, saveLeadFormAction as saveLeadForm, deleteLeadFormAction as deleteLeadForm };

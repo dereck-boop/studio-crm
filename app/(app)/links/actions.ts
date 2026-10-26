@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -14,7 +15,7 @@ function destination(fd: FormData, studioSlug: string) {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
-export async function createLink(fd: FormData) {
+async function createLink(fd: FormData) {
   const user = await requireUser();
   const label = req(fd, "label", "Name");
   const wanted = str(fd, "slug")?.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -27,7 +28,7 @@ export async function createLink(fd: FormData) {
   revalidatePath("/links");
 }
 
-export async function updateLink(fd: FormData) {
+async function updateLink(fd: FormData) {
   const user = await requireUser();
   await db.trackedLink.updateMany({
     where: { id: req(fd, "id"), studioId: user.studioId },
@@ -37,7 +38,7 @@ export async function updateLink(fd: FormData) {
 }
 
 /** Adds the usual link-in-bio buttons that aren't there yet. */
-export async function addBioDefaults() {
+async function addBioDefaults() {
   const user = await requireUser();
   const s = user.studio;
   const want = [
@@ -52,3 +53,9 @@ export async function addBioDefaults() {
   }
   revalidatePath("/links");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createLinkAction = safe(createLink);
+const updateLinkAction = safe(updateLink);
+const addBioDefaultsAction = safe(addBioDefaults);
+export { createLinkAction as createLink, updateLinkAction as updateLink, addBioDefaultsAction as addBioDefaults };

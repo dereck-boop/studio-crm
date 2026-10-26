@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 
 /** A day package (prepaid studio days) or a gift card (dollar value), with an invoice for the buyer. */
-export async function createCredit(fd: FormData) {
+async function createCredit(fd: FormData) {
   const user = await requireUser();
   const kind = str(fd, "kind") === "GIFT" ? "GIFT" : "PACKAGE";
   const contactId = await resolveClient(fd, user.studioId, "contactId");
@@ -57,7 +58,7 @@ async function own(studioId: string, id: string) {
   return c;
 }
 
-export async function updateCredit(fd: FormData) {
+async function updateCredit(fd: FormData) {
   const user = await requireUser();
   const c = await own(user.studioId, req(fd, "id"));
   await db.credit.update({
@@ -67,7 +68,7 @@ export async function updateCredit(fd: FormData) {
   revalidatePath(`/packages/${c.id}`);
 }
 
-export async function deleteCredit(fd: FormData) {
+async function deleteCredit(fd: FormData) {
   const user = await requireUser();
   const c = await own(user.studioId, req(fd, "id"));
   if (c.uses.length) throw new Error("It's been used; it can't be deleted. Set an expiry date instead.");
@@ -76,7 +77,7 @@ export async function deleteCredit(fd: FormData) {
 }
 
 /** Record use that happened outside a booking or invoice (e.g. a day used before the CRM). */
-export async function addManualUse(fd: FormData) {
+async function addManualUse(fd: FormData) {
   const user = await requireUser();
   const c = await own(user.studioId, req(fd, "id"));
   const amount = c.kind === "PACKAGE" ? int(fd, "amount") ?? 1 : toCents(fd.get("amount")) ?? 0;
@@ -85,7 +86,7 @@ export async function addManualUse(fd: FormData) {
   revalidatePath(`/packages/${c.id}`);
 }
 
-export async function undoUse(fd: FormData) {
+async function undoUse(fd: FormData) {
   const user = await requireUser();
   const u = await db.creditUse.findFirst({ where: { id: req(fd, "useId"), credit: { studioId: user.studioId } }, include: { credit: true } });
   if (!u) return;
@@ -98,7 +99,7 @@ export async function undoUse(fd: FormData) {
 }
 
 /** Use one day of a client's package on a booking. */
-export async function usePackageDay(fd: FormData) {
+async function usePackageDay(fd: FormData) {
   const user = await requireUser();
   const c = await own(user.studioId, req(fd, "creditId"));
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId } });
@@ -110,7 +111,7 @@ export async function usePackageDay(fd: FormData) {
 }
 
 /** Emails the gift card (a printable page with the code) to the person it's for, or the buyer. */
-export async function emailGiftCard(fd: FormData) {
+async function emailGiftCard(fd: FormData) {
   const user = await requireUser();
   const c = await db.credit.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true } });
   if (!c) throw new Error("Not found");
@@ -125,3 +126,13 @@ export async function emailGiftCard(fd: FormData) {
   });
   redirect(`/packages/${c.id}${emailFlash(r, to)}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createCreditAction = safe(createCredit);
+const updateCreditAction = safe(updateCredit);
+const deleteCreditAction = safe(deleteCredit);
+const addManualUseAction = safe(addManualUse);
+const undoUseAction = safe(undoUse);
+const usePackageDayAction = safe(usePackageDay);
+const emailGiftCardAction = safe(emailGiftCard);
+export { createCreditAction as createCredit, updateCreditAction as updateCredit, deleteCreditAction as deleteCredit, addManualUseAction as addManualUse, undoUseAction as undoUse, usePackageDayAction as usePackageDay, emailGiftCardAction as emailGiftCard };

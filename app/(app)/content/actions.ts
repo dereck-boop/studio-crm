@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -23,7 +24,7 @@ async function own(studioId: string, id: string) {
 const platformsFrom = (fd: FormData) => fd.getAll("platforms").map(String).filter((p) => (PLATFORMS as readonly string[]).includes(p));
 
 /** Quick add from the idea bank (title, theme, format). */
-export async function addIdea(fd: FormData) {
+async function addIdea(fd: FormData) {
   const user = await requireUser();
   const scheduledAt = date(fd, "scheduledAt");
   await db.contentPost.create({
@@ -41,14 +42,14 @@ export async function addIdea(fd: FormData) {
   revalidatePath("/content");
 }
 
-export async function addStarterIdeas() {
+async function addStarterIdeas() {
   const user = await requireUser();
   await db.contentPost.createMany({ data: STARTER_IDEAS.map((i) => ({ ...i, studioId: user.studioId, platforms: ["Instagram", "TikTok"], status: "IDEA" })) });
   revalidatePath("/content");
 }
 
 /** A post started from real work: a project, song, release or booking, so the AI has facts to use. */
-export async function startPostFrom(fd: FormData) {
+async function startPostFrom(fd: FormData) {
   const user = await requireUser();
   const projectId = str(fd, "projectId");
   const trackId = str(fd, "trackId");
@@ -73,7 +74,7 @@ export async function startPostFrom(fd: FormData) {
   redirect(`/content/${post.id}`);
 }
 
-export async function savePost(fd: FormData) {
+async function savePost(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   const status = (str(fd, "status") ?? p.status) as PostStatus;
@@ -117,7 +118,7 @@ export async function savePost(fd: FormData) {
   revalidatePath("/content");
 }
 
-export async function setPostStatus(fd: FormData) {
+async function setPostStatus(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   const status = req(fd, "status") as PostStatus;
@@ -127,7 +128,7 @@ export async function setPostStatus(fd: FormData) {
 }
 
 /** Drag-free scheduling from the board: pick a day. */
-export async function schedulePost(fd: FormData) {
+async function schedulePost(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   const day = str(fd, "day");
@@ -135,7 +136,7 @@ export async function schedulePost(fd: FormData) {
   revalidatePath("/content");
 }
 
-export async function deletePost(fd: FormData) {
+async function deletePost(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   await db.contentPost.delete({ where: { id: p.id } });
@@ -157,7 +158,7 @@ async function postContext(postId: string) {
   return lines.join("\n");
 }
 
-export async function aiDraft(fd: FormData) {
+async function aiDraft(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   const path = `/content/${p.id}`;
@@ -183,7 +184,7 @@ export async function aiDraft(fd: FormData) {
   back(path, "msg", "Draft written. Edit anything before it goes out.");
 }
 
-export async function aiIdeas() {
+async function aiIdeas() {
   const user = await requireUser();
   let ideas;
   try {
@@ -203,7 +204,7 @@ export async function aiIdeas() {
   back("/content?view=ideas", "msg", `${ideas!.length} new ideas added to the bank.`);
 }
 
-export async function makePostLink(fd: FormData) {
+async function makePostLink(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   await ensurePostLink(p, user.studio.slug);
@@ -211,7 +212,7 @@ export async function makePostLink(fd: FormData) {
 }
 
 /** Post now to Instagram through the studio's own connection (photo or Reel from a public link). */
-export async function publishInstagram(fd: FormData) {
+async function publishInstagram(fd: FormData) {
   const user = await requireRole("ADMIN");
   const p = await own(user.studioId, req(fd, "id"));
   const path = `/content/${p.id}`;
@@ -234,7 +235,7 @@ export async function publishInstagram(fd: FormData) {
 }
 
 /** Post (or schedule) to every chosen platform through Ayrshare. */
-export async function publishScheduler(fd: FormData) {
+async function publishScheduler(fd: FormData) {
   const user = await requireRole("ADMIN");
   const p = await own(user.studioId, req(fd, "id"));
   const path = `/content/${p.id}`;
@@ -254,7 +255,7 @@ export async function publishScheduler(fd: FormData) {
   }
 }
 
-export async function addPostStat(fd: FormData) {
+async function addPostStat(fd: FormData) {
   const user = await requireUser();
   const p = await own(user.studioId, req(fd, "id"));
   await db.postStat.create({
@@ -262,3 +263,19 @@ export async function addPostStat(fd: FormData) {
   });
   revalidatePath(`/content/${p.id}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const addIdeaAction = safe(addIdea);
+const addStarterIdeasAction = safe(addStarterIdeas);
+const startPostFromAction = safe(startPostFrom);
+const savePostAction = safe(savePost);
+const setPostStatusAction = safe(setPostStatus);
+const schedulePostAction = safe(schedulePost);
+const deletePostAction = safe(deletePost);
+const aiDraftAction = safe(aiDraft);
+const aiIdeasAction = safe(aiIdeas);
+const makePostLinkAction = safe(makePostLink);
+const publishInstagramAction = safe(publishInstagram);
+const publishSchedulerAction = safe(publishScheduler);
+const addPostStatAction = safe(addPostStat);
+export { addIdeaAction as addIdea, addStarterIdeasAction as addStarterIdeas, startPostFromAction as startPostFrom, savePostAction as savePost, setPostStatusAction as setPostStatus, schedulePostAction as schedulePost, deletePostAction as deletePost, aiDraftAction as aiDraft, aiIdeasAction as aiIdeas, makePostLinkAction as makePostLink, publishInstagramAction as publishInstagram, publishSchedulerAction as publishScheduler, addPostStatAction as addPostStat };

@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { req, str } from "@/lib/form";
@@ -21,7 +22,7 @@ async function post(m: Awaited<ReturnType<typeof member>>, body: string) {
 }
 
 /** A member writes to the studio from their band page. */
-export async function sendBandMessage(fd: FormData) {
+async function sendBandMessage(fd: FormData) {
   if (str(fd, "website")) redirect("/"); // honeypot
   const token = req(fd, "token");
   const m = await member(token);
@@ -30,7 +31,7 @@ export async function sendBandMessage(fd: FormData) {
 }
 
 /** "Request my files": asks the studio for a copy of a finished project's session files. */
-export async function requestFiles(fd: FormData) {
+async function requestFiles(fd: FormData) {
   const token = req(fd, "token");
   const m = await member(token);
   const p = await db.project.findFirst({ where: { id: req(fd, "projectId"), artistId: m.artistId } });
@@ -38,3 +39,8 @@ export async function requestFiles(fd: FormData) {
   await post(m, `Could I get a copy of the session files for ${p.name}?`);
   redirect(`/band/${token}?files=1#files`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const sendBandMessageAction = safe(sendBandMessage);
+const requestFilesAction = safe(requestFiles);
+export { sendBandMessageAction as sendBandMessage, requestFilesAction as requestFiles };

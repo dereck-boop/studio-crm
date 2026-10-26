@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { ProjectStatus } from "@prisma/client";
@@ -36,21 +37,21 @@ async function ownProject(studioId: string, id: string) {
   return p;
 }
 
-export async function createProject(fd: FormData) {
+async function createProject(fd: FormData) {
   const user = await requireUser();
   const p = await db.project.create({ data: { studioId: user.studioId, ...(await fields(fd, user.studioId)) } });
   await logActivity({ studioId: user.studioId, userId: user.id, entityType: "project", entityId: p.id, action: "created", summary: `Started project ${p.name}` });
   redirect(`/projects/${p.id}`);
 }
 
-export async function updateProject(fd: FormData) {
+async function updateProject(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.project.updateMany({ where: { id, studioId: user.studioId }, data: await fields(fd, user.studioId) });
   revalidatePath(`/projects/${id}`);
 }
 
-export async function setProjectStatus(fd: FormData) {
+async function setProjectStatus(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const status = req(fd, "status") as ProjectStatus;
@@ -62,7 +63,7 @@ export async function setProjectStatus(fd: FormData) {
   revalidatePath(`/projects/${id}`);
 }
 
-export async function addMilestone(fd: FormData) {
+async function addMilestone(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "projectId"));
   const count = await db.milestone.count({ where: { projectId: p.id } });
@@ -72,7 +73,7 @@ export async function addMilestone(fd: FormData) {
   revalidatePath(`/projects/${p.id}`);
 }
 
-export async function toggleMilestone(fd: FormData) {
+async function toggleMilestone(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "projectId"));
   const m = await db.milestone.findFirst({ where: { id: req(fd, "id"), projectId: p.id } });
@@ -81,14 +82,14 @@ export async function toggleMilestone(fd: FormData) {
   revalidatePath(`/projects/${p.id}`);
 }
 
-export async function deleteMilestone(fd: FormData) {
+async function deleteMilestone(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "projectId"));
   await db.milestone.deleteMany({ where: { id: req(fd, "id"), projectId: p.id } });
   revalidatePath(`/projects/${p.id}`);
 }
 
-export async function addTrack(fd: FormData) {
+async function addTrack(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "projectId"));
   const count = await db.track.count({ where: { projectId: p.id } });
@@ -96,7 +97,7 @@ export async function addTrack(fd: FormData) {
   revalidatePath(`/projects/${p.id}`);
 }
 
-export async function setTrackStage(fd: FormData) {
+async function setTrackStage(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "projectId"));
   const stage = req(fd, "stage");
@@ -105,14 +106,14 @@ export async function setTrackStage(fd: FormData) {
   revalidatePath(`/projects/${p.id}`);
 }
 
-export async function deleteTrack(fd: FormData) {
+async function deleteTrack(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "projectId"));
   await db.track.deleteMany({ where: { id: req(fd, "id"), projectId: p.id } });
   revalidatePath(`/projects/${p.id}`);
 }
 
-export async function deleteProject(fd: FormData) {
+async function deleteProject(fd: FormData) {
   const user = await requireUser();
   await db.project.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/projects");
@@ -127,7 +128,7 @@ async function ownTrack(studioId: string, id: string) {
 }
 const songPath = (t: { id: string; projectId: string }) => `/projects/${t.projectId}/songs/${t.id}`;
 
-export async function updateTrack(fd: FormData) {
+async function updateTrack(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "id"));
   const bpm = str(fd, "bpm");
@@ -146,7 +147,7 @@ export async function updateTrack(fd: FormData) {
   revalidatePath(songPath(t));
 }
 
-export async function addCredit(fd: FormData) {
+async function addCredit(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   const roles = fd.getAll("role").map(String).map((r) => r.trim()).filter(Boolean);
@@ -157,7 +158,7 @@ export async function addCredit(fd: FormData) {
   revalidatePath(songPath(t));
 }
 
-export async function deleteCredit(fd: FormData) {
+async function deleteCredit(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   await db.trackCredit.deleteMany({ where: { id: req(fd, "id"), trackId: t.id } });
@@ -165,7 +166,7 @@ export async function deleteCredit(fd: FormData) {
 }
 
 /** Copies one song's credits onto every other song on the project that has none yet. */
-export async function copyCreditsToAll(fd: FormData) {
+async function copyCreditsToAll(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   const credits = await db.trackCredit.findMany({ where: { trackId: t.id }, orderBy: { sortOrder: "asc" } });
@@ -179,7 +180,7 @@ async function resetSignatures(trackId: string) {
   await db.trackSplit.updateMany({ where: { trackId }, data: { signedAt: null, signedName: null, signedIp: null } });
 }
 
-export async function saveSplit(fd: FormData) {
+async function saveSplit(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   const percent = Number(str(fd, "percent")?.replace("%", ""));
@@ -200,7 +201,7 @@ export async function saveSplit(fd: FormData) {
   revalidatePath(songPath(t));
 }
 
-export async function deleteSplit(fd: FormData) {
+async function deleteSplit(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   await db.trackSplit.deleteMany({ where: { id: req(fd, "id"), trackId: t.id } });
@@ -208,7 +209,7 @@ export async function deleteSplit(fd: FormData) {
   revalidatePath(songPath(t));
 }
 
-export async function sendSplits(fd: FormData) {
+async function sendSplits(fd: FormData) {
   const user = await requireUser();
   const t = await ownTrack(user.studioId, req(fd, "trackId"));
   const n = await sendSplitSheet(t.id, user.id);
@@ -218,7 +219,7 @@ export async function sendSplits(fd: FormData) {
 // ─── Session file archive ───────────────────────────────────────────
 
 /** Where the project's session files live and how long they're kept. "today" marks them archived now. */
-export async function saveArchive(fd: FormData) {
+async function saveArchive(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "id"));
   const today = fd.get("today") !== null;
@@ -238,7 +239,7 @@ export async function saveArchive(fd: FormData) {
 }
 
 /** Lets the client know when their session files will be cleared, so they can ask for a copy. */
-export async function emailArchiveNotice(fd: FormData) {
+async function emailArchiveNotice(fd: FormData) {
   const user = await requireUser();
   const p = await db.project.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { client: true } });
   if (!p || !p.keepFilesUntil) throw new Error("Set the keep-until date first");
@@ -259,7 +260,7 @@ const linkOrNull = (fd: FormData, key: string) => {
 };
 
 /** What the studio did on the project (Tracked / Mixed / Mastered) and the name it's credited under. */
-export async function saveStudioCredit(fd: FormData) {
+async function saveStudioCredit(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "id"));
   await db.project.update({ where: { id: p.id }, data: { didTrack: fd.get("didTrack") !== null, didMix: fd.get("didMix") !== null, didMaster: fd.get("didMaster") !== null } });
@@ -269,7 +270,7 @@ export async function saveStudioCredit(fd: FormData) {
 }
 
 /** The project's review.quiet.house link and cover art for the band page; can email the band when the link changes. */
-export async function saveBandLinks(fd: FormData) {
+async function saveBandLinks(fd: FormData) {
   const user = await requireUser();
   const p = await ownProject(user.studioId, req(fd, "id"));
   const reviewUrl = linkOrNull(fd, "reviewUrl");
@@ -279,3 +280,27 @@ export async function saveBandLinks(fd: FormData) {
   }
   revalidatePath(`/projects/${p.id}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createProjectAction = safe(createProject);
+const updateProjectAction = safe(updateProject);
+const setProjectStatusAction = safe(setProjectStatus);
+const addMilestoneAction = safe(addMilestone);
+const toggleMilestoneAction = safe(toggleMilestone);
+const deleteMilestoneAction = safe(deleteMilestone);
+const addTrackAction = safe(addTrack);
+const setTrackStageAction = safe(setTrackStage);
+const deleteTrackAction = safe(deleteTrack);
+const deleteProjectAction = safe(deleteProject);
+const updateTrackAction = safe(updateTrack);
+const addCreditAction = safe(addCredit);
+const deleteCreditAction = safe(deleteCredit);
+const copyCreditsToAllAction = safe(copyCreditsToAll);
+const saveSplitAction = safe(saveSplit);
+const deleteSplitAction = safe(deleteSplit);
+const sendSplitsAction = safe(sendSplits);
+const saveArchiveAction = safe(saveArchive);
+const emailArchiveNoticeAction = safe(emailArchiveNotice);
+const saveStudioCreditAction = safe(saveStudioCredit);
+const saveBandLinksAction = safe(saveBandLinks);
+export { createProjectAction as createProject, updateProjectAction as updateProject, setProjectStatusAction as setProjectStatus, addMilestoneAction as addMilestone, toggleMilestoneAction as toggleMilestone, deleteMilestoneAction as deleteMilestone, addTrackAction as addTrack, setTrackStageAction as setTrackStage, deleteTrackAction as deleteTrack, deleteProjectAction as deleteProject, updateTrackAction as updateTrack, addCreditAction as addCredit, deleteCreditAction as deleteCredit, copyCreditsToAllAction as copyCreditsToAll, saveSplitAction as saveSplit, deleteSplitAction as deleteSplit, sendSplitsAction as sendSplits, saveArchiveAction as saveArchive, emailArchiveNoticeAction as emailArchiveNotice, saveStudioCreditAction as saveStudioCredit, saveBandLinksAction as saveBandLinks };
