@@ -10,19 +10,44 @@ import { clientPageUrl } from "@/lib/clientPage";
 import { appUrl } from "@/lib/stripe";
 import { adminJobs } from "@/lib/adminJobs";
 import { growthJobs } from "@/lib/growthJobs";
+import { pruneRateLimits } from "@/lib/rateLimit";
+import { timingSafeEqual } from "crypto";
+import { reportError } from "@/lib/alerts";
+
+/** Compares the cron password without leaking how much of it matched through timing. */
+function authorized(header: string | null, secret: string) {
+  const a = Buffer.from(header ?? "");
+  const b = Buffer.from(`Bearer ${secret}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** A failed email counts as done only when retrying can't help. */
+const settled = (r: { sent: boolean; error?: string }) => r.sent || r.error === "No email address" || r.error === "Template is turned off";
 
 /**
  * Daily job (Vercel Cron, see vercel.json): emails clients a reminder for tomorrow's confirmed
  * sessions, payment reminders for unpaid invoices, one follow-up on unanswered quotes and a thank-you
  * after yesterday's sessions; tells the studio about finished sessions not invoiced yet; and emails
  * each team member their due to-do reminders. Safe to run more than once a day: sent-at stamps stop repeats.
+ * A second, later run (?catchup=1, see vercel.json) retries client emails that failed in the morning.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
+  if (!secret || !authorized(req.headers.get("authorization"), secret)) return new Response("Unauthorized", { status: 401 });
+  const catchup = new URL(req.url).searchParams.has("catchup");
+  // Each part runs on its own, so one failing doesn't stop the rest of the morning's emails.
+  const part = async <T,>(name: string, fn: () => Promise<T>): Promise<T | { [k: string]: string }> => {
+    try {
+      return await fn();
+    } catch (e) {
+      console.error(`Daily job part "${name}" failed`, e);
+      await reportError(`Daily job: ${name}`, e);
+      return { [`${name}Error`]: (e as Error).message };
+    }
+  };
 
   // "Tomorrow" in the studio's timezone.
   const today = inTz(new Date());
@@ -37,8 +62,9 @@ export async function GET(req: Request) {
   let reminders = 0;
   for (const b of bookings) {
     const r = await emailBooking(b.id, "booking_reminder");
-    // Mark it even when there is no client email, so it isn't retried every run.
-    await db.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } });
+    // Marked when sent, or when there's nothing to retry (no client email, template off); a failed
+    // send stays unmarked so the afternoon catch-up run tries again.
+    if (settled(r)) await db.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } });
     if (r.sent) reminders++;
   }
 
@@ -70,10 +96,12 @@ export async function GET(req: Request) {
     }
   }
 
-  const billing = await billingReminders();
-  const sessions = await sessionFollowUps(today);
-  const admin = await adminJobs(today);
-  const growth = await growthJobs(today);
+  const billing = await part("billing", billingReminders);
+  const sessions = await part("sessions", () => sessionFollowUps(today, catchup));
+  // Studio digests and growth jobs run once a day, in the morning run.
+  const admin = catchup ? {} : await part("admin", () => adminJobs(today));
+  const growth = catchup ? {} : await part("growth", () => growthJobs(today));
+  if (!catchup) await part("rateLimits", () => pruneRateLimits());
 
   return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions, ...admin, ...growth });
 }
@@ -132,17 +160,24 @@ async function billingReminders() {
       entity: { type: "quote", id: q.id },
       vars: { client_name: q.contact!.firstName, number: q.number, total: money(totals(fromRows(q.items), Number(q.taxRate), q.discount).total), valid_until: fmtDate(q.validUntil), link: `${appUrl()}/q/${q.publicToken}` },
     });
-    await db.quote.update({ where: { id: q.id }, data: { reminderSentAt: now } });
+    if (settled(res)) await db.quote.update({ where: { id: q.id }, data: { reminderSentAt: now } });
     if (res.sent) quoteReminders++;
   }
   return { invoiceReminders, quoteReminders };
 }
 
-/** Thank-you emails for yesterday's sessions, and a note to the studio about any not invoiced yet. */
-async function sessionFollowUps(today: Date) {
+/**
+ * Thank-you emails for recent sessions (yesterday's, plus any from the two days before that didn't
+ * go out), and a note to the studio about yesterday's sessions not invoiced yet (morning run only).
+ */
+async function sessionFollowUps(today: Date, catchup = false) {
   const yesterday = addDays(today, -1);
   const sessions = await db.booking.findMany({
-    where: { status: { in: ["CONFIRMED", "COMPLETED"] }, endsAt: { gte: yesterday, lt: today } },
+    where: {
+      status: { in: ["CONFIRMED", "COMPLETED"] },
+      endsAt: { lt: today },
+      OR: [{ endsAt: { gte: yesterday } }, { endsAt: { gte: addDays(today, -3) }, followUpSentAt: null }],
+    },
     include: { contact: true, room: true, studio: true, project: { include: { invoices: { where: { status: { not: "VOID" } }, select: { createdAt: true } } } } },
     orderBy: { startsAt: "asc" },
   });
@@ -158,9 +193,10 @@ async function sessionFollowUps(today: Date) {
         entity: { type: "booking", id: b.id },
         vars: { client_name: client.name, room: b.room.name, date: fmtDate(b.startsAt), booking_link: `${appUrl()}/book/${b.studio.slug}`, client_page: await clientPageUrl(b.contactId) },
       });
-      await db.booking.update({ where: { id: b.id }, data: { followUpSentAt: new Date() } });
+      if (settled(res)) await db.booking.update({ where: { id: b.id }, data: { followUpSentAt: new Date() } });
       if (res.sent) followUps++;
     }
+    if (catchup || b.endsAt < yesterday) continue;
     // Billed on its own invoice, or its project was invoiced after the session started: nothing to flag.
     if (!b.contactId && !b.requestEmail) continue; // internal time (maintenance, own projects)
     const billed = b.invoiceId || b.project?.invoices.some((i) => i.createdAt >= b.startsAt);

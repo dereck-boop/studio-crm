@@ -127,7 +127,7 @@ async function weeklySummaries(today: Date) {
   for (const s of studios) {
     if (s.lastWeeklySummaryAt && Date.now() - s.lastWeeklySummaryAt.getTime() < 5 * 864e5) continue;
     const [paid, other, booked, upcoming, posted, requests, leads, late, links, goals] = await Promise.all([
-      db.payment.aggregate({ where: { studioId: s.id, receivedAt: { gte: weekAgo, lt: today } }, _sum: { amount: true } }),
+      db.payment.aggregate({ where: { studioId: s.id, receivedAt: { gte: weekAgo, lt: today } }, _sum: { amount: true, refundedAmount: true } }),
       db.incomeEntry.aggregate({ where: { studioId: s.id, date: { gte: weekAgo, lt: today } }, _sum: { amount: true } }),
       db.booking.count({ where: { studioId: s.id, status: { in: ["CONFIRMED", "COMPLETED"] }, startsAt: { gte: weekAgo, lt: today } } }),
       db.booking.count({ where: { studioId: s.id, status: { in: ["CONFIRMED", "HOLD"] }, startsAt: { gte: today, lt: addDays(today, 14) } } }),
@@ -141,7 +141,7 @@ async function weeklySummaries(today: Date) {
     const top = byPlatform(links).filter((p) => p.requests || p.leads).slice(0, 3);
     const lines = [
       `Last week at ${s.name}:`,
-      `• Money in: ${money((paid._sum.amount ?? 0) + (other._sum.amount ?? 0))}`,
+      `• Money in: ${money((paid._sum.amount ?? 0) - (paid._sum.refundedAmount ?? 0) + (other._sum.amount ?? 0))}`,
       `• Sessions: ${booked} (and ${upcoming} booked or on hold in the next two weeks)`,
       `• New booking requests: ${requests}, new leads: ${leads}`,
       `• Posts out: ${posted}`,
@@ -150,7 +150,7 @@ async function weeklySummaries(today: Date) {
       late.length ? `\nPayouts that look late:\n${late.map((l) => `• ${l.name} (last ${l.last ? fmtDate(l.last) : "never"})`).join("\n")}` : "",
       `\n${appUrl()}/goals`,
     ].filter(Boolean);
-    const r = await notifyStudio(s.id, `Your week: ${money((paid._sum.amount ?? 0) + (other._sum.amount ?? 0))} in, ${requests + leads} new inquiries`, lines.join("\n"));
+    const r = await notifyStudio(s.id, `Your week: ${money((paid._sum.amount ?? 0) - (paid._sum.refundedAmount ?? 0) + (other._sum.amount ?? 0))} in, ${requests + leads} new inquiries`, lines.join("\n"));
     await db.studio.update({ where: { id: s.id }, data: { lastWeeklySummaryAt: new Date() } });
     if (r.sent) n++;
   }

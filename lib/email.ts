@@ -11,31 +11,50 @@ export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && proce
 
 export type SendResult = { sent: boolean; error?: string };
 
+// Resend allows about 2 sends a second, and the daily job sends back to back: space them out.
+const GAP_MS = 550;
+let nextSendAt = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function waitTurn() {
+  const now = Date.now();
+  const at = Math.max(now, nextSendAt);
+  nextSendAt = at + GAP_MS;
+  if (at > now) await sleep(at - now);
+}
+
 export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string | null; attachments?: { filename: string; content: Buffer }[] }): Promise<SendResult> {
   if (!emailConfigured()) {
     console.log(`[email skipped: not configured] to=${msg.to} subject=${msg.subject}`);
     return { sent: false, error: "Email is not set up" };
   }
   try {
-    const res = await fetch(process.env.RESEND_API_URL ?? "https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM,
-        to: [msg.to],
-        subject: msg.subject,
-        text: msg.text,
-        html: toHtml(msg.text),
-        ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
-        ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}),
-      }),
-    });
-    if (!res.ok) {
-      const error = `Resend ${res.status}: ${(await res.text()).slice(0, 300)}`;
-      console.error(error);
-      return { sent: false, error };
+    // A busy moment (429) or a hiccup at Resend (5xx) gets two more tries before giving up.
+    for (let attempt = 0; ; attempt++) {
+      await waitTurn();
+      const res = await fetch(process.env.RESEND_API_URL ?? "https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: process.env.EMAIL_FROM,
+          to: [msg.to],
+          subject: msg.subject,
+          text: msg.text,
+          html: toHtml(msg.text),
+          ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
+          ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}),
+        }),
+      });
+      if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+        await sleep(1500 * (attempt + 1));
+        continue;
+      }
+      if (!res.ok) {
+        const error = `Resend ${res.status}: ${(await res.text()).slice(0, 300)}`;
+        console.error(error);
+        return { sent: false, error };
+      }
+      return { sent: true };
     }
-    return { sent: true };
   } catch (e) {
     console.error("Email send failed", e);
     return { sent: false, error: (e as Error).message };
