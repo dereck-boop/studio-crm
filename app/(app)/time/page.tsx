@@ -7,6 +7,8 @@ import { Elapsed } from "@/components/Elapsed";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { addManualTime, createTimeTask, deleteTimeTask, pauseTimer, setTimeTaskDone, startTimer, updateTimeTask } from "./actions";
 
+export const metadata = { title: "Time tracking" };
+
 export default async function TimePage({ searchParams }: { searchParams: Promise<{ artist?: string }> }) {
   const user = await requireUser();
   const { artist: artistFilter } = await searchParams;

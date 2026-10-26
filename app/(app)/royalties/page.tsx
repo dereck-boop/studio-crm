@@ -6,6 +6,8 @@ import { yearRange } from "@/lib/reports";
 import { Badge, Card, Empty, Field, PageHeader, Select, Stat } from "@/components/ui";
 import { addIncome, addUsualSources, deleteIncome, deleteSource, saveSource } from "./actions";
 
+export const metadata = { title: "Royalties" };
+
 /** Money that arrives outside invoices: performance and mechanical royalties, points, sync fees, distributor payouts. */
 export default async function RoyaltiesPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const user = await requireUser();

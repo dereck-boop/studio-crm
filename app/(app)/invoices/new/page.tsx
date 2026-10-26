@@ -5,6 +5,8 @@ import { FinanceForm } from "@/components/FinanceForm";
 import { Card, PageHeader } from "@/components/ui";
 import { createInvoice } from "../actions";
 
+export const metadata = { title: "New invoice" };
+
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ contactId?: string; projectId?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;

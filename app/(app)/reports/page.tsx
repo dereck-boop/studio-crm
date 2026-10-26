@@ -9,6 +9,8 @@ import { moneyOutlook } from "@/lib/outlook";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+export const metadata = { title: "Reports" };
+
 /** Money reports: who owes what and how late, payments by month and method, and top clients / artists. */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const user = await requireUser();

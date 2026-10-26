@@ -5,6 +5,8 @@ import { ago, fullName, money, titleCase } from "@/lib/format";
 import { LEAD_STATUSES, leadTone } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Leads" };
+
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ view?: string; form?: string }> }) {
   const user = await requireUser();
   const { view, form } = await searchParams;

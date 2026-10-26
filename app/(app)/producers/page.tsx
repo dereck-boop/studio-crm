@@ -8,6 +8,8 @@ import { assignBand, assignCredits } from "./actions";
 
 const FINISHED = ["DELIVERED", "CLOSED"] as const;
 
+export const metadata = { title: "Producers and engineers" };
+
 export default async function ProducersPage() {
   const user = await requireUser();
   const studioId = user.studioId;

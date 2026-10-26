@@ -7,6 +7,8 @@ import { ClientSelect } from "@/components/ClientSelect";
 import { Badge, Card, Empty, Field, PageHeader } from "@/components/ui";
 import { createCredit } from "./actions";
 
+export const metadata = { title: "Packages and gift cards" };
+
 /** Prepaid day packages (sell 5 days up front) and gift cards, with what's left on each. */
 export default async function PackagesPage() {
   const user = await requireUser();

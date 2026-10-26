@@ -18,6 +18,8 @@ import { GoalBars } from "@/components/GoalBars";
 const RANGES = { week: "This week", month: "This month", year: "This year" } as const;
 type Range = keyof typeof RANGES;
 
+export const metadata = { title: "Dashboard" };
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ range?: string; year?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;

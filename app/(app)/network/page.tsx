@@ -5,6 +5,8 @@ import { fullName } from "@/lib/format";
 import { NETWORK_ROLES } from "@/lib/network";
 import { Card, Empty, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Network" };
+
 /** The people you hire, work with and pitch to: session players, photographers, curators, press. */
 export default async function NetworkPage({ searchParams }: { searchParams: Promise<{ role?: string; q?: string }> }) {
   const user = await requireUser();

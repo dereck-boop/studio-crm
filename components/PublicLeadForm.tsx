@@ -1,11 +1,13 @@
 "use client";
+import { submitKeeping } from "./keepForm";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitLeadForm } from "@/app/f/[studio]/[form]/actions";
 import type { FormField } from "@/lib/leadForms";
+import { resetTurnstile, Turnstile } from "./Turnstile";
 
 const INPUT_TYPES: Record<string, string> = { email: "email", tel: "tel", date: "date", number: "number", text: "text" };
 
-export function PublicLeadForm({ formId, fields, embedded, attribution }: { formId: string; fields: FormField[]; embedded: boolean; attribution?: { ref?: string; referral?: string } }) {
+export function PublicLeadForm({ formId, fields, embedded, attribution, turnstileSiteKey }: { formId: string; fields: FormField[]; embedded: boolean; attribution?: { ref?: string; referral?: string }; turnstileSiteKey?: string | null }) {
   const [state, action, pending] = useActionState(submitLeadForm, null);
   const [started] = useState(() => Date.now());
   const ref = useRef<HTMLDivElement>(null);
@@ -19,6 +21,7 @@ export function PublicLeadForm({ formId, fields, embedded, attribution }: { form
     post();
     return () => ro.disconnect();
   }, [embedded, state]);
+  useEffect(() => { if (state?.error) resetTurnstile(); }, [state]);
 
   return (
     <div ref={ref}>
@@ -28,7 +31,7 @@ export function PublicLeadForm({ formId, fields, embedded, attribution }: { form
           <p className="mt-1 text-sm text-gray-600">{state.ok}</p>
         </div>
       ) : (
-        <form action={action} className="grid gap-4">
+        <form onSubmit={submitKeeping(action)} className="grid gap-4">
           <input type="hidden" name="formId" value={formId} />
           <input type="hidden" name="t" value={started} />
           <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
@@ -49,7 +52,8 @@ export function PublicLeadForm({ formId, fields, embedded, attribution }: { form
               )}
             </label>
           ))}
-          {state?.error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
+          <Turnstile siteKey={turnstileSiteKey} />
+          {state?.error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
           <button className="btn-primary w-full" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
         </form>
       )}

@@ -5,6 +5,8 @@ import { fullName } from "@/lib/format";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { createCompany } from "./actions";
 
+export const metadata = { title: "Companies" };
+
 export default async function CompaniesPage() {
   const user = await requireUser();
   const companies = await db.company.findMany({

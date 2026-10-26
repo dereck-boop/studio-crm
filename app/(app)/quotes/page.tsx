@@ -6,6 +6,8 @@ import { fromRows, totals } from "@/lib/money";
 import { quoteTone } from "@/lib/status";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Quotes" };
+
 export default async function QuotesPage() {
   const user = await requireUser();
   const quotes = await db.quote.findMany({

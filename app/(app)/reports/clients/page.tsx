@@ -7,6 +7,8 @@ import { Card, PageHeader } from "@/components/ui";
 
 const PERIODS = [3, 6, 12];
 
+export const metadata = { title: "Client report" };
+
 /** Repeat business: past clients to check in with, and which ways of finding the studio bring paying clients. */
 export default async function ClientsReport({ searchParams }: { searchParams: Promise<{ months?: string }> }) {
   const user = await requireUser();

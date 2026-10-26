@@ -7,6 +7,8 @@ import { TwoStepForm } from "@/components/TwoStepForm";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { changePassword, confirmTwoStep, newBackupCodes, startTwoStepSetup, turnOffTwoStep } from "./actions";
 
+export const metadata = { title: "Your account" };
+
 export default async function AccountPage() {
   const user = await requireUser();
   const settingUp = !user.totpEnabledAt && user.totpSecret ? openSecret(user.totpSecret) : null;

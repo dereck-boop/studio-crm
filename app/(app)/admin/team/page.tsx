@@ -4,6 +4,8 @@ import { money, titleCase } from "@/lib/format";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { inviteUser, resetTwoStep, setUserActive } from "../actions";
 
+export const metadata = { title: "Team" };
+
 export default async function TeamPage() {
   const user = await requireUser();
   const team = await db.user.findMany({ where: { studioId: user.studioId }, orderBy: { createdAt: "asc" } });

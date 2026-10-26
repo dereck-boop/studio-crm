@@ -7,6 +7,8 @@ import { stripe } from "@/lib/stripe";
 import { Badge, Card, PageHeader, Stat } from "@/components/ui";
 import { fetchCardFees, setW9 } from "./actions";
 
+export const metadata = { title: "Tax Time" };
+
 /** Tax time: the year's numbers, the files the accountant wants, and who needs a 1099. */
 export default async function TaxPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const user = await requireUser();

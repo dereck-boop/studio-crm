@@ -10,7 +10,14 @@ import "@fontsource/arimo/700.css";
 import "./globals.css";
 import { ErrorFlash } from "@/components/ErrorFlash";
 
-export const metadata: Metadata = { title: { default: "Studio CRM", template: "%s · Studio CRM" }, description: "Run your recording studio" };
+import { db } from "@/lib/db";
+
+/** Tab titles and link previews read "Invoice INV-1002 · Quiethouse Recording", using the studio's name from Settings. */
+export async function generateMetadata(): Promise<Metadata> {
+  const name = await db.studio.findFirst({ select: { name: true }, orderBy: { createdAt: "asc" } }).then((s) => s?.name).catch(() => null);
+  const site = name || "Studio CRM";
+  return { title: { default: site, template: `%s · ${site}` }, openGraph: { siteName: site } };
+}
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

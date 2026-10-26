@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { fullName } from "@/lib/format";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Contacts" };
+
 export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requireUser();
   const { q } = await searchParams;

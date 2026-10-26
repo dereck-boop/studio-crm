@@ -1,4 +1,5 @@
 "use client";
+import { submitKeeping } from "./keepForm";
 import { useActionState } from "react";
 
 type Action = (prev: string | null, fd: FormData) => Promise<string | null>;
@@ -6,7 +7,7 @@ type Action = (prev: string | null, fd: FormData) => Promise<string | null>;
 export function AuthForm({ action, submit, children }: { action: Action; submit: string; children: React.ReactNode }) {
   const [error, formAction, pending] = useActionState(action, null);
   return (
-    <form action={formAction} className="space-y-4">
+    <form onSubmit={submitKeeping(formAction)} className="space-y-4">
       {children}
       {error && <p className={`rounded-md px-3 py-2 text-sm ${error.endsWith("updated.") ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{error}</p>}
       <button className="btn-primary w-full" disabled={pending}>

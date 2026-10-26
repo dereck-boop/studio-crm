@@ -24,6 +24,8 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]["key"];
 const isView = (v: string | undefined): v is View => VIEWS.some((x) => x.key === v);
 
+export const metadata = { title: "Bookings" };
+
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ date?: string; view?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;

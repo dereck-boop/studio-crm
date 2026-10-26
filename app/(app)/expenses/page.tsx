@@ -6,6 +6,8 @@ import { ExpenseForm } from "@/components/ExpenseForm";
 import { Badge, Card, Empty, PageHeader, Stat } from "@/components/ui";
 import { createExpense } from "./actions";
 
+export const metadata = { title: "Expenses" };
+
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ year?: string; category?: string; projectId?: string; payeeId?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;

@@ -1,4 +1,5 @@
 "use client";
+import { submitKeeping } from "./keepForm";
 import { useActionState } from "react";
 import type { TwoStepState } from "@/app/(app)/account/actions";
 
@@ -24,7 +25,7 @@ export function TwoStepForm({ action, submit, field, danger = false }: {
     );
   }
   return (
-    <form action={formAction} className="flex flex-wrap items-start gap-2">
+    <form onSubmit={submitKeeping(formAction)} className="flex flex-wrap items-start gap-2">
       {field === "code"
         ? <input name="code" required inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" className="input w-36 font-mono" />
         : <input name="password" type="password" required autoComplete="current-password" placeholder="Your password" className="input w-48" />}

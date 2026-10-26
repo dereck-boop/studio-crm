@@ -7,6 +7,7 @@ import { fullName } from "@/lib/format";
 import { notifyStudio } from "@/lib/email";
 import { notifyAdmins } from "@/lib/bandPage";
 import { appUrl } from "@/lib/stripe";
+import { allow, HOUR } from "@/lib/rateLimit";
 
 async function member(token: string) {
   const m = await db.artistMember.findUnique({ where: { pageToken: token }, include: { contact: true, artist: true } });
@@ -16,6 +17,8 @@ async function member(token: string) {
 
 async function post(m: Awaited<ReturnType<typeof member>>, body: string) {
   const who = fullName(m.contact);
+  // A leaked link can't be used to flood the studio's inbox.
+  if (!(await allow(`band:${m.artistId}:${m.contactId}`, 10, HOUR))) throw new Error("You've sent a lot of messages in the last hour. Please try again a little later.");
   await db.bandMessage.create({ data: { studioId: m.artist.studioId, artistId: m.artistId, contactId: m.contactId, body } });
   await notifyAdmins(m.artist.studioId, `${who} (${m.artist.name}): ${body.slice(0, 80)}`, `/artists/${m.artistId}#messages`);
   await notifyStudio(m.artist.studioId, `Message from ${who} (${m.artist.name})`, `${body}\n\nReply: ${appUrl()}/artists/${m.artistId}#messages`);

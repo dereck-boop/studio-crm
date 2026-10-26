@@ -10,6 +10,8 @@ import { Badge, Empty, PageHeader } from "@/components/ui";
 const FILTERS = { open: "Open", overdue: "Overdue", draft: "Drafts", paid: "Paid", all: "All" } as const;
 type F = keyof typeof FILTERS;
 
+export const metadata = { title: "Invoices" };
+
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const user = await requireUser();
   const { f: raw } = await searchParams;

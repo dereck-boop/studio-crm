@@ -5,6 +5,8 @@ import { fullName } from "@/lib/format";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { createArtist } from "./actions";
 
+export const metadata = { title: "Artists" };
+
 export default async function ArtistsPage() {
   const user = await requireUser();
   const artists = await db.artist.findMany({

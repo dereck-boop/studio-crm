@@ -3,6 +3,8 @@ import { LeadForm } from "@/components/LeadForm";
 import { Card, PageHeader } from "@/components/ui";
 import { createLead } from "../actions";
 
+export const metadata = { title: "New lead" };
+
 export default async function NewLeadPage() {
   const user = await requireUser();
   return (

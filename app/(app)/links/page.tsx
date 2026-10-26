@@ -10,6 +10,8 @@ import { addBioDefaults, createLink, updateLink } from "./actions";
 
 const SOURCES = [...PLATFORMS.filter((p) => p !== "Substack"), "Substack", "Website", "Flyer / QR", "Other"];
 
+export const metadata = { title: "Links" };
+
 /** Short links that count clicks and credit the requests, clients and money they bring in. */
 export default async function LinksPage({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
   const { studio } = await requireUser();

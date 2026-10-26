@@ -5,6 +5,8 @@ import { money } from "@/lib/format";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { saveService } from "../actions";
 
+export const metadata = { title: "Price list" };
+
 export default async function ServicesPage() {
   const user = await requireUser();
   const services = await db.service.findMany({ where: { studioId: user.studioId }, orderBy: [{ active: "desc" }, { name: "asc" }] });

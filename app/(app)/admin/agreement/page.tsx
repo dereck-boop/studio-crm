@@ -6,6 +6,8 @@ import { AGREEMENT_VARS, agreementBody, DEFAULT_AGREEMENT } from "@/lib/agreemen
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { saveAgreementText } from "./actions";
 
+export const metadata = { title: "Recording agreement" };
+
 export default async function AgreementPage() {
   const user = await requireRole("ADMIN");
   const s = user.studio;

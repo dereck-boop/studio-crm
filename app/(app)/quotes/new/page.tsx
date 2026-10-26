@@ -5,6 +5,8 @@ import { FinanceForm } from "@/components/FinanceForm";
 import { Card, PageHeader } from "@/components/ui";
 import { createQuote } from "../actions";
 
+export const metadata = { title: "New quote" };
+
 export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ contactId?: string; projectId?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;

@@ -4,6 +4,8 @@ import { REQUEST_SERVICES } from "@/lib/requestServices";
 import { Card, Field, PageHeader } from "@/components/ui";
 import { addDmLead } from "./actions";
 
+export const metadata = { title: "Log a DM" };
+
 /** Phone-friendly: someone DMs or comments asking about a session, log them as a lead and credit the post. */
 export default async function DmLeadPage({ searchParams }: { searchParams: Promise<{ saved?: string; post?: string }> }) {
   const user = await requireUser();

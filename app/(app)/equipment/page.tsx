@@ -9,6 +9,8 @@ import { createEquipment } from "./actions";
 
 const STATUS_LABEL = { AVAILABLE: "In service", CHECKED_OUT: "Out", REPAIR: "Repair", RETIRED: "Retired" } as const;
 
+export const metadata = { title: "Equipment" };
+
 export default async function EquipmentPage({ searchParams }: { searchParams: Promise<{ category?: string; q?: string }> }) {
   const user = await requireUser();
   const { category, q } = await searchParams;

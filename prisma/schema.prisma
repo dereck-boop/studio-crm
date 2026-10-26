@@ -155,6 +155,12 @@ model User {
   totpSecret    String? // base32; set while setting up, active once totpEnabledAt is set
   totpEnabledAt DateTime?
   recoveryCodes String[] // bcrypt hashes of one-time backup codes
+  totpLastStep  Int? // the last authenticator code used, so the same code can't sign in twice
+  // Sign-in protection: wrong passwords or codes in a row, and the lock they set
+  failedLogins   Int       @default(0)
+  lockedUntil    DateTime?
+  // Bumped by "Sign out everywhere" and password changes; older sessions stop working
+  sessionVersion Int       @default(0)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1756,4 +1762,14 @@ model SyncPitch {
   income IncomeEntry?
 
   @@index([studioId, pitchedAt])
+}
+
+/// One use of something rate-limited (a public form send, a sign-in try), by key such as "book:ip:1.2.3.4".
+/// Old rows are cleared by the daily job.
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
 }

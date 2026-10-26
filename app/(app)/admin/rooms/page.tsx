@@ -4,6 +4,8 @@ import { money } from "@/lib/format";
 import { Card, PageHeader } from "@/components/ui";
 import { saveRoom } from "../actions";
 
+export const metadata = { title: "Studios" };
+
 export default async function RoomsPage() {
   const user = await requireUser();
   const rooms = await db.room.findMany({ where: { studioId: user.studioId }, orderBy: { sortOrder: "asc" } });

@@ -5,6 +5,8 @@ import { fmtDate } from "@/lib/format";
 import { addTask, toggleTask } from "../_actions/shared";
 import { Badge, Card, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "To-dos" };
+
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; show?: string }> }) {
   const user = await requireUser();
   const { who, show } = await searchParams;

@@ -11,6 +11,8 @@ import { addIdea, addStarterIdeas, aiIdeas, schedulePost, setPostStatus } from "
 type View = "calendar" | "board" | "ideas";
 const VIEWS: [View, string][] = [["calendar", "Calendar"], ["board", "Board"], ["ideas", "Idea bank"]];
 
+export const metadata = { title: "Content planner" };
+
 export default async function ContentPage({ searchParams }: { searchParams: Promise<{ view?: string; weeks?: string; msg?: string; error?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;

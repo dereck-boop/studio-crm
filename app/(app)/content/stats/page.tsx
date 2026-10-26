@@ -13,6 +13,8 @@ const Change = ({ v }: { v: number | null }) => (v == null ? null : <span classN
 /** The count closest to (at or before) a date, from a list sorted oldest first. */
 const at = (rows: { date: Date; count: number }[], d: Date) => [...rows].reverse().find((r) => r.date <= d)?.count;
 
+export const metadata = { title: "Social stats" };
+
 export default async function StatsPage() {
   const user = await requireUser();
   const monthAgo = new Date(Date.now() - 30 * 864e5);

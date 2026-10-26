@@ -9,6 +9,8 @@ import { addUsualDeadlines, completeDeadline, deleteDeadline } from "./actions";
 
 const daysUntil = (d: Date) => Math.ceil((d.getTime() - Date.now()) / 864e5);
 
+export const metadata = { title: "Business deadlines" };
+
 /** Dates that cost money if missed: taxes, insurance, licenses, renewals, and session files coming due. */
 export default async function DeadlinesPage({ searchParams }: { searchParams: Promise<{ preset?: string }> }) {
   const user = await requireUser();

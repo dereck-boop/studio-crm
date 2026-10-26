@@ -6,6 +6,8 @@ import { fmtDate, fullName, titleCase } from "@/lib/format";
 import { PROJECT_STATUSES, projectTone } from "@/lib/status";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Projects" };
+
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const user = await requireUser();
   const { status } = await searchParams;

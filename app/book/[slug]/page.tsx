@@ -3,6 +3,17 @@ import { db } from "@/lib/db";
 import { format } from "@/lib/format";
 import { PublicBookingForm } from "@/components/PublicBookingForm";
 import { REQUEST_SERVICES } from "@/lib/requestServices";
+import { unavailableDays } from "@/lib/availability";
+import { turnstileSiteKey } from "@/lib/turnstile";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const studio = await db.studio.findUnique({ where: { slug }, select: { name: true } });
+  if (!studio) return {};
+  const title = `Book a session · ${studio.name}`;
+  const description = `Pick a day and tell ${studio.name} about your project. We'll confirm the day and set the session times with you.`;
+  return { title: { absolute: title }, description, openGraph: { title, description, images: ["/quiethouse-logo.png"] } };
+}
 
 // Dereck's logo file, shown exactly as supplied (not the Settings logo, and no background removal).
 const BOOKING_LOGO = "/quiethouse-logo.png";
@@ -22,7 +33,13 @@ export default async function BookPage({ params, searchParams }: { params: Promi
     include: { rooms: { where: { active: true, onlineBooking: true }, orderBy: { sortOrder: "asc" } } },
   });
   if (!studio) notFound();
-  const form = (
+  const unavailable = studio.rooms.length ? await unavailableDays(studio.id, studio.rooms.map((r) => r.id)) : undefined;
+  const form = !studio.rooms.length ? (
+    <div className="py-10 text-center">
+      <p className="font-display text-2xl">Online booking is paused</p>
+      <p className="mt-2 text-sm text-gray-500">{studio.email ? <>Please email <a href={`mailto:${studio.email}`} className="link">{studio.email}</a> to ask about a session.</> : "Please contact the studio to ask about a session."}</p>
+    </div>
+  ) : (
     <PublicBookingForm
       slug={slug}
       today={format(new Date(), "yyyy-MM-dd")}
@@ -30,6 +47,8 @@ export default async function BookPage({ params, searchParams }: { params: Promi
       services={[...REQUEST_SERVICES]}
       embedded={embedded}
       attribution={{ ref: sp.ref?.slice(0, 60), referral: sp.r?.slice(0, 20) }}
+      unavailable={unavailable}
+      turnstileSiteKey={turnstileSiteKey()}
     />
   );
   // Inside an iframe on the studio's own website: just the form, on a transparent background.

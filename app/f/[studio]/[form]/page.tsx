@@ -2,9 +2,15 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { parseFields } from "@/lib/leadForms";
 import { PublicLeadForm } from "@/components/PublicLeadForm";
+import { turnstileSiteKey } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ studio: string; form: string }> }) {
+  const { studio: studioSlug, form: formSlug } = await params;
+  const studio = await db.studio.findUnique({ where: { slug: studioSlug }, select: { id: true, name: true } });
+  const form = studio ? await db.leadForm.findFirst({ where: { studioId: studio.id, slug: formSlug }, select: { name: true } }) : null;
+  return { title: { absolute: studio && form ? `${form.name} · ${studio.name}` : "Form" }, robots: { index: false } };
+}
 
 export default async function PublicFormPage({ params, searchParams }: { params: Promise<{ studio: string; form: string }>; searchParams: Promise<{ embed?: string; ref?: string; r?: string }> }) {
   const { studio: studioSlug, form: formSlug } = await params;
@@ -15,7 +21,7 @@ export default async function PublicFormPage({ params, searchParams }: { params:
   if (!studio || !form) notFound();
 
   const body = form.active ? (
-    <PublicLeadForm formId={form.id} fields={parseFields(form.fields)} embedded={embedded} attribution={{ ref: sp.ref?.slice(0, 60), referral: sp.r?.slice(0, 20) }} />
+    <PublicLeadForm formId={form.id} fields={parseFields(form.fields)} embedded={embedded} attribution={{ ref: sp.ref?.slice(0, 60), referral: sp.r?.slice(0, 20) }} turnstileSiteKey={turnstileSiteKey()} />
   ) : (
     <p className="text-center text-gray-600">This form isn&apos;t accepting submissions right now. Email {studio.email ?? studio.name} instead.</p>
   );

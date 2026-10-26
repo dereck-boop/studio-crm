@@ -29,6 +29,8 @@ function ItemForm({ item }: { item?: Item }) {
   );
 }
 
+export const metadata = { title: "Portfolio" };
+
 /** The public Work page's credits, and the kind words clients leave after a project. */
 export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ imported?: string; hidden?: string; skipped?: string }> }) {
   const { studio } = await requireUser();

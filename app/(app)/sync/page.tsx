@@ -25,6 +25,8 @@ function PitchForm({ pitch }: { pitch?: Pitch }) {
   );
 }
 
+export const metadata = { title: "Sync pitches" };
+
 /** Sync pitches: songs sent to music supervisors, libraries and agencies, and what came of them. */
 export default async function SyncPage() {
   const { studio } = await requireUser();
