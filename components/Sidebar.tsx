@@ -12,7 +12,7 @@ import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
-const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
+const ALL_GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
   {
     title: "Overview",
     items: [
@@ -90,8 +90,13 @@ const GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
   { title: "Settings", collapsible: true, items: [{ href: "/settings", label: "Studio Settings", icon: Settings }] },
 ];
 
+// Money pages are for owners and admins only (the pages check this too).
+const MONEY_PAGES = ["/quotes", "/invoices", "/expenses", "/packages", "/reports", "/reports/tax", "/royalties"];
+
 export function Sidebar({ studio, user, unread }: { studio: string; user: { name: string; role: string }; unread: number }) {
   const path = usePathname();
+  const seesMoney = user.role === "OWNER" || user.role === "ADMIN";
+  const GROUPS = seesMoney ? ALL_GROUPS : ALL_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !MONEY_PAGES.includes(i.href)) })).filter((g) => g.items.length);
   const [open, setOpen] = useState(false);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   // The most specific match wins, so /reports/tax lights up Tax Time, not Reports.

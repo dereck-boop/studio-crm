@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, fullName, money } from "@/lib/format";
 import { balanceLabel, expired, remaining } from "@/lib/packages";
 import { ClientSelect } from "@/components/ClientSelect";
@@ -11,7 +11,7 @@ export const metadata = { title: "Packages and gift cards" };
 
 /** Prepaid day packages (sell 5 days up front) and gift cards, with what's left on each. */
 export default async function PackagesPage() {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const [list, contacts] = await Promise.all([
     db.credit.findMany({ where: { studioId: user.studioId }, include: { uses: true, contact: true, saleInvoice: { select: { id: true, number: true, status: true } } }, orderBy: { createdAt: "desc" } }),
     db.contact.findMany({ where: { studioId: user.studioId }, orderBy: { firstName: "asc" }, select: { id: true, firstName: true, lastName: true } }),

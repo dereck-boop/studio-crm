@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, fullName, money, titleCase } from "@/lib/format";
 import { fromRows, totals } from "@/lib/money";
 import { quoteTone } from "@/lib/status";
@@ -9,7 +9,7 @@ import { Badge, Empty, PageHeader } from "@/components/ui";
 export const metadata = { title: "Quotes" };
 
 export default async function QuotesPage() {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const quotes = await db.quote.findMany({
     where: { studioId: user.studioId },
     orderBy: { issueDate: "desc" },

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { financeOptions } from "@/lib/financeOptions";
 import { fmtDateTime, titleCase, toDateInput } from "@/lib/format";
 import { editorRows, fromRows } from "@/lib/money";
@@ -16,7 +16,7 @@ import { Badge, Card, EmailFlash, PageHeader } from "@/components/ui";
 import { convertQuote, deleteQuote, emailQuote, setQuoteStatus, updateQuote } from "../actions";
 
 export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { id } = await params;
   const flash = await searchParams;
   const q = await db.quote.findFirst({

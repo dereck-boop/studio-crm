@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, fullName, money, titleCase } from "@/lib/format";
 import { AGING_BUCKETS, openInvoices, paymentsInYear } from "@/lib/reports";
 import { Card, PageHeader } from "@/components/ui";
@@ -13,7 +13,7 @@ export const metadata = { title: "Reports" };
 
 /** Money reports: who owes what and how late, payments by month and method, and top clients / artists. */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const thisYear = Number(format(new Date(), "yyyy"));
   const year = Number((await searchParams).year) || thisYear;
   const [open, payments, first, outlook] = await Promise.all([

@@ -3,7 +3,7 @@ import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { money, toCents } from "@/lib/format";
 import { date, int, req, str } from "@/lib/form";
@@ -16,7 +16,7 @@ import { appUrl } from "@/lib/stripe";
 
 /** A day package (prepaid studio days) or a gift card (dollar value), with an invoice for the buyer. */
 async function createCredit(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const kind = str(fd, "kind") === "GIFT" ? "GIFT" : "PACKAGE";
   const contactId = await resolveClient(fd, user.studioId, "contactId");
   const total = kind === "PACKAGE" ? int(fd, "days") ?? 0 : toCents(fd.get("value")) ?? 0;
@@ -59,7 +59,7 @@ async function own(studioId: string, id: string) {
 }
 
 async function updateCredit(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "id"));
   await db.credit.update({
     where: { id: c.id },
@@ -69,7 +69,7 @@ async function updateCredit(fd: FormData) {
 }
 
 async function deleteCredit(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "id"));
   if (c.uses.length) throw new Error("It's been used; it can't be deleted. Set an expiry date instead.");
   await db.credit.delete({ where: { id: c.id } });
@@ -78,7 +78,7 @@ async function deleteCredit(fd: FormData) {
 
 /** Record use that happened outside a booking or invoice (e.g. a day used before the CRM). */
 async function addManualUse(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "id"));
   const amount = c.kind === "PACKAGE" ? int(fd, "amount") ?? 1 : toCents(fd.get("amount")) ?? 0;
   if (amount <= 0 || amount > remaining(c)) throw new Error("That's more than is left");
@@ -87,7 +87,7 @@ async function addManualUse(fd: FormData) {
 }
 
 async function undoUse(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const u = await db.creditUse.findFirst({ where: { id: req(fd, "useId"), credit: { studioId: user.studioId } }, include: { credit: true } });
   if (!u) return;
   if (u.invoiceId) throw new Error("Remove the gift card line from the invoice instead");
@@ -100,7 +100,7 @@ async function undoUse(fd: FormData) {
 
 /** Use one day of a client's package on a booking. */
 async function usePackageDay(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "creditId"));
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId } });
   if (!b) throw new Error("Booking not found");
@@ -112,7 +112,7 @@ async function usePackageDay(fd: FormData) {
 
 /** Emails the gift card (a printable page with the code) to the person it's for, or the buyer. */
 async function emailGiftCard(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const c = await db.credit.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true } });
   if (!c) throw new Error("Not found");
   const to = c.recipientEmail ?? c.contact?.email;

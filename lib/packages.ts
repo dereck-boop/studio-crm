@@ -9,7 +9,8 @@ type Tx = Prisma.TransactionClient;
 /** Short, readable code for a package or gift card, e.g. QH-7K3F9P (no 0/O or 1/I to misread). */
 export function newCode(studioName: string) {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = randomBytes(6);
+  // 10 characters from 32: far too many combinations to guess a card's code from the public gift page.
+  const bytes = randomBytes(10);
   const prefix = studioName.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "GC";
   return `${prefix}-${[...bytes].map((b) => letters[b % letters.length]).join("")}`;
 }

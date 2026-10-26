@@ -4,7 +4,7 @@ import { moneyOutlook } from "@/lib/outlook";
 import { addDays, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { canSeeMoney, requireUser } from "@/lib/auth";
 import { ago, fmtTime, format, fullName, inTz, money, parseLocal } from "@/lib/format";
 import { bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { eventColor, eventsBetween, eventWhen } from "@/lib/events";
@@ -101,6 +101,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="mt-2 flex justify-between text-xs text-gray-500"><span>{active} in pipeline</span><span>{rate}% conversion rate {RANGES[range].toLowerCase()}</span></div>
       </div>
 
+      {/* Money is for owners and admins; engineers and assistants see the schedule and to-dos. */}
+      {canSeeMoney(user.role) && (<>
       <h2 className="section-title">Money</h2>
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <div className="card p-5">
@@ -141,6 +143,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <GoalBars rows={goals.rows} elapsed={goals.elapsed} />
         </Card>
       )}
+
+      </>)}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Today's bookings" actions={<Link href="/bookings?view=day" className="text-sm link">Calendar →</Link>}>

@@ -31,7 +31,8 @@ async function respondToQuote(fd: FormData) {
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   await db.quote.update({
     where: { id: q.id },
-    data: accept ? { status: "ACCEPTED", acceptedAt: new Date(), acceptedName: name, acceptedTerms: agreed, acceptedIp: ip } : { status: "DECLINED" },
+    // A draft the client answered was clearly sent (by a copied link), so it gets a sent date too.
+    data: { sentAt: q.sentAt ?? new Date(), ...(accept ? { status: "ACCEPTED", acceptedAt: new Date(), acceptedName: name, acceptedTerms: agreed, acceptedIp: ip } : { status: "DECLINED" }) },
   });
   const who = name ?? (q.contact ? fullName(q.contact) : "The client");
   await logActivity({ studioId: q.studioId, entityType: "quote", entityId: q.id, action: accept ? "accepted" : "declined", summary: accept ? `${who} accepted quote ${q.number}` : `Client declined quote ${q.number}` });
@@ -68,6 +69,8 @@ async function payInvoice(fd: FormData) {
   if (!inv || !["SENT", "PARTIAL", "DRAFT"].includes(inv.status)) redirect(`/i/${token}`);
   const { amount, deposit } = dueNow(inv);
   if (amount < 50) redirect(`/i/${token}`); // Stripe minimum is $0.50
+  // A draft being paid was clearly sent (by a copied link): mark it sent so reminders and reports see it.
+  if (inv.status === "DRAFT") await db.invoice.update({ where: { id: inv.id }, data: { status: "SENT", sentAt: inv.sentAt ?? new Date() } });
   const session = await s.checkout.sessions.create({
     mode: "payment",
     line_items: [{

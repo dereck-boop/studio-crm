@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { ago, fmtDate, money } from "@/lib/format";
 import { sourcesReport, winBackList } from "@/lib/followUps";
 import { appUrl } from "@/lib/stripe";
@@ -11,7 +11,7 @@ export const metadata = { title: "Client report" };
 
 /** Repeat business: past clients to check in with, and which ways of finding the studio bring paying clients. */
 export default async function ClientsReport({ searchParams }: { searchParams: Promise<{ months?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const months = PERIODS.includes(Number((await searchParams).months)) ? Number((await searchParams).months) : 6;
   const [winBack, sources] = await Promise.all([winBackList(user.studioId, months), sourcesReport(user.studioId)]);
   const s = user.studio;

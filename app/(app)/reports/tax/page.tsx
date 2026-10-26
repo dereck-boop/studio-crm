@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmtDate, format, money } from "@/lib/format";
 import { taxYear } from "@/lib/tax";
@@ -11,7 +11,7 @@ export const metadata = { title: "Tax Time" };
 
 /** Tax time: the year's numbers, the files the accountant wants, and who needs a 1099. */
 export default async function TaxPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const thisYear = Number(format(new Date(), "yyyy"));
   // Until April the year being filed is last year.
   const year = Number((await searchParams).year) || (Number(format(new Date(), "M")) <= 3 ? thisYear - 1 : thisYear);

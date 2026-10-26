@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { PaymentMethod } from "@prisma/client";
 import { db } from "@/lib/db";
 import { afterPayment } from "@/lib/afterPayment";
-import { requireRole, requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { fmtDate, fmtDateTime, fmtTime, fullName, money, parseLocal, toCents } from "@/lib/format";
 import { planInvoiceImport } from "@/lib/invoiceImport";
@@ -47,7 +47,7 @@ async function own(studioId: string, id: string) {
 }
 
 async function createInvoice(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const items = parseItems(str(fd, "items"));
   if (!items.length) throw new Error("Add at least one line item");
   const inv = await create(user.studioId, { ...(await header(fd, user.studioId)), applyDeposits: true }, items);
@@ -56,7 +56,7 @@ async function createInvoice(fd: FormData) {
 }
 
 async function updateInvoice(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status === "VOID") throw new Error("Void invoices can't be edited");
   const items = parseItems(str(fd, "items"));
@@ -74,7 +74,7 @@ async function updateInvoice(fd: FormData) {
 
 /** Credit any paid booking deposits for this invoice's client or project. */
 async function applyDeposits(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status === "VOID" || inv.isDeposit) throw new Error("Deposits can't be credited on this invoice");
   const applied = await db.$transaction((tx) => applyPaidDeposits(tx, inv.id, { contactId: inv.contactId, projectId: inv.projectId, includeUpcoming: true }));
@@ -84,21 +84,21 @@ async function applyDeposits(fd: FormData) {
 
 /** Turn the automatic payment reminders off or back on for one invoice. */
 async function setReminders(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   await db.invoice.update({ where: { id: inv.id }, data: { remindersPaused: fd.get("paused") === "1" } });
   revalidatePath(`/invoices/${inv.id}`);
 }
 
 async function markSent(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: inv.sentAt ?? new Date(), status: inv.status === "DRAFT" ? "SENT" : inv.status } });
   revalidatePath(`/invoices/${inv.id}`);
 }
 
 async function voidInvoice(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   // A voided bill frees what it billed: credited deposits, sessions, timed work and gift card balances.
   await db.$transaction(async (tx) => {
@@ -115,7 +115,7 @@ async function voidInvoice(fd: FormData) {
 
 /** Takes a gift card's balance off what's owed on this invoice. */
 async function applyGiftCard(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status === "VOID" || inv.status === "PAID") throw new Error("Nothing to pay on this invoice");
   const { amount, card } = await redeemGiftCard(user.studioId, inv.id, req(fd, "code", "Gift card code"));
@@ -125,7 +125,7 @@ async function applyGiftCard(fd: FormData) {
 
 /** Emails the invoice (or booking deposit request) to the client and marks it sent, using the subject and message as reviewed on the page. */
 async function emailInvoice(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   const result = await sendInvoiceEmail(inv.id, user.id, reviewed(fd));
   revalidatePath(`/invoices/${inv.id}`);
@@ -134,7 +134,7 @@ async function emailInvoice(fd: FormData) {
 
 /** Ask for a deposit (a % of the total) on the pay link before the rest, or clear it to ask for the full balance. */
 async function setInvoiceDeposit(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   const percent = fd.get("clear") ? null : int(fd, "depositPercent");
   if (percent != null && (percent < 1 || percent > 99)) throw new Error("Deposit must be between 1% and 99%");
@@ -144,7 +144,7 @@ async function setInvoiceDeposit(fd: FormData) {
 }
 
 async function recordPayment(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   const amount = toCents(fd.get("amount"));
   if (!amount || amount <= 0) throw new Error("Enter a payment amount");
@@ -186,7 +186,7 @@ async function recordPayment(fd: FormData) {
 }
 
 async function deletePayment(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   const p = await db.payment.findFirst({ where: { id: req(fd, "paymentId"), invoiceId: inv.id } });
   if (!p) return;
@@ -200,7 +200,7 @@ async function deletePayment(fd: FormData) {
 }
 
 async function deleteInvoice(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const inv = await own(user.studioId, req(fd, "id"));
   if (inv.status !== "DRAFT" || inv.amountPaid > 0) throw new Error("Only unpaid drafts can be deleted. Void it instead.");
   await db.invoice.delete({ where: { id: inv.id } });
@@ -209,7 +209,7 @@ async function deleteInvoice(fd: FormData) {
 
 /** Bill a project milestone: draft invoice for its amount, linked back to the milestone. */
 async function invoiceMilestone(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const m = await db.milestone.findFirst({ where: { id: req(fd, "milestoneId"), project: { studioId: user.studioId } }, include: { project: true } });
   if (!m || !m.billAmount) throw new Error("Milestone has no bill amount");
   if (m.invoiceId) redirect(`/invoices/${m.invoiceId}`);
@@ -240,7 +240,7 @@ async function bookingContact(
 
 /** Create (or open) the deposit invoice for a booking. Ensures the booking has a client contact. */
 async function createDepositInvoice(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true } });
   if (!b || !b.depositAmount) throw new Error("Set a deposit amount on the booking first");
   if (b.depositInvoiceId) redirect(`/invoices/${b.depositInvoiceId}`);
@@ -259,7 +259,7 @@ async function createDepositInvoice(fd: FormData) {
  * studio rate × hours), with the session's paid deposit taken off. The booking is marked billed.
  */
 async function invoiceBooking(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId }, include: { room: true, service: true, creditUses: { include: { credit: true } }, reservations: { where: { billable: true, invoiceItemId: null }, include: { equipment: true } } } });
   if (!b) throw new Error("Booking not found");
   if (b.invoiceId) redirect(`/invoices/${b.invoiceId}`);
@@ -295,7 +295,7 @@ async function invoiceBooking(fd: FormData) {
 
 /** Bill a band/artist's unbilled time: one line per timed task (hours × rate). Entries are marked billed. */
 async function invoiceTime(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const artist = await db.artist.findFirst({ where: { id: req(fd, "artistId"), studioId: user.studioId } });
   if (!artist) throw new Error("Band / artist not found");
   const rate = toCents(fd.get("rate"));

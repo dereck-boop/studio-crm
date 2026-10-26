@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, fullName, inTz, money, titleCase } from "@/lib/format";
 import { balance, isOverdue } from "@/lib/invoices";
 import { invoiceTone } from "@/lib/status";
@@ -13,7 +13,7 @@ type F = keyof typeof FILTERS;
 export const metadata = { title: "Invoices" };
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { f: raw } = await searchParams;
   const f: F = raw && raw in FILTERS ? (raw as F) : "open";
   const now = new Date();

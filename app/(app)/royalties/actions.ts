@@ -2,7 +2,7 @@
 import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { date, int, req, str } from "@/lib/form";
 import { toCents } from "@/lib/format";
 import { INCOME_KINDS } from "@/lib/royalties";
@@ -10,7 +10,7 @@ import { INCOME_KINDS } from "@/lib/royalties";
 const kindOf = (v: string | null) => (v && INCOME_KINDS.includes(v) ? v : "Other");
 
 async function addIncome(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const amount = toCents(fd.get("amount"));
   if (!amount) throw new Error("Enter the amount received");
   const sourceId = str(fd, "sourceId");
@@ -25,13 +25,13 @@ async function addIncome(fd: FormData) {
 }
 
 async function deleteIncome(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   await db.incomeEntry.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath("/royalties");
 }
 
 async function saveSource(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const id = str(fd, "id");
   const data = { name: req(fd, "name", "Name"), kind: kindOf(str(fd, "kind")), expectEveryMonths: int(fd, "expectEveryMonths"), notes: str(fd, "notes") };
   if (id) await db.incomeSource.updateMany({ where: { id, studioId: user.studioId }, data });
@@ -40,14 +40,14 @@ async function saveSource(fd: FormData) {
 }
 
 async function deleteSource(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   await db.incomeSource.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath("/royalties");
 }
 
 /** The usual places music money comes from, ready to fill in. */
 async function addUsualSources() {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const usual = [
     { name: "BMI / ASCAP (performance)", kind: "PRO (performance)", expectEveryMonths: 3 },
     { name: "SoundExchange", kind: "SoundExchange", expectEveryMonths: 1 },

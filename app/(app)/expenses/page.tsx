@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, fullName, money } from "@/lib/format";
 import { cardFeesInYear, CARD_FEES, expensesInYear } from "@/lib/expenses";
 import { ExpenseForm } from "@/components/ExpenseForm";
@@ -9,7 +9,7 @@ import { createExpense } from "./actions";
 export const metadata = { title: "Expenses" };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ year?: string; category?: string; projectId?: string; payeeId?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const sp = await searchParams;
   const thisYear = Number(format(new Date(), "yyyy"));
   const year = Number(sp.year) || thisYear;

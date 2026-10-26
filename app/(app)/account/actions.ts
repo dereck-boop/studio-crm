@@ -2,7 +2,8 @@
 import { safe } from "@/lib/safeAction";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { createSession, endAllSessions, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { checkCode, newRecoveryCodes, newSecret, openSecret, sealSecret } from "@/lib/totp";
 
 async function changePassword(_: string | null, fd: FormData) {
@@ -13,7 +14,17 @@ async function changePassword(_: string | null, fd: FormData) {
   if (next.length < 10) return "Use a new password of at least 10 characters.";
   if (next !== String(fd.get("confirm") ?? "")) return "New passwords don't match.";
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
-  return "Password updated.";
+  // A new password signs out every other device; this one stays signed in.
+  const v = await endAllSessions(user.id);
+  await createSession({ userId: user.id, studioId: user.studioId, role: user.role, v });
+  return "Password updated. Any other devices have been signed out.";
+}
+
+/** "Sign out everywhere": ends every session for this account, including this one. */
+async function signOutEverywhere() {
+  const user = await requireUser();
+  await endAllSessions(user.id);
+  redirect("/login");
 }
 
 export type TwoStepState = { error?: string; codes?: string[] } | null;
@@ -58,4 +69,5 @@ const startTwoStepSetupAction = safe(startTwoStepSetup);
 const confirmTwoStepAction = safe(confirmTwoStep);
 const newBackupCodesAction = safe(newBackupCodes);
 const turnOffTwoStepAction = safe(turnOffTwoStep);
-export { changePasswordAction as changePassword, startTwoStepSetupAction as startTwoStepSetup, confirmTwoStepAction as confirmTwoStep, newBackupCodesAction as newBackupCodes, turnOffTwoStepAction as turnOffTwoStep };
+const signOutEverywhereAction = safe(signOutEverywhere);
+export { signOutEverywhereAction as signOutEverywhere, changePasswordAction as changePassword, startTwoStepSetupAction as startTwoStepSetup, confirmTwoStepAction as confirmTwoStep, newBackupCodesAction as newBackupCodes, turnOffTwoStepAction as turnOffTwoStep };

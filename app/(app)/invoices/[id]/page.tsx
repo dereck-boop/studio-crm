@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { financeOptions } from "@/lib/financeOptions";
 import { ago, fmtDate, fmtDateTime, money, titleCase, toDateInput } from "@/lib/format";
 import { balance, depositAmount, dueNow, isOverdue, unappliedDeposits } from "@/lib/invoices";
@@ -20,7 +20,7 @@ import { balanceLabel, expired, remaining } from "@/lib/packages";
 import { applyDeposits, applyGiftCard, deleteInvoice, deletePayment, emailInvoice, markSent, recordPayment, setInvoiceDeposit, setReminders, updateInvoice, voidInvoice } from "../actions";
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { id } = await params;
   const flash = await searchParams;
   const inv = await db.invoice.findFirst({

@@ -3,7 +3,7 @@ import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { money, toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
@@ -38,7 +38,7 @@ async function receiptFrom(fd: FormData) {
 }
 
 async function createExpense(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const data = await fields(fd, user.studioId);
   const receipt = await receiptFrom(fd);
   const e = await db.expense.create({ data: { studioId: user.studioId, ...data, ...(receipt ? { receipt: { create: receipt } } : {}) } });
@@ -49,7 +49,7 @@ async function createExpense(fd: FormData) {
 }
 
 async function updateExpense(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const id = req(fd, "id");
   const before = await db.expense.findFirst({ where: { id, studioId: user.studioId } });
   if (!before) throw new Error("Expense not found");
@@ -65,14 +65,14 @@ async function updateExpense(fd: FormData) {
 }
 
 async function removeReceipt(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   const id = req(fd, "id");
   await db.expenseReceipt.deleteMany({ where: { expenseId: id, expense: { studioId: user.studioId } } });
   revalidatePath(`/expenses/${id}`);
 }
 
 async function deleteExpense(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireRole("ADMIN");
   await db.expense.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/expenses");
 }

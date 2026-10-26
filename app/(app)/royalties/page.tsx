@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, money, toDateInput } from "@/lib/format";
 import { INCOME_KINDS, lateSources } from "@/lib/royalties";
 import { yearRange } from "@/lib/reports";
@@ -10,7 +10,7 @@ export const metadata = { title: "Royalties" };
 
 /** Money that arrives outside invoices: performance and mechanical royalties, points, sync fees, distributor payouts. */
 export default async function RoyaltiesPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const thisYear = Number(format(new Date(), "yyyy"));
   const year = Number((await searchParams).year) || thisYear;
   const { start, end } = yearRange(year);

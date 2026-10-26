@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { scheduleC } from "@/lib/expenses";
 import { ExpenseForm } from "@/components/ExpenseForm";
@@ -9,7 +9,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { deleteExpense, removeReceipt, updateExpense } from "../actions";
 
 export default async function ExpensePage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { id } = await params;
   const e = await db.expense.findFirst({ where: { id, studioId: user.studioId }, include: { receipt: { select: { name: true, mimeType: true } } } });
   if (!e) notFound();

@@ -1,10 +1,10 @@
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, titleCase } from "@/lib/format";
 import { dollars, paymentsInYear, toCsv } from "@/lib/reports";
 
 /** Every payment in a year, for taxes / the accountant. */
 export async function GET(req: Request) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const year = Number(new URL(req.url).searchParams.get("year")) || Number(format(new Date(), "yyyy"));
   const payments = await paymentsInYear(user.studioId, year);
   const csv = toCsv([
