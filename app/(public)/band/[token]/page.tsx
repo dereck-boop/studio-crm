@@ -198,7 +198,7 @@ export default async function BandPage({ params, searchParams }: { params: Promi
           <form action={sendBandMessage} className="space-y-2 py-3">
             <input type="hidden" name="token" value={token} />
             <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-            <textarea name="body" required rows={3} placeholder={`Write to ${s.name}. Everyone in ${a.name} with a page can see this.`} className="input" />
+            <textarea aria-label={`Write to ${s.name}. Everyone in ${a.name} with a page can see this.`} name="body" required rows={3} placeholder={`Write to ${s.name}. Everyone in ${a.name} with a page can see this.`} className="input" />
             <button className="btn-primary btn-sm">Send</button>
           </form>
           {messages.map((m) => (

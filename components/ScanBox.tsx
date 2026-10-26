@@ -18,6 +18,8 @@ export function ScanBox() {
   const [supported, setSupported] = useState(false);
   const go = (code: string) => code.trim() && router.push(`/equipment/scan?code=${encodeURIComponent(code.trim())}`);
 
+  // Whether the browser can read barcodes is only known in the browser, after the first render.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setSupported(typeof window !== "undefined" && !!window.BarcodeDetector); input.current?.focus(); }, []);
   useEffect(() => {
     if (!camera || !window.BarcodeDetector) return;

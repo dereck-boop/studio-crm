@@ -27,7 +27,7 @@ export default async function TaxPage({ searchParams }: { searchParams: Promise<
         subtitle="Your year in one place. Send your accountant the files below; nothing here is filed for you."
         actions={
           <form className="flex gap-2">
-            <select name="year" defaultValue={year} className="input w-auto">{[thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => <option key={y} value={y}>{y}</option>)}</select>
+            <select aria-label="Year" name="year" defaultValue={year} className="input w-auto">{[thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => <option key={y} value={y}>{y}</option>)}</select>
             <button className="btn-secondary">Show</button>
           </form>
         }

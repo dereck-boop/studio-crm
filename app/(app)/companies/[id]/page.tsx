@@ -38,11 +38,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             )}
             <form action={addCompanyPerson} className="grid gap-2 sm:grid-cols-6">
               <input type="hidden" name="id" value={id} />
-              <input name="firstName" required placeholder="First name" className="input sm:col-span-2" />
-              <input name="lastName" placeholder="Last name" className="input sm:col-span-2" />
-              <input name="title" placeholder="Title" className="input sm:col-span-2" />
-              <input name="personEmail" type="email" placeholder="Email" className="input sm:col-span-3" />
-              <input name="personPhone" placeholder="Phone" className="input sm:col-span-2" />
+              <input aria-label="First name" name="firstName" required placeholder="First name" className="input sm:col-span-2" />
+              <input aria-label="Last name" name="lastName" placeholder="Last name" className="input sm:col-span-2" />
+              <input aria-label="Title" name="title" placeholder="Title" className="input sm:col-span-2" />
+              <input aria-label="Email" name="personEmail" type="email" placeholder="Email" className="input sm:col-span-3" />
+              <input aria-label="Phone" name="personPhone" placeholder="Phone" className="input sm:col-span-2" />
               <button className="btn-secondary sm:col-span-1">Add</button>
             </form>
           </Card>

@@ -117,8 +117,8 @@ export default async function SongPage({ params, searchParams }: { params: Promi
             </form>
             <form action={addCredit} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <input type="hidden" name="trackId" value={t.id} />
-              <input name="name" required list="credit-names" placeholder="Name" className="input" />
-              <input name="role" required list="credit-roles" placeholder="What they did (Bass, Producer…)" className="input" />
+              <input aria-label="Name" name="name" required list="credit-names" placeholder="Name" className="input" />
+              <input aria-label="What they did (Bass, Producer…)" name="role" required list="credit-roles" placeholder="What they did (Bass, Producer…)" className="input" />
               <button className="btn-secondary">Add</button>
               <datalist id="credit-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
               <datalist id="credit-roles">{CREDIT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>

@@ -49,7 +49,7 @@ export async function TasksPanel({ parent, path, studioId }: { parent: Parent; p
         <input type="hidden" name="path" value={path} />
         <input name="title" required placeholder="New to-do" className="input col-span-2" />
         <input name="dueDate" type="date" className="input" title="Due date" />
-        <select name="assigneeId" className="input">
+        <select name="assigneeId" aria-label="Assign to" className="input">
           {team.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}

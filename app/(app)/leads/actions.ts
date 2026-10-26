@@ -80,7 +80,7 @@ async function convertLead(fd: FormData) {
     let contactId = lead.contactId;
     if (!contactId && (lead.name || lead.email)) {
       const existing = lead.email
-        ? await tx.contact.findFirst({ where: { studioId: user.studioId, email: lead.email } })
+        ? await tx.contact.findFirst({ where: { studioId: user.studioId, email: { equals: lead.email, mode: "insensitive" } } })
         : null;
       const [firstName, ...rest] = (lead.name ?? lead.email ?? "Client").split(" ");
       contactId = existing?.id ?? (

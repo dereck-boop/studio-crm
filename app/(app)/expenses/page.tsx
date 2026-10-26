@@ -31,7 +31,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         actions={
           <>
             <form className="flex gap-2">
-              <select name="year" defaultValue={year} className="input w-auto">{[thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => <option key={y} value={y}>{y}</option>)}</select>
+              <select aria-label="Year" name="year" defaultValue={year} className="input w-auto">{[thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => <option key={y} value={y}>{y}</option>)}</select>
               <button className="btn-secondary">Show</button>
             </form>
             <a href={`/expenses/export.csv?year=${year}`} className="btn-secondary">Expenses CSV ({year})</a>

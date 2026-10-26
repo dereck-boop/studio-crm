@@ -46,8 +46,8 @@ export default async function ReleasePage({ params }: { params: Promise<{ id: st
             </ul>
             <form action={addStep} className="mt-3 flex flex-wrap gap-2">
               <input type="hidden" name="id" value={r.id} />
-              <input name="title" required placeholder="Add a step" className="input flex-1" />
-              <input name="dueDate" type="date" required className="input w-auto" />
+              <input aria-label="Add a step" name="title" required placeholder="Add a step" className="input flex-1" />
+              <input aria-label="Due date" name="dueDate" type="date" required className="input w-auto" />
               <button className="btn-secondary">Add</button>
             </form>
             <p className="mt-3 text-xs text-gray-500">Steps due show up in your morning email. Moving the release date moves every step not done yet.</p>

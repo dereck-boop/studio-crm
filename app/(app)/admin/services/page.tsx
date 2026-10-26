@@ -29,8 +29,8 @@ function ServiceForm({ s }: { s?: Service }) {
   return (
     <form action={saveService} className="grid grid-cols-2 gap-3 text-sm">
       {s && <input type="hidden" name="id" value={s.id} />}
-      <input name="name" required defaultValue={s?.name} placeholder="Name (e.g. Mix per song)" className="input col-span-2" />
-      <input name="description" defaultValue={s?.description ?? ""} placeholder="Description (optional)" className="input col-span-2" />
+      <input aria-label="Name (e.g. Mix per song)" name="name" required defaultValue={s?.name} placeholder="Name (e.g. Mix per song)" className="input col-span-2" />
+      <input aria-label="Description (optional)" name="description" defaultValue={s?.description ?? ""} placeholder="Description (optional)" className="input col-span-2" />
       <label><span className="label">Price $</span><input name="unitPrice" required defaultValue={s ? String(s.unitPrice / 100) : ""} className="input" /></label>
       <label><span className="label">Per</span>
         <select name="unit" defaultValue={s?.unit ?? "hour"} className="input">{["hour", "day", "song", "track", "session", "flat"].map((u) => <option key={u}>{u}</option>)}</select>

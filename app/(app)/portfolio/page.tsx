@@ -97,7 +97,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
               </ul>
             )}
             <details className="mt-4 text-sm"><summary className="cursor-pointer text-gray-600">Add one you got elsewhere (text, email, a review)</summary>
-              <form action={addTestimonial} className="mt-3 space-y-2"><input name="name" required placeholder="Name" className="input" /><textarea name="body" required rows={3} placeholder="What they said" className="input" /><button className="btn-secondary btn-sm">Add</button></form>
+              <form action={addTestimonial} className="mt-3 space-y-2"><input aria-label="Name" name="name" required placeholder="Name" className="input" /><textarea aria-label="What they said" name="body" required rows={3} placeholder="What they said" className="input" /><button className="btn-secondary btn-sm">Add</button></form>
             </details>
           </Card>
         </div>

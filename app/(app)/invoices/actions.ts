@@ -229,7 +229,7 @@ async function bookingContact(
   b: { contactId: string | null; requestEmail: string | null; requestName: string | null; requestFirstName: string | null; requestLastName: string | null; requestPhone: string | null; requestArtist: string | null; requestSocial: string | null },
 ) {
   if (b.contactId || !b.requestEmail) return b.contactId;
-  const existing = await db.contact.findFirst({ where: { studioId, email: b.requestEmail } });
+  const existing = await db.contact.findFirst({ where: { studioId, email: { equals: b.requestEmail, mode: "insensitive" } } });
   if (existing) return existing.id;
   const [first, ...rest] = (b.requestName ?? b.requestEmail).split(" ");
   const notes = [b.requestArtist && `Artist / project: ${b.requestArtist}`, b.requestSocial && `Social: ${b.requestSocial}`].filter(Boolean).join("\n") || null;

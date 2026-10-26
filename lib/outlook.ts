@@ -27,7 +27,7 @@ export async function moneyOutlook(studioId: string, count = 3, now = new Date()
     db.payment.aggregate({ where: { studioId, receivedAt: { gte: past, lt: first } }, _sum: { feeAmount: true } }),
   ]);
   const usualSpend = Math.round(((spent._sum.amount ?? 0) + (fees._sum.feeAmount ?? 0)) / 3);
-  const months = starts.slice(0, count).map((start, i) => ({ start, label: format(start, "MMMM"), invoiced: 0, sessions: 0, sessionCount: 0, spend: usualSpend }));
+  const months = starts.slice(0, count).map((start) => ({ start, label: format(start, "MMMM"), invoiced: 0, sessions: 0, sessionCount: 0, spend: usualSpend }));
   // Late or undated invoices are counted as coming in this month.
   const slot = (d: Date | null) => (d && d >= first ? months.findLastIndex((m) => d >= m.start) : 0);
 

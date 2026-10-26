@@ -3,7 +3,7 @@ import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, destroySession, endTwoStep, LOCK_MINUTES, loginFailed, pendingTwoStep, startTwoStep, verifyPassword } from "@/lib/auth";
-import { matchStep, openSecret, useRecoveryCode } from "@/lib/totp";
+import { matchStep, openSecret, redeemRecoveryCode } from "@/lib/totp";
 import { allow, clientIp, HOUR } from "@/lib/rateLimit";
 
 const LOCKED = `Too many wrong tries. For safety, sign-in is paused for ${LOCK_MINUTES} minutes.`;
@@ -48,7 +48,7 @@ async function verifyTwoStep(_: string | null, fd: FormData) {
   let ok = step !== null && step > (user.totpLastStep ?? -1);
   if (ok) await db.user.update({ where: { id: user.id }, data: { totpLastStep: step } });
   if (!ok && code.replace(/[\s-]/g, "").length === 8) {
-    const left = await useRecoveryCode(user.recoveryCodes, code);
+    const left = await redeemRecoveryCode(user.recoveryCodes, code);
     if (left) {
       await db.user.update({ where: { id: user.id }, data: { recoveryCodes: left } });
       ok = true;

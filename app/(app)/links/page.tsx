@@ -56,9 +56,9 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
                             <div className="mt-2"><CopyLink url={shortUrl(r.slug)} label="Copy link" /></div>
                             <form action={updateLink} className="mt-2 grid gap-2 sm:grid-cols-2">
                               <input type="hidden" name="id" value={r.id} />
-                              <input name="label" defaultValue={r.label} className="input" />
-                              <input name="destination" defaultValue={r.destination} className="input" />
-                              <select key={r.platform ?? ""} name="platform" defaultValue={r.platform ?? ""} className="input"><option value="">—</option>{SOURCES.map((s) => <option key={s}>{s}</option>)}</select>
+                              <input aria-label="Label" name="label" defaultValue={r.label} className="input" />
+                              <input aria-label="Destination" name="destination" defaultValue={r.destination} className="input" />
+                              <select aria-label="Platform" key={r.platform ?? ""} name="platform" defaultValue={r.platform ?? ""} className="input"><option value="">—</option>{SOURCES.map((s) => <option key={s}>{s}</option>)}</select>
                               <div className="flex items-center gap-3 text-xs"><label className="flex items-center gap-1"><input type="checkbox" name="inBio" defaultChecked={r.inBio} /> In bio</label><label className="flex items-center gap-1">Order <input name="bioOrder" type="number" defaultValue={r.bioOrder} className="input w-16 py-1" /></label><label className="flex items-center gap-1"><input type="checkbox" name="archived" defaultChecked={r.archived} /> Archive</label></div>
                               <button className="btn-secondary btn-sm w-fit">Save</button>
                             </form>

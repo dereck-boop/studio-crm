@@ -12,8 +12,8 @@ export default async function LoginPage() {
   return (
     <AuthShell title="Sign in to your studio">
       <AuthForm action={login} submit="Sign in">
-        <input name="email" type="email" placeholder="Email" required className="input" autoFocus />
-        <input name="password" type="password" placeholder="Password" required className="input" />
+        <input aria-label="Email" name="email" type="email" placeholder="Email" required className="input" autoFocus />
+        <input aria-label="Password" name="password" type="password" placeholder="Password" required className="input" />
       </AuthForm>
     </AuthShell>
   );

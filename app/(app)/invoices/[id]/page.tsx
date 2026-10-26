@@ -95,7 +95,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 )}
               </>
             ) : (
-              <p className="text-gray-500">Not opened yet. Opens are counted when the client loads the invoice link, not when you're signed in.</p>
+              <p className="text-gray-500">Not opened yet. Opens are counted when the client loads the invoice link, not when you&apos;re signed in.</p>
             )}
           </div>
         </Card>
@@ -120,12 +120,12 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <form action={recordPayment} className="grid gap-2 sm:grid-cols-4">
                 {hidden}
                 <input name="amount" required defaultValue={String(now.amount / 100)} inputMode="decimal" className="input" aria-label="Amount" />
-                <select name="method" defaultValue="CASH" className="input">
+                <select aria-label="Payment method" name="method" defaultValue="CASH" className="input">
                   {["CASH", "CHECK", "BANK_TRANSFER", "VENMO", "PAYPAL", "STRIPE", "OTHER"].map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}
                 </select>
                 <input name="receivedAt" type="date" defaultValue={toDateInput(new Date())} className="input" aria-label="Date received" />
                 <button className="btn-secondary">Record payment</button>
-                <input name="reference" placeholder="Reference / check # (optional)" className="input sm:col-span-3" />
+                <input aria-label="Reference / check # (optional)" name="reference" placeholder="Reference / check # (optional)" className="input sm:col-span-3" />
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sendReceipt" defaultChecked={!!inv.contact?.email} disabled={!inv.contact?.email} /> Email a receipt</label>
               </form>
             )}
@@ -194,7 +194,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               ) : (
                 <form action={setInvoiceDeposit} className="space-y-2 text-sm">
                   {hidden}
-                  <p className="text-gray-600">The pay link asks for the full {money(due)}. To take a deposit first, set a percentage. Once it's paid, the same link charges the rest.</p>
+                  <p className="text-gray-600">The pay link asks for the full {money(due)}. To take a deposit first, set a percentage. Once it&apos;s paid, the same link charges the rest.</p>
                   <div className="flex items-center gap-2">
                     <input name="depositPercent" type="number" min={1} max={99} required defaultValue={inv.studio.depositPercent || 50} className="input w-20" aria-label="Deposit percent" />
                     <span>%</span>

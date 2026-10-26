@@ -6,7 +6,7 @@ import type { QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { money, toCents } from "@/lib/format";
+import { toCents } from "@/lib/format";
 import { date, req, str } from "@/lib/form";
 import { invoiceFromQuote } from "@/lib/quotes";
 import { parseItems } from "@/lib/money";

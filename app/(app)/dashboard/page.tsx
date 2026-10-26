@@ -181,7 +181,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Card>
         <Card title="Message board">
           <form action={postMessage} className="mb-4 flex gap-2">
-            <input name="body" required placeholder="Share something with the team" className="input" />
+            <input aria-label="Share something with the team" name="body" required placeholder="Share something with the team" className="input" />
             <button className="btn-primary">Post</button>
           </form>
           <ul className="space-y-3">

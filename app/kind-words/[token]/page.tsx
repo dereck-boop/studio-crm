@@ -24,7 +24,7 @@ export default async function KindWordsPage({ params, searchParams }: { params: 
             <form action={leaveKindWords} className="mt-6 space-y-4">
               <input type="hidden" name="token" value={token} />
               <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-              <textarea name="body" required rows={5} className="input" placeholder="What was it like? What did you like about how the record turned out?" />
+              <textarea aria-label="What was it like? What did you like about how the record turned out?" name="body" required rows={5} className="input" placeholder="What was it like? What did you like about how the record turned out?" />
               <label className="block"><span className="label">Your name as it should appear</span><input name="name" defaultValue={p.client ? fullName(p.client) : ""} className="input" /></label>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="canShare" defaultChecked className="mt-1" /><span>{p.studio.name} can share this on its website and social media.</span></label>
               <button className="btn-primary">Send</button>

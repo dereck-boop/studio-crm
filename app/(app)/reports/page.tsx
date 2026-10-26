@@ -46,7 +46,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         actions={
           <>
             <form className="flex gap-2">
-              <select name="year" defaultValue={year} className="input w-auto">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+              <select aria-label="Year" name="year" defaultValue={year} className="input w-auto">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
               <button className="btn-secondary">Show</button>
             </form>
             <a href={`/reports/payments.csv?year=${year}`} className="btn-secondary">Payments CSV ({year})</a>

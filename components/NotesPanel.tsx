@@ -20,7 +20,7 @@ export async function NotesPanel({ parent, path }: { parent: Parent; path: strin
         <input type="hidden" name="path" value={path} />
         <textarea name="body" required rows={2} placeholder="Log a call, email or note…" className="input" />
         <div className="flex items-center gap-2">
-          <select name="kind" className="input w-auto">
+          <select name="kind" aria-label="Note type" className="input w-auto">
             <option value="note">Note</option>
             <option value="call">Call</option>
             <option value="email">Email</option>

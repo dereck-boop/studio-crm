@@ -41,16 +41,16 @@ export default async function CompaniesPage() {
         </div>
         <Card title="Add company">
           <form action={createCompany} className="space-y-3">
-            <input name="name" required placeholder="Company name" className="input" />
-            <input name="type" placeholder="Label, publisher, agency…" className="input" />
+            <input aria-label="Company name" name="name" required placeholder="Company name" className="input" />
+            <input aria-label="Label, publisher, agency" name="type" placeholder="Label, publisher, agency…" className="input" />
             <div className="grid grid-cols-2 gap-2">
-              <input name="firstName" placeholder="Contact first name" className="input" />
-              <input name="lastName" placeholder="Last name" className="input" />
+              <input aria-label="Contact first name" name="firstName" placeholder="Contact first name" className="input" />
+              <input aria-label="Last name" name="lastName" placeholder="Last name" className="input" />
             </div>
-            <input name="title" placeholder="Contact's title" className="input" />
-            <input name="personEmail" type="email" placeholder="Contact's email" className="input" />
-            <input name="website" placeholder="Website" className="input" />
-            <textarea name="notes" rows={3} placeholder="Notes" className="input" />
+            <input aria-label="Contact's title" name="title" placeholder="Contact's title" className="input" />
+            <input aria-label="Contact's email" name="personEmail" type="email" placeholder="Contact's email" className="input" />
+            <input aria-label="Website" name="website" placeholder="Website" className="input" />
+            <textarea aria-label="Notes" name="notes" rows={3} placeholder="Notes" className="input" />
             <button className="btn-primary">Add</button>
           </form>
         </Card>

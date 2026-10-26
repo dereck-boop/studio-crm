@@ -66,7 +66,7 @@ export async function newRecoveryCodes() {
 }
 
 /** The hashed codes left after using one, or null if the code doesn't match any. */
-export async function useRecoveryCode(hashed: string[], code: string) {
+export async function redeemRecoveryCode(hashed: string[], code: string) {
   const c = code.replace(/[\s-]/g, "").toUpperCase();
   if (c.length !== 8) return null;
   for (let i = 0; i < hashed.length; i++) if (await bcrypt.compare(c, hashed[i]!)) return hashed.filter((_, j) => j !== i);

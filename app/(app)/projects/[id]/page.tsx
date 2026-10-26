@@ -108,9 +108,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             </ol>
             <form action={addMilestone} className="grid gap-2 border-t border-gray-100 pt-3 sm:grid-cols-[1fr_auto_8rem_auto]">
               <input type="hidden" name="projectId" value={id} />
-              <input name="title" required placeholder="Milestone" className="input" />
-              <input name="dueDate" type="date" className="input" />
-              <input name="billAmount" placeholder="Bill $ (opt.)" className="input" />
+              <input aria-label="Milestone" name="title" required placeholder="Milestone" className="input" />
+              <input aria-label="Due date" name="dueDate" type="date" className="input" />
+              <input aria-label="Bill $ (opt.)" name="billAmount" placeholder="Bill $ (opt.)" className="input" />
               <button className="btn-secondary">Add</button>
             </form>
           </Card>
@@ -144,7 +144,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             </ul>
             <form action={addTrack} className="flex gap-2 border-t border-gray-100 pt-3">
               <input type="hidden" name="projectId" value={id} />
-              <input name="title" required placeholder="Song title" className="input" />
+              <input aria-label="Song title" name="title" required placeholder="Song title" className="input" />
               <button className="btn-secondary">Add</button>
             </form>
           </Card>
