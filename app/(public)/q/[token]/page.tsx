@@ -9,7 +9,10 @@ import { DocumentView } from "@/components/DocumentView";
 import { PrintButton } from "@/components/PrintButton";
 import { respondToQuote } from "../../actions";
 
-export const metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const q = await db.quote.findUnique({ where: { publicToken: (await params).token }, select: { number: true } });
+  return { title: q ? `Quote ${q.number}` : "Quote", robots: { index: false } };
+}
 
 export default async function PublicQuote({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

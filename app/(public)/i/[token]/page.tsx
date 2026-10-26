@@ -11,7 +11,10 @@ import { clientPageUrl } from "@/lib/clientPage";
 import { PrintButton } from "@/components/PrintButton";
 import { payInvoice } from "../../actions";
 
-export const metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const inv = await db.invoice.findUnique({ where: { publicToken: (await params).token }, select: { number: true } });
+  return { title: inv ? `Invoice ${inv.number}` : "Invoice", robots: { index: false } };
+}
 
 export default async function PublicInvoice({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; session_id?: string }> }) {
   const { token } = await params;

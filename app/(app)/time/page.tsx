@@ -7,6 +7,8 @@ import { Elapsed } from "@/components/Elapsed";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { addManualTime, createTimeTask, deleteTimeTask, pauseTimer, setTimeTaskDone, startTimer, updateTimeTask } from "./actions";
 
+export const metadata = { title: "Time tracking" };
+
 export default async function TimePage({ searchParams }: { searchParams: Promise<{ artist?: string }> }) {
   const user = await requireUser();
   const { artist: artistFilter } = await searchParams;
@@ -34,7 +36,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
         subtitle={`${hours(loggedSeconds(thisWeek))} logged in the last 7 days`}
         actions={
           <form className="flex gap-2">
-            <select name="artist" defaultValue={artistFilter ?? ""} className="input w-auto">
+            <select aria-label="Artist" name="artist" defaultValue={artistFilter ?? ""} className="input w-auto">
               <option value="">All bands & artists</option>
               {artists.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
@@ -70,10 +72,10 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
                   <summary className="cursor-pointer text-sm text-gray-600">Notes, details and time log</summary>
                   <form action={updateTimeTask} className="mt-3 grid gap-2 sm:grid-cols-2">
                     <input type="hidden" name="id" value={t.id} />
-                    <input name="title" required defaultValue={t.title} className="input sm:col-span-2" />
+                    <input aria-label="What you worked on" name="title" required defaultValue={t.title} className="input sm:col-span-2" />
                     <ArtistSelect artists={artists} defaultValue={t.artistId} />
                     <ActivitySelect defaultValue={t.activity} />
-                    <textarea name="notes" rows={4} defaultValue={t.notes ?? ""} placeholder="Notes: settings, recall, what's left to do…" className="input sm:col-span-2" />
+                    <textarea aria-label="Notes: settings, recall, what's left to do" name="notes" rows={4} defaultValue={t.notes ?? ""} placeholder="Notes: settings, recall, what's left to do…" className="input sm:col-span-2" />
                     <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="billable" defaultChecked={t.billable} /> Billable</label>
                     <div className="text-right"><button className="btn-secondary btn-sm">Save</button></div>
                   </form>
@@ -131,10 +133,10 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
 
         <Card title="New task">
           <form action={createTimeTask} className="space-y-3">
-            <input name="title" required placeholder="e.g. Mix “Lantern”" className="input" />
+            <input aria-label="e.g. Mix “Lantern”" name="title" required placeholder="e.g. Mix “Lantern”" className="input" />
             <ArtistSelect artists={artists} defaultValue={artistFilter} />
             <ActivitySelect defaultValue="Mixing" />
-            <textarea name="notes" rows={3} placeholder="Notes" className="input" />
+            <textarea aria-label="Notes" name="notes" rows={3} placeholder="Notes" className="input" />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="billable" defaultChecked /> Billable</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="startNow" defaultChecked /> Start the timer now</label>
             <button className="btn-primary">Create task</button>

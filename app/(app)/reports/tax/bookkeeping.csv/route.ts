@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { format } from "@/lib/format";
 import { toCsv } from "@/lib/reports";
 import { taxYear } from "@/lib/tax";
@@ -11,7 +11,7 @@ const day = (d: Date) => format(d, "MM/dd/yyyy");
  * Date / Description / Amount layout QuickBooks, Wave and Xero all import.
  */
 export async function GET(req: Request) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const year = Number(new URL(req.url).searchParams.get("year")) || Number(format(new Date(), "yyyy"));
   const t = await taxYear(user.studioId, year);
   const rows: { date: Date; desc: string; amount: number; category: string }[] = [

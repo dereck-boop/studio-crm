@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -17,7 +18,7 @@ import { appUrl, stripe } from "@/lib/stripe";
  * The client accepts or declines a quote. Accepting records the name they typed and the terms they
  * agreed to; then, unless the studio turned it off, the invoice is created and emailed right away.
  */
-export async function respondToQuote(fd: FormData) {
+async function respondToQuote(fd: FormData) {
   const token = req(fd, "token");
   const accept = fd.get("decision") === "accept";
   const q = await db.quote.findUnique({ where: { publicToken: token }, include: { studio: true, contact: true } });
@@ -30,7 +31,8 @@ export async function respondToQuote(fd: FormData) {
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   await db.quote.update({
     where: { id: q.id },
-    data: accept ? { status: "ACCEPTED", acceptedAt: new Date(), acceptedName: name, acceptedTerms: agreed, acceptedIp: ip } : { status: "DECLINED" },
+    // A draft the client answered was clearly sent (by a copied link), so it gets a sent date too.
+    data: { sentAt: q.sentAt ?? new Date(), ...(accept ? { status: "ACCEPTED", acceptedAt: new Date(), acceptedName: name, acceptedTerms: agreed, acceptedIp: ip } : { status: "DECLINED" }) },
   });
   const who = name ?? (q.contact ? fullName(q.contact) : "The client");
   await logActivity({ studioId: q.studioId, entityType: "quote", entityId: q.id, action: accept ? "accepted" : "declined", summary: accept ? `${who} accepted quote ${q.number}` : `Client declined quote ${q.number}` });
@@ -59,7 +61,7 @@ export async function respondToQuote(fd: FormData) {
 }
 
 /** Start a Stripe Checkout session for what's due now: the deposit if one is asked for and unpaid, else the remaining balance. */
-export async function payInvoice(fd: FormData) {
+async function payInvoice(fd: FormData) {
   const s = stripe();
   if (!s) throw new Error("Online payments aren't set up yet");
   const token = req(fd, "token");
@@ -67,6 +69,8 @@ export async function payInvoice(fd: FormData) {
   if (!inv || !["SENT", "PARTIAL", "DRAFT"].includes(inv.status)) redirect(`/i/${token}`);
   const { amount, deposit } = dueNow(inv);
   if (amount < 50) redirect(`/i/${token}`); // Stripe minimum is $0.50
+  // A draft being paid was clearly sent (by a copied link): mark it sent so reminders and reports see it.
+  if (inv.status === "DRAFT") await db.invoice.update({ where: { id: inv.id }, data: { status: "SENT", sentAt: inv.sentAt ?? new Date() } });
   const session = await s.checkout.sessions.create({
     mode: "payment",
     line_items: [{
@@ -88,7 +92,7 @@ export async function payInvoice(fd: FormData) {
 }
 
 /** The client signs the studio agreement: the typed name, time and IP are kept with the exact text they saw. */
-export async function signAgreement(fd: FormData) {
+async function signAgreement(fd: FormData) {
   const token = req(fd, "token");
   const a = await db.agreement.findUnique({ where: { token }, include: { contact: true } });
   if (!a || a.signedAt) return;
@@ -103,7 +107,7 @@ export async function signAgreement(fd: FormData) {
 }
 
 /** A writer signs their line of a split sheet. When the last one signs, everyone gets a copy. */
-export async function signSplit(fd: FormData) {
+async function signSplit(fd: FormData) {
   const token = req(fd, "token");
   const me = await db.trackSplit.findUnique({ where: { token }, include: { track: { include: { project: { include: { artist: true } } } } } });
   if (!me || me.signedAt) return;
@@ -125,7 +129,7 @@ export async function signSplit(fd: FormData) {
 }
 
 /** The client answers (or updates) the pre-session questionnaire. */
-export async function submitIntake(fd: FormData) {
+async function submitIntake(fd: FormData) {
   const token = req(fd, "token");
   const b = await db.booking.findUnique({ where: { intakeToken: token } });
   if (!b) return;
@@ -139,3 +143,11 @@ export async function submitIntake(fd: FormData) {
   }
   redirect(`/prep/${token}?saved=1`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const respondToQuoteAction = safe(respondToQuote);
+const payInvoiceAction = safe(payInvoice);
+const signAgreementAction = safe(signAgreement);
+const signSplitAction = safe(signSplit);
+const submitIntakeAction = safe(submitIntake);
+export { respondToQuoteAction as respondToQuote, payInvoiceAction as payInvoice, signAgreementAction as signAgreement, signSplitAction as signSplit, submitIntakeAction as submitIntake };

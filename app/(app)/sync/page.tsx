@@ -25,6 +25,8 @@ function PitchForm({ pitch }: { pitch?: Pitch }) {
   );
 }
 
+export const metadata = { title: "Sync pitches" };
+
 /** Sync pitches: songs sent to music supervisors, libraries and agencies, and what came of them. */
 export default async function SyncPage() {
   const { studio } = await requireUser();
@@ -52,7 +54,7 @@ export default async function SyncPage() {
                         </div>
                         {p.status === "Placed" && p.fee && (p.income
                           ? <p className="mt-1 text-xs text-gray-500">Fee recorded in <Link href="/royalties" className="link">Royalties & income</Link>.</p>
-                          : <form action={recordPlacementFee} className="mt-2 flex items-center gap-2"><input type="hidden" name="id" value={p.id} /><input name="date" type="date" defaultValue={toDateInput(now)} className="input w-auto py-1" /><button className="btn-secondary btn-sm">Record {money(p.fee)} as received</button></form>)}
+                          : <form action={recordPlacementFee} className="mt-2 flex items-center gap-2"><input aria-label="Date" type="hidden" name="id" value={p.id} /><input name="date" type="date" defaultValue={toDateInput(now)} className="input w-auto py-1" /><button className="btn-secondary btn-sm">Record {money(p.fee)} as received</button></form>)}
                         <details className="mt-1"><summary className="cursor-pointer text-xs text-gray-500">Edit</summary><div className="mt-2"><PitchForm pitch={p} /></div><form action={deletePitch} className="mt-2"><input type="hidden" name="id" value={p.id} /><button className="text-xs text-red-600">Delete</button></form></details>
                       </li>
                     );

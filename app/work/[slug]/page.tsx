@@ -5,7 +5,7 @@ import { EmbedHeight } from "@/components/EmbedHeight";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const studio = await db.studio.findUnique({ where: { slug: (await params).slug }, select: { name: true, portfolioIntro: true } });
-  return { title: studio ? `Work · ${studio.name}` : "Work", description: studio?.portfolioIntro ?? undefined };
+  return { title: { absolute: studio ? `Work · ${studio.name}` : "Work" }, description: studio?.portfolioIntro ?? undefined };
 }
 
 /** Public credits and testimonials. With ?embed=1 it's just the grid, for the studio's own website. */

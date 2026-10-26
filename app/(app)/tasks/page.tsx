@@ -5,6 +5,8 @@ import { fmtDate } from "@/lib/format";
 import { addTask, toggleTask } from "../_actions/shared";
 import { Badge, Card, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "To-dos" };
+
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; show?: string }> }) {
   const user = await requireUser();
   const { who, show } = await searchParams;
@@ -60,7 +62,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <Card title="New to-do">
           <form action={addTask} className="space-y-3">
             <input type="hidden" name="path" value="/tasks" />
-            <input name="title" required placeholder="What needs doing?" className="input" />
+            <input aria-label="What needs doing?" name="title" required placeholder="What needs doing?" className="input" />
             <label className="block"><span className="label">Due</span><input name="dueDate" type="date" className="input" /></label>
             <label className="block"><span className="label">Remind me</span><input name="remindAt" type="datetime-local" className="input" /></label>
             <label className="block"><span className="label">Assign to</span>

@@ -4,7 +4,7 @@ import { moneyOutlook } from "@/lib/outlook";
 import { addDays, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { canSeeMoney, requireUser } from "@/lib/auth";
 import { ago, fmtTime, format, fullName, inTz, money, parseLocal } from "@/lib/format";
 import { bookingTone, INACTIVE_BOOKING } from "@/lib/status";
 import { eventColor, eventsBetween, eventWhen } from "@/lib/events";
@@ -17,6 +17,8 @@ import { GoalBars } from "@/components/GoalBars";
 
 const RANGES = { week: "This week", month: "This month", year: "This year" } as const;
 type Range = keyof typeof RANGES;
+
+export const metadata = { title: "Dashboard" };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ range?: string; year?: string }> }) {
   const user = await requireUser();
@@ -37,8 +39,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     db.lead.count({ where: { studioId: sid, status: "LOST", updatedAt: { gte: from } } }),
     db.invoice.aggregate({ where: { studioId: sid, status: { in: ["SENT", "PARTIAL"] } }, _count: true, _sum: { total: true, amountPaid: true } }),
     db.invoice.aggregate({ where: { studioId: sid, status: { in: ["SENT", "PARTIAL"] }, dueDate: { lt: now } }, _count: true, _sum: { total: true, amountPaid: true } }),
-    db.payment.aggregate({ where: { studioId: sid, receivedAt: { gte: from } }, _sum: { amount: true } }),
-    db.payment.findMany({ where: { studioId: sid, receivedAt: { gte: yearStart, lt: yearEnd } }, select: { amount: true, receivedAt: true } }),
+    db.payment.aggregate({ where: { studioId: sid, receivedAt: { gte: from } }, _sum: { amount: true, refundedAmount: true } }),
+    db.payment.findMany({ where: { studioId: sid, receivedAt: { gte: yearStart, lt: yearEnd } }, select: { amount: true, refundedAmount: true, receivedAt: true } }),
     db.invoice.findMany({ where: { studioId: sid, status: { not: "VOID" }, issueDate: { gte: yearStart, lt: yearEnd } }, select: { total: true, issueDate: true } }),
     db.quote.findMany({ where: { studioId: sid, issueDate: { gte: yearStart, lt: yearEnd } }, include: { items: true } }),
     db.booking.findMany({
@@ -61,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const months: RevenuePoint[] = Array.from({ length: 12 }, (_, m) => ({ month: format(new Date(Date.UTC(year, m, 15)), "MMM"), payments: 0, invoices: 0, quotes: 0 }));
   const bucket = (d: Date) => months[inTz(d).getMonth()]!;
-  yrPayments.forEach((p) => (bucket(p.receivedAt).payments += p.amount / 100));
+  yrPayments.forEach((p) => (bucket(p.receivedAt).payments += (p.amount - p.refundedAmount) / 100));
   yrInvoices.forEach((i) => (bucket(i.issueDate).invoices += i.total / 100));
   yrQuotes.forEach((q) => (bucket(q.issueDate).quotes += q.items.reduce((s, it) => s + Number(it.quantity) * it.unitPrice, 0) / 100));
 
@@ -99,6 +101,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="mt-2 flex justify-between text-xs text-gray-500"><span>{active} in pipeline</span><span>{rate}% conversion rate {RANGES[range].toLowerCase()}</span></div>
       </div>
 
+      {/* Money is for owners and admins; engineers and assistants see the schedule and to-dos. */}
+      {canSeeMoney(user.role) && (<>
       <h2 className="section-title">Money</h2>
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <div className="card p-5">
@@ -113,7 +117,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <div className="card p-5">
           <div className="text-sm text-gray-500">Received {RANGES[range].toLowerCase()}</div>
-          <div className="mt-1 font-display text-3xl">{money(received._sum.amount)}</div>
+          <div className="mt-1 font-display text-3xl">{money((received._sum.amount ?? 0) - (received._sum.refundedAmount ?? 0))}</div>
           <Link href="/invoices" className="mt-2 inline-block text-sm link">{received._sum.amount ? "View payments →" : "No payments yet →"}</Link>
         </div>
       </div>
@@ -139,6 +143,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <GoalBars rows={goals.rows} elapsed={goals.elapsed} />
         </Card>
       )}
+
+      </>)}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Today's bookings" actions={<Link href="/bookings?view=day" className="text-sm link">Calendar →</Link>}>
@@ -175,7 +181,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Card>
         <Card title="Message board">
           <form action={postMessage} className="mb-4 flex gap-2">
-            <input name="body" required placeholder="Share something with the team" className="input" />
+            <input aria-label="Share something with the team" name="body" required placeholder="Share something with the team" className="input" />
             <button className="btn-primary">Post</button>
           </form>
           <ul className="space-y-3">

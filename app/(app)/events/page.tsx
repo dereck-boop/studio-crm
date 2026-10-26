@@ -12,6 +12,8 @@ import { createEvent, disableCalendarFeed, resetCalendarFeed } from "./actions";
 
 type Ev = Awaited<ReturnType<typeof eventsBetween>>[number];
 
+export const metadata = { title: "Events" };
+
 /** Release dates, showcases, meetings and closed days, shown here and on the Bookings calendar. */
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ date?: string; projectId?: string; kind?: string }> }) {
   const user = await requireUser();

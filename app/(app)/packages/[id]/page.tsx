@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, fullName, money, toDateInput } from "@/lib/format";
 import { balanceLabel, expired, remaining } from "@/lib/packages";
 import { appUrl } from "@/lib/stripe";
@@ -11,7 +11,7 @@ import { Badge, Card, EmailFlash, Field, PageHeader } from "@/components/ui";
 import { addManualUse, deleteCredit, emailGiftCard, undoUse, updateCredit } from "../actions";
 
 export default async function PackagePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string; email_error?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { id } = await params;
   const flash = await searchParams;
   const c = await db.credit.findFirst({

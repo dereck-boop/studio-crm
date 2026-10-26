@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { EquipmentStatus } from "@prisma/client";
@@ -41,7 +42,7 @@ async function barcodeFree(studioId: string, barcode: string | null, id?: string
   if (other) throw new Error(`Barcode ${barcode} is already on “${other.name}”`);
 }
 
-export async function createEquipment(fd: FormData) {
+async function createEquipment(fd: FormData) {
   const user = await requireUser();
   const data = fields(fd);
   await barcodeFree(user.studioId, data.barcode);
@@ -50,7 +51,7 @@ export async function createEquipment(fd: FormData) {
   if (fd.get("addAnother") === null) redirect("/equipment");
 }
 
-export async function updateEquipment(fd: FormData) {
+async function updateEquipment(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const before = await db.equipment.findFirst({ where: { id, studioId: user.studioId } });
@@ -64,7 +65,7 @@ export async function updateEquipment(fd: FormData) {
   revalidatePath("/equipment");
 }
 
-export async function deleteEquipment(fd: FormData) {
+async function deleteEquipment(fd: FormData) {
   const user = await requireUser();
   await db.equipment.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   redirect("/equipment");
@@ -79,7 +80,7 @@ async function ownGear(studioId: string, id: string) {
 const back = (fd: FormData, id: string) => str(fd, "back") ?? `/equipment/${id}`;
 
 /** Hands an item to a client, engineer or anyone else, with when it's due back and its condition. */
-export async function checkOutGear(fd: FormData) {
+async function checkOutGear(fd: FormData) {
   const user = await requireUser();
   const g = await ownGear(user.studioId, req(fd, "id"));
   if (g.checkouts.length) throw new Error(`${g.name} is already checked out. Check it in first.`);
@@ -96,7 +97,7 @@ export async function checkOutGear(fd: FormData) {
 }
 
 /** Takes an item back; reporting damage logs an issue and can send it for repair. */
-export async function checkInGear(fd: FormData) {
+async function checkInGear(fd: FormData) {
   const user = await requireUser();
   const g = await ownGear(user.studioId, req(fd, "id"));
   const open = g.checkouts[0];
@@ -113,7 +114,7 @@ export async function checkInGear(fd: FormData) {
   redirect(back(fd, g.id));
 }
 
-export async function reportIssue(fd: FormData) {
+async function reportIssue(fd: FormData) {
   const user = await requireUser();
   const g = await ownGear(user.studioId, req(fd, "id"));
   await db.equipmentIssue.create({ data: { equipmentId: g.id, description: req(fd, "description", "What's wrong"), repairCost: toCents(fd.get("repairCost")), chargeTo: str(fd, "chargeTo") } });
@@ -126,7 +127,7 @@ export async function reportIssue(fd: FormData) {
  * optionally an invoice to the client who damaged it. The item goes back in service once no
  * issues are left open.
  */
-export async function resolveIssue(fd: FormData) {
+async function resolveIssue(fd: FormData) {
   const user = await requireUser();
   const issue = await db.equipmentIssue.findFirst({ where: { id: req(fd, "issueId"), equipment: { studioId: user.studioId } }, include: { equipment: true } });
   if (!issue) throw new Error("Not found");
@@ -156,7 +157,7 @@ export async function resolveIssue(fd: FormData) {
 }
 
 /** Reserves gear for a session, warning when it's booked elsewhere at the same time or in repair. */
-export async function reserveGear(fd: FormData) {
+async function reserveGear(fd: FormData) {
   const user = await requireUser();
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId } });
   if (!b) throw new Error("Booking not found");
@@ -176,9 +177,21 @@ export async function reserveGear(fd: FormData) {
   to();
 }
 
-export async function unreserveGear(fd: FormData) {
+async function unreserveGear(fd: FormData) {
   const user = await requireUser();
   const bookingId = req(fd, "bookingId");
   await db.equipmentReservation.deleteMany({ where: { bookingId, equipmentId: req(fd, "equipmentId"), booking: { studioId: user.studioId } } });
   redirect(`/bookings/${bookingId}#gear`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createEquipmentAction = safe(createEquipment);
+const updateEquipmentAction = safe(updateEquipment);
+const deleteEquipmentAction = safe(deleteEquipment);
+const checkOutGearAction = safe(checkOutGear);
+const checkInGearAction = safe(checkInGear);
+const reportIssueAction = safe(reportIssue);
+const resolveIssueAction = safe(resolveIssue);
+const reserveGearAction = safe(reserveGear);
+const unreserveGearAction = safe(unreserveGear);
+export { createEquipmentAction as createEquipment, updateEquipmentAction as updateEquipment, deleteEquipmentAction as deleteEquipment, checkOutGearAction as checkOutGear, checkInGearAction as checkInGear, reportIssueAction as reportIssue, resolveIssueAction as resolveIssue, reserveGearAction as reserveGear, unreserveGearAction as unreserveGear };

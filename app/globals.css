@@ -45,3 +45,12 @@
 }
 
 body { @apply bg-page text-gray-900 antialiased; }
+
+/* Phones: iPhone Safari zooms the whole page in when a field under 16px is tapped, so fields use 16px there. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+  /* Wide tables scroll sideways inside their card instead of pushing the whole page wider than the screen. */
+  .data-table { display: block; overflow-x: auto; }
+  /* Grid columns may shrink to the screen; without this one wide child stretches the whole page. */
+  .grid > * { min-width: 0; }
+}

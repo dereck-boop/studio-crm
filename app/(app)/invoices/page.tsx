@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, fullName, inTz, money, titleCase } from "@/lib/format";
 import { balance, isOverdue } from "@/lib/invoices";
 import { invoiceTone } from "@/lib/status";
@@ -10,8 +10,10 @@ import { Badge, Empty, PageHeader } from "@/components/ui";
 const FILTERS = { open: "Open", overdue: "Overdue", draft: "Drafts", paid: "Paid", all: "All" } as const;
 type F = keyof typeof FILTERS;
 
+export const metadata = { title: "Invoices" };
+
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { f: raw } = await searchParams;
   const f: F = raw && raw in FILTERS ? (raw as F) : "open";
   const now = new Date();
@@ -23,7 +25,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const [invoices, open, payments] = await Promise.all([
     db.invoice.findMany({ where, orderBy: { issueDate: "desc" }, include: { contact: true, project: true }, take: 300 }),
     db.invoice.findMany({ where: { studioId: user.studioId, status: { in: ["SENT", "PARTIAL"] } }, select: { total: true, amountPaid: true, dueDate: true, status: true } }),
-    db.payment.aggregate({ where: { studioId: user.studioId, receivedAt: { gte: monthStart() } }, _sum: { amount: true } }),
+    db.payment.aggregate({ where: { studioId: user.studioId, receivedAt: { gte: monthStart() } }, _sum: { amount: true, refundedAmount: true } }),
   ]);
   const outstanding = open.reduce((s, i) => s + balance(i), 0);
   const overdue = open.filter(isOverdue).reduce((s, i) => s + balance(i), 0);
@@ -33,7 +35,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <div className="card p-5"><div className="text-sm text-gray-500">Outstanding</div><div className="mt-1 font-display text-3xl">{money(outstanding)}</div></div>
         <div className="card p-5"><div className="text-sm text-gray-500">Overdue</div><div className={`mt-1 font-display text-3xl ${overdue ? "text-red-600" : ""}`}>{money(overdue)}</div></div>
-        <div className="card p-5"><div className="text-sm text-gray-500">Received this month</div><div className="mt-1 font-display text-3xl">{money(payments._sum.amount)}</div></div>
+        <div className="card p-5"><div className="text-sm text-gray-500">Received this month</div><div className="mt-1 font-display text-3xl">{money((payments._sum.amount ?? 0) - (payments._sum.refundedAmount ?? 0))}</div></div>
       </div>
       <div className="mb-4 flex flex-wrap gap-1">
         {(Object.keys(FILTERS) as F[]).map((k) => (

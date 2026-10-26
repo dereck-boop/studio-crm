@@ -20,6 +20,8 @@ function Status({ on, label }: { on: boolean; label?: string }) {
   return <Badge tone={on ? "green" : "gray"}>{label ?? (on ? "On" : "Not set up")}</Badge>;
 }
 
+export const metadata = { title: "Growth settings" };
+
 export default async function GrowthSettingsPage({ searchParams }: { searchParams: Promise<{ instagram?: string; youtube?: string }> }) {
   const { studio } = await requireUser();
   const flash = await searchParams;

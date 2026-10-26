@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 
 /** The receipt photo or PDF, shown in the browser. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const { id } = await params;
   const r = await db.expenseReceipt.findFirst({ where: { expenseId: id, expense: { studioId: user.studioId } } });
   if (!r) return new Response("Not found", { status: 404 });

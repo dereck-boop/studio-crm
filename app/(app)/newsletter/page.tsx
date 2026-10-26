@@ -10,6 +10,8 @@ import { createCampaign } from "./actions";
 
 const IDEAS = ["Open dates this month", "A record I just finished and what we did on it", "Holiday gift cards", "A mixing tip artists can use at home", "Studio news: new gear or a new room"];
 
+export const metadata = { title: "Newsletter" };
+
 export default async function NewsletterPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await requireUser();
   const { error } = await searchParams;

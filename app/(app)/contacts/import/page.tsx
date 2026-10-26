@@ -12,6 +12,8 @@ const SKIPS = [
 
 type Result = Partial<Record<"added" | (typeof SKIPS)[number][0], string>>;
 
+export const metadata = { title: "Import contacts" };
+
 export default async function ImportContactsPage({ searchParams }: { searchParams: Promise<Result> }) {
   await requireUser();
   const result = await searchParams;

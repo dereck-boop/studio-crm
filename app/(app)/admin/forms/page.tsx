@@ -6,6 +6,8 @@ import { CopyLink } from "@/components/CopyLink";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { createLeadForm } from "./actions";
 
+export const metadata = { title: "Web forms" };
+
 export default async function FormsPage() {
   const user = await requireRole("ADMIN");
   const forms = await db.leadForm.findMany({ where: { studioId: user.studioId }, orderBy: { createdAt: "asc" }, include: { _count: { select: { leads: true } } } });

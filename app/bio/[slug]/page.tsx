@@ -7,7 +7,7 @@ const LOGO = "/quiethouse-logo.png";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const studio = await db.studio.findUnique({ where: { slug: (await params).slug }, select: { name: true, bioIntro: true } });
-  return { title: studio?.name ?? "Links", description: studio?.bioIntro ?? undefined };
+  return { title: { absolute: studio?.name ?? "Links" }, description: studio?.bioIntro ?? undefined };
 }
 
 /** Link-in-bio page: the studio's buttons (each a tracked link), a few recent records and a client quote. */

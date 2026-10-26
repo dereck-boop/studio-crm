@@ -4,6 +4,8 @@ import { money, titleCase } from "@/lib/format";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { inviteUser, resetTwoStep, setUserActive } from "../actions";
 
+export const metadata = { title: "Team" };
+
 export default async function TeamPage() {
   const user = await requireUser();
   const team = await db.user.findMany({ where: { studioId: user.studioId }, orderBy: { createdAt: "asc" } });
@@ -41,11 +43,11 @@ export default async function TeamPage() {
         </div>
         <Card title="Add team member">
           <form action={inviteUser} className="space-y-3">
-            <input name="name" required placeholder="Name" className="input" />
-            <input name="email" type="email" required placeholder="Email" className="input" />
-            <select name="role" className="input"><option value="ENGINEER">Engineer</option><option value="ASSISTANT">Assistant</option><option value="ADMIN">Admin</option></select>
-            <input name="hourlyRate" placeholder="Hourly rate $ (for time tracking)" className="input" />
-            <input name="password" required minLength={10} placeholder="Temporary password" className="input" />
+            <input aria-label="Name" name="name" required placeholder="Name" className="input" />
+            <input aria-label="Email" name="email" type="email" required placeholder="Email" className="input" />
+            <select aria-label="Role" name="role" className="input"><option value="ENGINEER">Engineer</option><option value="ASSISTANT">Assistant</option><option value="ADMIN">Admin</option></select>
+            <input aria-label="Hourly rate $ (for time tracking)" name="hourlyRate" placeholder="Hourly rate $ (for time tracking)" className="input" />
+            <input aria-label="Temporary password" name="password" required minLength={10} placeholder="Temporary password" className="input" />
             <button className="btn-primary">Add</button>
           </form>
         </Card>

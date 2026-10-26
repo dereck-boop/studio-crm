@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { db } from "@/lib/db";
 import { closedOn } from "@/lib/events";
 import { logActivity } from "@/lib/activity";
@@ -10,6 +11,13 @@ import { appUrl } from "@/lib/stripe";
 import { REQUEST_SERVICES, socialUrl } from "@/lib/requestServices";
 import { attribution, sourceFrom } from "@/lib/links";
 import { setReferrer } from "@/lib/referrals";
+import { roomTakenOn } from "@/lib/availability";
+import { allowAll, clientIp, DAY, HOUR } from "@/lib/rateLimit";
+import { isEmail, passesTurnstile } from "@/lib/turnstile";
+import { friendlyMessage } from "@/lib/safeAction";
+
+/** A required field, trimmed and cut to a sensible length. */
+const field = (fd: FormData, key: string, label: string, max: number) => req(fd, key, label).slice(0, max);
 
 const startOfToday = () => parseLocal(format(new Date(), "yyyy-MM-dd"))!;
 
@@ -23,9 +31,11 @@ const listDays = (days: Date[]) => {
 
 export type RequestResult = { ok?: boolean; error?: string } | null;
 
-export async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestResult> {
+async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestResult> {
   if (str(fd, "website")) return { ok: true }; // honeypot: bots fill hidden fields
   try {
+    const ip = await clientIp();
+    if (!(await passesTurnstile(fd, ip))) return { error: "Please confirm you're not a robot, then send again." };
     const studio = await db.studio.findUnique({ where: { slug: req(fd, "slug") } });
     if (!studio) return { error: "Studio not found." };
     const room = await db.room.findFirst({ where: { id: req(fd, "roomId", "Room"), studioId: studio.id, active: true, onlineBooking: true } });
@@ -42,17 +52,22 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
       const startsAt = parseLocal(`${day}T10:00`);
       if (!startsAt || startsAt < startOfToday()) return { error: "Please choose days from today on." };
       if (await closedOn(studio.id, startsAt)) return { error: `Sorry, the studio is closed on ${fmtDate(startsAt)}. Please choose another day.` };
+      if (await roomTakenOn(studio.id, room.id, startsAt)) return { error: `Sorry, ${room.name} is already booked on ${fmtDate(startsAt)}. Please choose another day.` };
       starts.push(startsAt);
     }
-    const firstName = req(fd, "firstName", "First name");
-    const lastName = req(fd, "lastName", "Last name");
+    const firstName = field(fd, "firstName", "First name", 80);
+    const lastName = field(fd, "lastName", "Last name", 80);
     const name = `${firstName} ${lastName}`;
-    const email = req(fd, "email", "Email").toLowerCase();
-    const phone = str(fd, "phone");
-    const artist = req(fd, "artist", "Artist, band or project name");
-    const social = socialUrl(req(fd, "social", "Instagram / social media link"));
-    const notes = req(fd, "notes", "Message");
-    const contact = await db.contact.findFirst({ where: { studioId: studio.id, email } });
+    const email = field(fd, "email", "Email", 200).toLowerCase();
+    if (!isEmail(email)) return { error: "Please check your email address." };
+    const phone = str(fd, "phone")?.slice(0, 40) ?? null;
+    const artist = field(fd, "artist", "Artist, band or project name", 120);
+    const social = socialUrl(field(fd, "social", "Instagram / social media link", 300));
+    const notes = field(fd, "notes", "Message", 4000);
+    // Each request emails the address typed in, so cap how often one address or one visitor can send.
+    const fine = await allowAll([[`book:email:${email}`, 3, DAY], [`book:ip:${ip}`, 5, HOUR], [`book:ip-day:${ip}`, 15, DAY]]);
+    if (!fine) return { error: `We've already received a few requests from you today. Please email ${studio.email ?? "the studio"} instead and we'll get back to you.` };
+    const contact = await db.contact.findFirst({ where: { studioId: studio.id, email: { equals: email, mode: "insensitive" } } });
     const came = await attribution(fd, studio.id);
     if (contact) {
       await db.contact.updateMany({ where: { id: contact.id, firstLinkId: null }, data: { firstLinkId: came.link?.id } });
@@ -105,6 +120,11 @@ export async function requestBooking(_: RequestResult, fd: FormData): Promise<Re
     );
     return { ok: true };
   } catch (e) {
-    return { error: (e as Error).message };
+    if (!(e instanceof Error && e.constructor === Error)) console.error("Booking request failed", e);
+    return { error: friendlyMessage(e) };
   }
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const requestBookingAction = safe(requestBooking);
+export { requestBookingAction as requestBooking };

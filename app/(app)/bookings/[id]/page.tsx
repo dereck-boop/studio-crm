@@ -241,7 +241,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <form action={deleteBooking} className="space-y-2">
               <input type="hidden" name="id" value={id} />
               {b.seriesId && (
-                <select name="scope" className="input"><option value="one">Only this session</option><option value="future">This and following sessions</option></select>
+                <select aria-label="Which sessions" name="scope" className="input"><option value="one">Only this session</option><option value="future">This and following sessions</option></select>
               )}
               <button className="btn-danger btn-sm">Delete booking</button>
             </form>

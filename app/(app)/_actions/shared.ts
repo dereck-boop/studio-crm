@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +17,7 @@ function parentFrom(fd: FormData) {
   return out;
 }
 
-export async function addNote(fd: FormData) {
+async function addNote(fd: FormData) {
   const user = await requireUser();
   await db.note.create({
     data: {
@@ -30,13 +31,13 @@ export async function addNote(fd: FormData) {
   revalidatePath(req(fd, "path"));
 }
 
-export async function deleteNote(fd: FormData) {
+async function deleteNote(fd: FormData) {
   const user = await requireUser();
   await db.note.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath(req(fd, "path"));
 }
 
-export async function addTask(fd: FormData) {
+async function addTask(fd: FormData) {
   const user = await requireUser();
   const p = parentFrom(fd);
   await db.task.create({
@@ -57,7 +58,7 @@ export async function addTask(fd: FormData) {
   revalidatePath(str(fd, "path") ?? "/tasks");
 }
 
-export async function toggleTask(fd: FormData) {
+async function toggleTask(fd: FormData) {
   const user = await requireUser();
   const task = await db.task.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!task) return;
@@ -69,8 +70,16 @@ export async function toggleTask(fd: FormData) {
   revalidatePath(str(fd, "path") ?? "/tasks");
 }
 
-export async function deleteTask(fd: FormData) {
+async function deleteTask(fd: FormData) {
   const user = await requireUser();
   await db.task.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath(str(fd, "path") ?? "/tasks");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const addNoteAction = safe(addNote);
+const deleteNoteAction = safe(deleteNote);
+const addTaskAction = safe(addTask);
+const toggleTaskAction = safe(toggleTask);
+const deleteTaskAction = safe(deleteTask);
+export { addNoteAction as addNote, deleteNoteAction as deleteNote, addTaskAction as addTask, toggleTaskAction as toggleTask, deleteTaskAction as deleteTask };

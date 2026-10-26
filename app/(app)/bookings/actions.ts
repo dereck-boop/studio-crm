@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { BookingStatus } from "@prisma/client";
@@ -48,7 +49,7 @@ function fields(fd: FormData) {
   };
 }
 
-export async function createBooking(_: BookingResult, fd: FormData): Promise<BookingResult> {
+async function createBooking(_: BookingResult, fd: FormData): Promise<BookingResult> {
   const user = await requireUser();
   let data;
   try { data = fields(fd); } catch (e) { return { error: (e as Error).message, values: keep(fd) }; }
@@ -80,7 +81,7 @@ export async function createBooking(_: BookingResult, fd: FormData): Promise<Boo
   redirect(`/bookings/${created[0]!.id}`);
 }
 
-export async function updateBooking(_: BookingResult, fd: FormData): Promise<BookingResult> {
+async function updateBooking(_: BookingResult, fd: FormData): Promise<BookingResult> {
   const user = await requireUser();
   const id = req(fd, "id");
   let data;
@@ -109,7 +110,7 @@ export async function updateBooking(_: BookingResult, fd: FormData): Promise<Boo
   return { notice: "Saved." };
 }
 
-export async function setBookingStatus(fd: FormData) {
+async function setBookingStatus(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const status = req(fd, "status") as BookingStatus;
@@ -136,7 +137,7 @@ const RESPONSES = { accept: "HOLD", confirm: "CONFIRMED", decline: "DECLINED" } 
  * Answers a booking request: accept as a hold, confirm, or decline. The email is the one
  * shown (and maybe edited) on the page; it isn't saved back to the template.
  */
-export async function respondToRequest(fd: FormData) {
+async function respondToRequest(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const decision = req(fd, "decision") as keyof typeof RESPONSES;
@@ -161,7 +162,7 @@ export async function respondToRequest(fd: FormData) {
   redirect(`/bookings/${id}${emailFlash(r, to)}`);
 }
 
-export async function markDepositPaid(fd: FormData) {
+async function markDepositPaid(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const before = await db.booking.findFirst({ where: { id, studioId: user.studioId }, include: { contact: true } });
@@ -176,7 +177,7 @@ export async function markDepositPaid(fd: FormData) {
   }
 }
 
-export async function deleteBooking(fd: FormData) {
+async function deleteBooking(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const scope = str(fd, "scope");
@@ -195,7 +196,7 @@ export async function deleteBooking(fd: FormData) {
  * "waive" lets it go (a paid deposit then carries over as credit). The email is the one shown on
  * the page; {{fee_link}} in it becomes the fee invoice's pay link.
  */
-export async function cancelBooking(fd: FormData) {
+async function cancelBooking(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   const kind = str(fd, "kind") === "noshow" ? "noshow" : "cancel";
@@ -252,10 +253,21 @@ async function bookingContactFor(studioId: string, b: { requestEmail: string | n
 }
 
 /** Emails the client the pre-session questionnaire for this booking. */
-export async function sendIntakeNow(fd: FormData) {
+async function sendIntakeNow(fd: FormData) {
   const user = await requireUser();
   const b = await db.booking.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!b) throw new Error("Booking not found");
   const r = await sendIntake(b.id, user.id);
   redirect(`/bookings/${b.id}${emailFlash(r, r.to)}#prep`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createBookingAction = safe(createBooking);
+const updateBookingAction = safe(updateBooking);
+const setBookingStatusAction = safe(setBookingStatus);
+const respondToRequestAction = safe(respondToRequest);
+const markDepositPaidAction = safe(markDepositPaid);
+const deleteBookingAction = safe(deleteBooking);
+const cancelBookingAction = safe(cancelBooking);
+const sendIntakeNowAction = safe(sendIntakeNow);
+export { createBookingAction as createBooking, updateBookingAction as updateBooking, setBookingStatusAction as setBookingStatus, respondToRequestAction as respondToRequest, markDepositPaidAction as markDepositPaid, deleteBookingAction as deleteBooking, cancelBookingAction as cancelBooking, sendIntakeNowAction as sendIntakeNow };

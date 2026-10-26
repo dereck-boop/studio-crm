@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { Role } from "@prisma/client";
@@ -14,7 +15,7 @@ import { emailBackup } from "@/lib/backup";
 import { catchUpGoogle } from "@/lib/google";
 import { unseal } from "@/lib/secrets";
 
-export async function saveRoom(fd: FormData) {
+async function saveRoom(fd: FormData) {
   const user = await requireRole("ADMIN");
   const id = str(fd, "id");
   const data = {
@@ -33,7 +34,7 @@ export async function saveRoom(fd: FormData) {
   revalidatePath("/admin/rooms");
 }
 
-export async function inviteUser(fd: FormData) {
+async function inviteUser(fd: FormData) {
   const admin = await requireRole("ADMIN");
   const role = (str(fd, "role") ?? "ENGINEER") as Role;
   if (role === "OWNER" && admin.role !== "OWNER") throw new Error("Only the owner can add owners");
@@ -52,7 +53,7 @@ export async function inviteUser(fd: FormData) {
   revalidatePath("/admin/team");
 }
 
-export async function setUserActive(fd: FormData) {
+async function setUserActive(fd: FormData) {
   const admin = await requireRole("ADMIN");
   const id = req(fd, "id");
   if (id === admin.id) throw new Error("You can't deactivate yourself");
@@ -61,7 +62,7 @@ export async function setUserActive(fd: FormData) {
 }
 
 /** Owner only: clears a team member's two-step login when they've lost their phone and backup codes. */
-export async function resetTwoStep(fd: FormData) {
+async function resetTwoStep(fd: FormData) {
   const owner = await requireRole("OWNER");
   await db.user.updateMany({ where: { id: req(fd, "id"), studioId: owner.studioId }, data: { totpSecret: null, totpEnabledAt: null, recoveryCodes: [] } });
   revalidatePath("/admin/team");
@@ -79,7 +80,7 @@ async function logoField(fd: FormData): Promise<{ logoUrl?: string | null }> {
   return { logoUrl: `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}` };
 }
 
-export async function saveStudio(fd: FormData) {
+async function saveStudio(fd: FormData) {
   const user = await requireRole("OWNER");
   const days = (k: string, max: number, d: number) => Math.min(Math.max(int(fd, k) ?? d, 0), max);
   await db.studio.update({
@@ -118,7 +119,7 @@ export async function saveStudio(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function saveService(fd: FormData) {
+async function saveService(fd: FormData) {
   const user = await requireRole("ADMIN");
   const id = str(fd, "id");
   const data = {
@@ -138,7 +139,7 @@ export async function saveService(fd: FormData) {
   revalidatePath("/admin/services");
 }
 
-export async function saveEmailTemplate(fd: FormData) {
+async function saveEmailTemplate(fd: FormData) {
   const user = await requireRole("ADMIN");
   const key = req(fd, "key") as TemplateKey;
   const def = EMAIL_TEMPLATES[key];
@@ -153,7 +154,7 @@ export async function saveEmailTemplate(fd: FormData) {
   redirect(`/admin/emails?saved=${key}#${key}`);
 }
 
-export async function sendTestEmail() {
+async function sendTestEmail() {
   const user = await requireRole("ADMIN");
   const result = await sendEmail({
     to: user.email,
@@ -165,14 +166,14 @@ export async function sendTestEmail() {
 }
 
 /** Emails the owner a backup right now (same as the Monday one). */
-export async function emailBackupNow() {
+async function emailBackupNow() {
   const user = await requireRole("OWNER");
   const r = await emailBackup(user.studioId);
   redirect(`/settings${emailFlash(r, user.email)}`);
 }
 
 /** Stops the Google Calendar sync and removes the CRM's access in Google. Events already there stay. */
-export async function disconnectGoogle() {
+async function disconnectGoogle() {
   const user = await requireRole("OWNER");
   const s = await db.studio.findUniqueOrThrow({ where: { id: user.studioId } });
   if (s.googleRefreshToken) {
@@ -187,7 +188,7 @@ export async function disconnectGoogle() {
   redirect("/settings?google=disconnected#google");
 }
 
-export async function saveGoogleCalendar(fd: FormData) {
+async function saveGoogleCalendar(fd: FormData) {
   const user = await requireRole("OWNER");
   await db.studio.update({ where: { id: user.studioId }, data: { googleCalendarId: str(fd, "googleCalendarId"), googleSyncedAt: null } });
   await db.booking.updateMany({ where: { studioId: user.studioId }, data: { googleEventId: null } });
@@ -195,9 +196,24 @@ export async function saveGoogleCalendar(fd: FormData) {
   redirect("/settings?google=synced#google");
 }
 
-export async function syncGoogleNow() {
+async function syncGoogleNow() {
   const user = await requireRole("OWNER");
   await db.studio.update({ where: { id: user.studioId }, data: { googleSyncedAt: null } });
   await catchUpGoogle();
   redirect("/settings?google=synced#google");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const saveRoomAction = safe(saveRoom);
+const inviteUserAction = safe(inviteUser);
+const setUserActiveAction = safe(setUserActive);
+const resetTwoStepAction = safe(resetTwoStep);
+const saveStudioAction = safe(saveStudio);
+const saveServiceAction = safe(saveService);
+const saveEmailTemplateAction = safe(saveEmailTemplate);
+const sendTestEmailAction = safe(sendTestEmail);
+const emailBackupNowAction = safe(emailBackupNow);
+const disconnectGoogleAction = safe(disconnectGoogle);
+const saveGoogleCalendarAction = safe(saveGoogleCalendar);
+const syncGoogleNowAction = safe(syncGoogleNow);
+export { saveRoomAction as saveRoom, inviteUserAction as inviteUser, setUserActiveAction as setUserActive, resetTwoStepAction as resetTwoStep, saveStudioAction as saveStudio, saveServiceAction as saveService, saveEmailTemplateAction as saveEmailTemplate, sendTestEmailAction as sendTestEmail, emailBackupNowAction as emailBackupNow, disconnectGoogleAction as disconnectGoogle, saveGoogleCalendarAction as saveGoogleCalendar, syncGoogleNowAction as syncGoogleNow };

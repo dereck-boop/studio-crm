@@ -1,12 +1,12 @@
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, fullName, titleCase } from "@/lib/format";
 import { balance } from "@/lib/invoices";
 import { dollars, toCsv, yearRange } from "@/lib/reports";
 
 /** Every invoice issued in a year with what's been paid and what's still owed. */
 export async function GET(req: Request) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const year = Number(new URL(req.url).searchParams.get("year")) || Number(format(new Date(), "yyyy"));
   const { start, end } = yearRange(year);
   const invoices = await db.invoice.findMany({

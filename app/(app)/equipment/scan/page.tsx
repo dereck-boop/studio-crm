@@ -7,6 +7,8 @@ import { GearCheck } from "@/components/GearCheck";
 import { ScanBox } from "@/components/ScanBox";
 import { Badge, Card, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Scan gear" };
+
 /** Check gear in and out by scanning its label. Also lists everything out right now. */
 export default async function ScanPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const user = await requireUser();

@@ -6,6 +6,8 @@ import { RELEASE_TYPES } from "@/lib/releases";
 import { Badge, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
 import { createRelease } from "./actions";
 
+export const metadata = { title: "Releases" };
+
 export default async function ReleasesPage({ searchParams }: { searchParams: Promise<{ projectId?: string }> }) {
   const user = await requireUser();
   const { projectId } = await searchParams;

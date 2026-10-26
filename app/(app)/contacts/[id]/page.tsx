@@ -146,10 +146,10 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             </ul>
             <form action={addContactToArtist} className="space-y-2">
               <input type="hidden" name="contactId" value={id} />
-              <input name="artistName" required list="contact-artists" placeholder="Band or artist name" className="input" />
+              <input aria-label="Band or artist name" name="artistName" required list="contact-artists" placeholder="Band or artist name" className="input" />
               <datalist id="contact-artists">{artists.map((a) => <option key={a.id} value={a.name} />)}</datalist>
               <div className="flex gap-2">
-                <input name="role" placeholder="Role (vocals, guitar…)" className="input" />
+                <input aria-label="Role (vocals, guitar…)" name="role" placeholder="Role (vocals, guitar…)" className="input" />
                 <button className="btn-secondary shrink-0">Add</button>
               </div>
             </form>
@@ -172,7 +172,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
               <p className="mb-3 text-sm text-gray-600">Spelled someone twice? Pick the duplicate. Everything attached to it moves onto {name}, any blank details here are filled in from it, and the duplicate is deleted.</p>
               <form action={mergeContact} className="space-y-2">
                 <input type="hidden" name="keepId" value={id} />
-                <select name="dupId" required className="input" defaultValue="">
+                <select aria-label="Duplicate contact to merge" name="dupId" required className="input" defaultValue="">
                   <option value="" disabled>Choose the duplicate…</option>
                   {ranked.map((o) => <option key={o.id} value={o.id}>{fullName(o)}{o.email ? ` · ${o.email}` : ""}{o.d <= 3 ? " (similar)" : ""}</option>)}
                 </select>

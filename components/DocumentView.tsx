@@ -44,8 +44,20 @@ export function DocumentView({ kind, studio, number, contact, issueDate, secondD
           <div className="text-gray-500">{contact.email}</div>
         </div>
       )}
-      <div className="mt-6 overflow-x-auto">
-        <table className="w-full min-w-[480px]">
+      {/* Phones: one line per item, so the price and amount are never off the edge of the screen. */}
+      <ul className="mt-6 divide-y divide-gray-100 border-y border-gray-200 sm:hidden print:hidden">
+        {items.map((it, i) => (
+          <li key={i} className="flex items-start justify-between gap-4 py-2.5">
+            <div className="min-w-0">
+              <div className="break-words">{it.description}</div>
+              <div className="text-sm tabular-nums text-gray-500">{it.quantity} × {money(it.unitPrice)}</div>
+            </div>
+            <div className="shrink-0 text-right tabular-nums">{money(t.lines[i])}</div>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 hidden overflow-x-auto sm:block print:block">
+        <table className="w-full">
           <thead>
             <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
               <th className="py-2">Description</th><th className="py-2 text-right">Qty</th><th className="py-2 text-right">Price</th><th className="py-2 text-right">Amount</th>

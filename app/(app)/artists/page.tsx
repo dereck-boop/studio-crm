@@ -5,6 +5,8 @@ import { fullName } from "@/lib/format";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { createArtist } from "./actions";
 
+export const metadata = { title: "Artists" };
+
 export default async function ArtistsPage() {
   const user = await requireUser();
   const artists = await db.artist.findMany({
@@ -34,10 +36,10 @@ export default async function ArtistsPage() {
         </div>
         <Card title="Add artist or group">
           <form action={createArtist} className="space-y-3">
-            <input name="name" required placeholder="Name" className="input" />
-            <select name="kind" className="input"><option>Artist</option><option>Band</option><option>Group</option><option>Duo</option><option>Choir</option><option>Podcast</option></select>
-            <input name="genre" placeholder="Genre" className="input" />
-            <select name="contactId" className="input" defaultValue="">
+            <input aria-label="Name" name="name" required placeholder="Name" className="input" />
+            <select aria-label="Type" name="kind" className="input"><option>Artist</option><option>Band</option><option>Group</option><option>Duo</option><option>Choir</option><option>Podcast</option></select>
+            <input aria-label="Genre" name="genre" placeholder="Genre" className="input" />
+            <select aria-label="Main contact" name="contactId" className="input" defaultValue="">
               <option value="">Link a contact (optional)</option>
               {contacts.map((c) => <option key={c.id} value={c.id}>{fullName(c)}</option>)}
             </select>

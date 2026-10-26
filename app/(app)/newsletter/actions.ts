@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -17,7 +18,7 @@ function fields(fd: FormData) {
   return { subject: req(fd, "subject", "Subject"), body: req(fd, "body", "Message"), audience: audience in AUDIENCES ? audience : "clients", tag: str(fd, "tag") };
 }
 
-export async function createCampaign(fd: FormData) {
+async function createCampaign(fd: FormData) {
   const user = await requireUser();
   const brief = str(fd, "brief");
   let draft = { subject: str(fd, "subject") ?? "News from the studio", body: str(fd, "body") ?? `Hi {{first_name}},\n\n\n\nBook a day: ${appUrl()}/book/${user.studio.slug}` };
@@ -32,7 +33,7 @@ export async function createCampaign(fd: FormData) {
   redirect(`/newsletter/${c.id}`);
 }
 
-export async function saveCampaign(fd: FormData) {
+async function saveCampaign(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.campaign.updateMany({ where: { id, studioId: user.studioId, status: "DRAFT" }, data: fields(fd) });
@@ -40,7 +41,7 @@ export async function saveCampaign(fd: FormData) {
 }
 
 /** Sends one copy to the person signed in, with their own name filled in. */
-export async function testCampaign(fd: FormData) {
+async function testCampaign(fd: FormData) {
   const user = await requireUser();
   const id = req(fd, "id");
   await db.campaign.updateMany({ where: { id, studioId: user.studioId, status: "DRAFT" }, data: fields(fd) });
@@ -50,7 +51,7 @@ export async function testCampaign(fd: FormData) {
   back(id, r.sent ? "msg" : "error", r.sent ? `Test sent to ${user.email}.` : `Test not sent: ${r.error}`);
 }
 
-export async function sendCampaignNow(fd: FormData) {
+async function sendCampaignNow(fd: FormData) {
   const user = await requireRole("ADMIN");
   const id = req(fd, "id");
   await db.campaign.updateMany({ where: { id, studioId: user.studioId, status: "DRAFT" }, data: fields(fd) });
@@ -64,8 +65,16 @@ export async function sendCampaignNow(fd: FormData) {
   back(id, "msg", `Sent to ${result!.sent} of ${result!.total}.`);
 }
 
-export async function deleteCampaign(fd: FormData) {
+async function deleteCampaign(fd: FormData) {
   const user = await requireUser();
   await db.campaign.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId, status: "DRAFT" } });
   redirect("/newsletter");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createCampaignAction = safe(createCampaign);
+const saveCampaignAction = safe(saveCampaign);
+const testCampaignAction = safe(testCampaign);
+const sendCampaignNowAction = safe(sendCampaignNow);
+const deleteCampaignAction = safe(deleteCampaign);
+export { createCampaignAction as createCampaign, saveCampaignAction as saveCampaign, testCampaignAction as testCampaign, sendCampaignNowAction as sendCampaignNow, deleteCampaignAction as deleteCampaign };

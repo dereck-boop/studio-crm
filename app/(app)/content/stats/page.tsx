@@ -13,6 +13,8 @@ const Change = ({ v }: { v: number | null }) => (v == null ? null : <span classN
 /** The count closest to (at or before) a date, from a list sorted oldest first. */
 const at = (rows: { date: Date; count: number }[], d: Date) => [...rows].reverse().find((r) => r.date <= d)?.count;
 
+export const metadata = { title: "Social stats" };
+
 export default async function StatsPage() {
   const user = await requireUser();
   const monthAgo = new Date(Date.now() - 30 * 864e5);
@@ -114,11 +116,11 @@ export default async function StatsPage() {
                           <a href={p.url ?? "#"} target="_blank" rel="noreferrer" className="font-medium link">{p.name}</a> <span className="text-xs text-gray-500">@{p.handle} · {p.platform}</span>
                         </div>
                         <div className="text-right text-sm">{last ? <>{n(last.count)} <span className="text-xs"><Change v={change(last.count, at(p.counts, monthAgo) ?? p.counts[0]?.count)} /></span><div className="text-xs text-gray-500">{fmtDate(last.date)}</div></> : <span className="text-gray-400">no count</span>}</div>
-                        <form action={addFollowerCount} className="flex gap-1"><input type="hidden" name="peerId" value={p.id} /><input name="count" type="number" min={0} placeholder="Followers" className="input w-28 py-1 text-xs" /><button className="btn-secondary btn-sm">Update</button></form>
+                        <form action={addFollowerCount} className="flex gap-1"><input type="hidden" name="peerId" value={p.id} /><input aria-label="Followers" name="count" type="number" min={0} placeholder="Followers" className="input w-28 py-1 text-xs" /><button className="btn-secondary btn-sm">Update</button></form>
                       </div>
                       <details className="mt-1 text-sm">
                         <summary className="cursor-pointer text-xs text-gray-500">{p.notes ? p.notes.slice(0, 80) + (p.notes.length > 80 ? "…" : "") : "What works for them"}</summary>
-                        <form action={savePeerNotes} className="mt-2 space-y-2"><input type="hidden" name="id" value={p.id} /><textarea name="notes" rows={3} defaultValue={p.notes ?? ""} className="input" placeholder="Formats, hooks, posting times, what gets comments" /><button className="btn-secondary btn-sm">Save notes</button></form>
+                        <form action={savePeerNotes} className="mt-2 space-y-2"><input type="hidden" name="id" value={p.id} /><textarea aria-label="Formats, hooks, posting times, what gets comments" name="notes" rows={3} defaultValue={p.notes ?? ""} className="input" placeholder="Formats, hooks, posting times, what gets comments" /><button className="btn-secondary btn-sm">Save notes</button></form>
                         <form action={deletePeer} className="mt-1"><input type="hidden" name="id" value={p.id} /><button className="text-xs text-red-600">Remove</button></form>
                       </details>
                     </li>

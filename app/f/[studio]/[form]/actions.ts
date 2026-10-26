@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { db } from "@/lib/db";
 import { findArtist } from "@/lib/artists";
 import { logActivity } from "@/lib/activity";
@@ -9,15 +10,19 @@ import { parseFields } from "@/lib/leadForms";
 import { appUrl } from "@/lib/stripe";
 import { attribution, sourceFrom } from "@/lib/links";
 import { setReferrer } from "@/lib/referrals";
+import { allowAll, clientIp, DAY, HOUR } from "@/lib/rateLimit";
+import { passesTurnstile } from "@/lib/turnstile";
 
 export type SubmitResult = { ok?: string; error?: string } | null;
 
 /** Public web form submission: creates a lead, alerts the studio and auto-replies to the sender. */
-export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<SubmitResult> {
+async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<SubmitResult> {
   if (str(fd, "website")) return { ok: "Thanks!" }; // honeypot
   const started = Number(str(fd, "t") ?? 0);
   if (started && Date.now() - started < 2500) return { ok: "Thanks!" }; // submitted faster than a person can type
 
+  const ip = await clientIp();
+  if (!(await passesTurnstile(fd, ip))) return { error: "Please confirm you're not a robot, then send again." };
   const form = await db.leadForm.findFirst({ where: { id: str(fd, "formId") ?? "", active: true }, include: { studio: true } });
   if (!form) return { error: "This form is no longer accepting submissions." };
   const fields = parseFields(form.fields);
@@ -35,6 +40,9 @@ export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<Sub
   }
 
   const email = mapped.email?.toLowerCase() ?? null;
+  // Each send can email the address typed in, so cap how often one address or one visitor can send.
+  const fine = await allowAll([...(email ? [[`form:email:${email}`, 3, DAY] as [string, number, number]] : []), [`form:ip:${ip}`, 5, HOUR], [`form:ip-day:${ip}`, 15, DAY]]);
+  if (!fine) return { error: `We've already received a few messages from you today. Please email ${form.studio.email ?? "the studio"} instead.` };
   const name = mapped.name ?? email ?? mapped.phone ?? "Website visitor";
   const contact = email ? await db.contact.findFirst({ where: { studioId: form.studioId, email: { equals: email, mode: "insensitive" } } }) : null;
   const artistName = mapped.artistName?.trim() || null;
@@ -88,3 +96,7 @@ export async function submitLeadForm(_: SubmitResult, fd: FormData): Promise<Sub
   }
   return { ok: form.successText };
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const submitLeadFormAction = safe(submitLeadForm);
+export { submitLeadFormAction as submitLeadForm };

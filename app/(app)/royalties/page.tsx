@@ -1,14 +1,16 @@
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, money, toDateInput } from "@/lib/format";
 import { INCOME_KINDS, lateSources } from "@/lib/royalties";
 import { yearRange } from "@/lib/reports";
 import { Badge, Card, Empty, Field, PageHeader, Select, Stat } from "@/components/ui";
 import { addIncome, addUsualSources, deleteIncome, deleteSource, saveSource } from "./actions";
 
+export const metadata = { title: "Royalties" };
+
 /** Money that arrives outside invoices: performance and mechanical royalties, points, sync fees, distributor payouts. */
 export default async function RoyaltiesPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const thisYear = Number(format(new Date(), "yyyy"));
   const year = Number((await searchParams).year) || thisYear;
   const { start, end } = yearRange(year);
@@ -25,7 +27,7 @@ export default async function RoyaltiesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Royalties & licensing" subtitle="Everything paid to you outside invoices. It counts in profit and the tax pack." actions={<form className="flex gap-2"><select name="year" defaultValue={year} className="input w-auto">{[thisYear, thisYear - 1, thisYear - 2].map((y) => <option key={y}>{y}</option>)}</select><button className="btn-secondary">Show</button></form>} />
+      <PageHeader title="Royalties & licensing" subtitle="Everything paid to you outside invoices. It counts in profit and the tax pack." actions={<form className="flex gap-2"><select aria-label="Year" name="year" defaultValue={year} className="input w-auto">{[thisYear, thisYear - 1, thisYear - 2].map((y) => <option key={y}>{y}</option>)}</select><button className="btn-secondary">Show</button></form>} />
       {late.length > 0 && <div className="mb-6 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">Looks late: {late.map((l) => `${l.name} (last payout ${l.last ? fmtDate(l.last) : "never recorded"})`).join("; ")}. Log in to check the statement, or register the song if it&apos;s missing.</div>}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={`Received in ${year}`} value={money(total)} />
@@ -61,7 +63,7 @@ export default async function RoyaltiesPage({ searchParams }: { searchParams: Pr
                     </div>
                     {s.notes && <p className="mt-1 text-xs text-gray-500">{s.notes}</p>}
                     <details className="mt-1"><summary className="cursor-pointer text-xs text-gray-500">Edit</summary>
-                      <form action={saveSource} className="mt-2 grid gap-2 sm:grid-cols-2"><input type="hidden" name="id" value={s.id} /><input name="name" defaultValue={s.name} className="input" /><Select name="kind" defaultValue={s.kind} options={INCOME_KINDS.map((k) => ({ value: k, label: k }))} /><input name="expectEveryMonths" type="number" min={0} defaultValue={s.expectEveryMonths ?? ""} placeholder="Pays every N months" className="input" /><input name="notes" defaultValue={s.notes ?? ""} placeholder="e.g. 3 points on Song X" className="input" /><button className="btn-secondary btn-sm w-fit">Save</button></form>
+                      <form action={saveSource} className="mt-2 grid gap-2 sm:grid-cols-2"><input aria-label="Name" type="hidden" name="id" value={s.id} /><input name="name" defaultValue={s.name} className="input" /><Select name="kind" defaultValue={s.kind} options={INCOME_KINDS.map((k) => ({ value: k, label: k }))} /><input aria-label="Pays every N months" name="expectEveryMonths" type="number" min={0} defaultValue={s.expectEveryMonths ?? ""} placeholder="Pays every N months" className="input" /><input aria-label="e.g. 3 points on Song X" name="notes" defaultValue={s.notes ?? ""} placeholder="e.g. 3 points on Song X" className="input" /><button className="btn-secondary btn-sm w-fit">Save</button></form>
                       <form action={deleteSource} className="mt-1"><input type="hidden" name="id" value={s.id} /><button className="text-xs text-red-600">Remove</button></form>
                     </details>
                   </li>
@@ -69,7 +71,7 @@ export default async function RoyaltiesPage({ searchParams }: { searchParams: Pr
               </ul>
             )}
             <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-600">Add a source</summary>
-              <form action={saveSource} className="mt-2 grid gap-2 sm:grid-cols-2"><input name="name" required placeholder="Label or company" className="input" /><Select name="kind" defaultValue="Producer points" options={INCOME_KINDS.map((k) => ({ value: k, label: k }))} /><input name="expectEveryMonths" type="number" min={0} placeholder="Pays every N months" className="input" /><input name="notes" placeholder="Deal notes: points, recoup, split" className="input" /><button className="btn-secondary btn-sm w-fit">Add</button></form>
+              <form action={saveSource} className="mt-2 grid gap-2 sm:grid-cols-2"><input aria-label="Label or company" name="name" required placeholder="Label or company" className="input" /><Select name="kind" defaultValue="Producer points" options={INCOME_KINDS.map((k) => ({ value: k, label: k }))} /><input aria-label="Pays every N months" name="expectEveryMonths" type="number" min={0} placeholder="Pays every N months" className="input" /><input aria-label="Deal notes: points, recoup, split" name="notes" placeholder="Deal notes: points, recoup, split" className="input" /><button className="btn-secondary btn-sm w-fit">Add</button></form>
             </details>
           </Card>
         </div>

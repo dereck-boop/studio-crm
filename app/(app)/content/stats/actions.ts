@@ -1,10 +1,11 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { date, int, req, str } from "@/lib/form";
 
-export async function addFollowerCount(fd: FormData) {
+async function addFollowerCount(fd: FormData) {
   const user = await requireUser();
   const peerId = str(fd, "peerId");
   if (peerId && !(await db.peerAccount.findFirst({ where: { id: peerId, studioId: user.studioId } }))) return;
@@ -15,7 +16,7 @@ export async function addFollowerCount(fd: FormData) {
   revalidatePath("/content/stats");
 }
 
-export async function addPeer(fd: FormData) {
+async function addPeer(fd: FormData) {
   const user = await requireUser();
   const handle = req(fd, "handle", "Handle").replace(/^@/, "");
   const platform = req(fd, "platform", "Platform");
@@ -26,14 +27,21 @@ export async function addPeer(fd: FormData) {
   revalidatePath("/content/stats");
 }
 
-export async function savePeerNotes(fd: FormData) {
+async function savePeerNotes(fd: FormData) {
   const user = await requireUser();
   await db.peerAccount.updateMany({ where: { id: req(fd, "id"), studioId: user.studioId }, data: { notes: str(fd, "notes") } });
   revalidatePath("/content/stats");
 }
 
-export async function deletePeer(fd: FormData) {
+async function deletePeer(fd: FormData) {
   const user = await requireUser();
   await db.peerAccount.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath("/content/stats");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const addFollowerCountAction = safe(addFollowerCount);
+const addPeerAction = safe(addPeer);
+const savePeerNotesAction = safe(savePeerNotes);
+const deletePeerAction = safe(deletePeer);
+export { addFollowerCountAction as addFollowerCount, addPeerAction as addPeer, savePeerNotesAction as savePeerNotes, deletePeerAction as deletePeer };

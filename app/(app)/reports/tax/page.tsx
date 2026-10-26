@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmtDate, format, money } from "@/lib/format";
 import { taxYear } from "@/lib/tax";
@@ -7,9 +7,11 @@ import { stripe } from "@/lib/stripe";
 import { Badge, Card, PageHeader, Stat } from "@/components/ui";
 import { fetchCardFees, setW9 } from "./actions";
 
+export const metadata = { title: "Tax Time" };
+
 /** Tax time: the year's numbers, the files the accountant wants, and who needs a 1099. */
 export default async function TaxPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const thisYear = Number(format(new Date(), "yyyy"));
   // Until April the year being filed is last year.
   const year = Number((await searchParams).year) || (Number(format(new Date(), "M")) <= 3 ? thisYear - 1 : thisYear);
@@ -25,7 +27,7 @@ export default async function TaxPage({ searchParams }: { searchParams: Promise<
         subtitle="Your year in one place. Send your accountant the files below; nothing here is filed for you."
         actions={
           <form className="flex gap-2">
-            <select name="year" defaultValue={year} className="input w-auto">{[thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => <option key={y} value={y}>{y}</option>)}</select>
+            <select aria-label="Year" name="year" defaultValue={year} className="input w-auto">{[thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => <option key={y} value={y}>{y}</option>)}</select>
             <button className="btn-secondary">Show</button>
           </form>
         }

@@ -5,11 +5,13 @@ import { requireUser } from "@/lib/auth";
 import { format, inTz } from "@/lib/format";
 import { FORMATS, PLATFORMS, POST_STATUSES, pillarsOf, weekProgress, weekStart, type PostStatus } from "@/lib/content";
 import { aiConfigured } from "@/lib/ai";
-import { Badge, Card, Empty, Field, PageHeader } from "@/components/ui";
+import { Card, Empty, Field, PageHeader } from "@/components/ui";
 import { addIdea, addStarterIdeas, aiIdeas, schedulePost, setPostStatus } from "./actions";
 
 type View = "calendar" | "board" | "ideas";
 const VIEWS: [View, string][] = [["calendar", "Calendar"], ["board", "Board"], ["ideas", "Idea bank"]];
+
+export const metadata = { title: "Content planner" };
 
 export default async function ContentPage({ searchParams }: { searchParams: Promise<{ view?: string; weeks?: string; msg?: string; error?: string }> }) {
   const user = await requireUser();
@@ -113,7 +115,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                           <div className="text-xs text-gray-500">{p.scheduledAt ? format(inTz(p.scheduledAt), "EEE MMM d") : "No date"}</div>
                           <form action={setPostStatus} className="mt-2 flex gap-1">
                             <input type="hidden" name="id" value={p.id} />
-                            <select key={p.status} name="status" defaultValue={p.status} className="input py-1 text-xs">{(Object.keys(POST_STATUSES) as PostStatus[]).map((k) => <option key={k} value={k}>{POST_STATUSES[k].label}</option>)}</select>
+                            <select aria-label="Status" key={p.status} name="status" defaultValue={p.status} className="input py-1 text-xs">{(Object.keys(POST_STATUSES) as PostStatus[]).map((k) => <option key={k} value={k}>{POST_STATUSES[k].label}</option>)}</select>
                             <button className="btn-secondary btn-sm">Move</button>
                           </form>
                         </li>
@@ -140,7 +142,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                       </div>
                       <form action={schedulePost} className="flex items-center gap-1">
                         <input type="hidden" name="id" value={p.id} />
-                        <input type="date" name="day" min={today} required className="input w-auto py-1 text-xs" />
+                        <input aria-label="Day" type="date" name="day" min={today} required className="input w-auto py-1 text-xs" />
                         <button className="btn-secondary btn-sm">Schedule</button>
                       </form>
                     </li>

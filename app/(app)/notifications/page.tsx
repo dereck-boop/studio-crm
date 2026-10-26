@@ -5,6 +5,8 @@ import { ago } from "@/lib/format";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { markAllRead } from "./actions";
 
+export const metadata = { title: "Notifications" };
+
 /** Booking requests, new leads, quote replies and card payments, newest first. */
 export default async function NotificationsPage() {
   const user = await requireUser();

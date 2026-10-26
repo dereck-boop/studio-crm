@@ -1,11 +1,11 @@
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { format } from "@/lib/format";
 import { dollars, toCsv } from "@/lib/reports";
 import { taxYear } from "@/lib/tax";
 
 /** One-page year summary for the accountant: income, sales tax, expenses by tax line, profit and 1099s. */
 export async function GET(req: Request) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const year = Number(new URL(req.url).searchParams.get("year")) || Number(format(new Date(), "yyyy"));
   const t = await taxYear(user.studioId, year);
   const csv = toCsv([

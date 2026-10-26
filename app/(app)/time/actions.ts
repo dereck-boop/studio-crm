@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -20,7 +21,7 @@ async function pauseAll(userId: string, studioId: string) {
   await db.timeEntry.updateMany({ where: { userId, studioId, endedAt: null, timeTaskId: { not: null } }, data: { endedAt: new Date() } });
 }
 
-export async function createTimeTask(fd: FormData) {
+async function createTimeTask(fd: FormData) {
   const user = await requireUser();
   const artistId = str(fd, "artistId");
   if (artistId && !(await db.artist.findFirst({ where: { id: artistId, studioId: user.studioId } }))) throw new Error("Artist not found");
@@ -42,7 +43,7 @@ export async function createTimeTask(fd: FormData) {
   done();
 }
 
-export async function startTimer(fd: FormData) {
+async function startTimer(fd: FormData) {
   const user = await requireUser();
   const task = await ownTask(req(fd, "id"), user.studioId);
   await pauseAll(user.id, user.studioId);
@@ -51,7 +52,7 @@ export async function startTimer(fd: FormData) {
   done();
 }
 
-export async function pauseTimer(fd: FormData) {
+async function pauseTimer(fd: FormData) {
   const user = await requireUser();
   const task = await ownTask(req(fd, "id"), user.studioId);
   await db.timeEntry.updateMany({ where: { timeTaskId: task.id, endedAt: null }, data: { endedAt: new Date() } });
@@ -59,7 +60,7 @@ export async function pauseTimer(fd: FormData) {
 }
 
 /** Logs time worked without the timer, e.g. "1:30" or "90" (minutes). */
-export async function addManualTime(fd: FormData) {
+async function addManualTime(fd: FormData) {
   const user = await requireUser();
   const task = await ownTask(req(fd, "id"), user.studioId);
   const raw = req(fd, "duration", "Time");
@@ -73,7 +74,7 @@ export async function addManualTime(fd: FormData) {
   done();
 }
 
-export async function updateTimeTask(fd: FormData) {
+async function updateTimeTask(fd: FormData) {
   const user = await requireUser();
   const task = await ownTask(req(fd, "id"), user.studioId);
   const artistId = str(fd, "artistId");
@@ -85,7 +86,7 @@ export async function updateTimeTask(fd: FormData) {
   done();
 }
 
-export async function setTimeTaskDone(fd: FormData) {
+async function setTimeTaskDone(fd: FormData) {
   const user = await requireUser();
   const task = await ownTask(req(fd, "id"), user.studioId);
   const finish = fd.get("done") === "1";
@@ -94,9 +95,19 @@ export async function setTimeTaskDone(fd: FormData) {
   done();
 }
 
-export async function deleteTimeTask(fd: FormData) {
+async function deleteTimeTask(fd: FormData) {
   const user = await requireUser();
   const task = await ownTask(req(fd, "id"), user.studioId);
   await db.timeTask.delete({ where: { id: task.id } });
   done();
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createTimeTaskAction = safe(createTimeTask);
+const startTimerAction = safe(startTimer);
+const pauseTimerAction = safe(pauseTimer);
+const addManualTimeAction = safe(addManualTime);
+const updateTimeTaskAction = safe(updateTimeTask);
+const setTimeTaskDoneAction = safe(setTimeTaskDone);
+const deleteTimeTaskAction = safe(deleteTimeTask);
+export { createTimeTaskAction as createTimeTask, startTimerAction as startTimer, pauseTimerAction as pauseTimer, addManualTimeAction as addManualTime, updateTimeTaskAction as updateTimeTask, setTimeTaskDoneAction as setTimeTaskDone, deleteTimeTaskAction as deleteTimeTask };

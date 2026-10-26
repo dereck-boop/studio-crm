@@ -110,6 +110,15 @@ Everything under **Growth** in the sidebar works without extra keys; these turn 
 - **Newsletter**: sends through Resend in batches with an unsubscribe link; people who unsubscribe never get newsletters again (invoices and booking emails still go out).
 - The morning email lists posts due, release steps and sync follow-ups; the Monday summary (tick it in Growth Settings) covers money, sessions, posts, inquiries and goals.
 
+### Safety and alerts
+
+- **Error alerts:** when something fails on the live site (a page, a card payment follow-up, the daily job) the studio email gets one alert per problem per 30 minutes. Set `ALERT_EMAIL` to send them somewhere else.
+- **Spam protection on /book and web forms:** each email address can send 3 requests a day and each visitor 5 an hour. For an extra invisible "are you a person" check, create a free Cloudflare Turnstile widget (dash.cloudflare.com > Turnstile > Add widget, hostname `crm.quiet.house`, mode Invisible/Managed) and add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Vercel.
+- **Sign-in:** 5 wrong passwords or codes in a row pause sign-in for that account for 15 minutes. Account > Sign out everywhere ends every session; changing your password signs out your other devices.
+- **Team roles:** money pages (quotes, invoices, expenses, packages, reports, Tax Time, royalties) are for Owner and Admin only.
+- **Daily job:** runs at 13:00 UTC, with a catch-up run at 21:00 UTC that retries any client email that failed in the morning.
+- **Checks:** `npm run typecheck`, `npm run lint` and `npm test` (they also run on every pull request).
+
 ### Restore from a backup
 
 Into a new, empty Postgres database:

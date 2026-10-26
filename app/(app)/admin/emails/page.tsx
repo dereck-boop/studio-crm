@@ -4,6 +4,8 @@ import { EMAIL_TEMPLATES, TEMPLATE_KEYS } from "@/lib/emailTemplates";
 import { Card, EmailFlash, PageHeader } from "@/components/ui";
 import { saveEmailTemplate, sendTestEmail } from "../actions";
 
+export const metadata = { title: "Emails" };
+
 export default async function EmailsPage({ searchParams }: { searchParams: Promise<{ emailed?: string; email_error?: string; saved?: string }> }) {
   const user = await requireRole("ADMIN");
   const flash = await searchParams;

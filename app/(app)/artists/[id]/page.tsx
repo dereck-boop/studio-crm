@@ -60,11 +60,11 @@ export default async function ArtistPage({ params, searchParams }: { params: Pro
             </ul>
             <form action={addMember} className="flex flex-wrap gap-2">
               <input type="hidden" name="artistId" value={id} />
-              <select name="contactId" required className="input w-auto">
+              <select aria-label="Member to add" name="contactId" required className="input w-auto">
                 <option value="">Choose contact…</option>
                 {contacts.map((c) => <option key={c.id} value={c.id}>{fullName(c)}</option>)}
               </select>
-              <input name="role" placeholder="Role (vocals, guitar…)" className="input w-48" />
+              <input aria-label="Role (vocals, guitar…)" name="role" placeholder="Role (vocals, guitar…)" className="input w-48" />
               <button className="btn-secondary">Add member</button>
             </form>
           </Card>
@@ -159,7 +159,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Pro
             <Card title="Messages">
               <form action={postBandMessage} className="mb-3 space-y-2">
                 <input type="hidden" name="artistId" value={id} />
-                <textarea name="body" required rows={2} placeholder={`Write to ${a.name}. Every member with a link sees it on their page.`} className="input" />
+                <textarea aria-label={`Write to ${a.name}. Every member with a link sees it on their page.`} name="body" required rows={2} placeholder={`Write to ${a.name}. Every member with a link sees it on their page.`} className="input" />
                 <div className="flex items-center gap-4 text-sm">
                   <label className="flex items-center gap-2"><input type="checkbox" name="email" defaultChecked /> Email the band</label>
                   <button className="btn-secondary btn-sm">Post</button>

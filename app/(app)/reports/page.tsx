@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRolePage } from "@/lib/auth";
 import { fmtDate, format, fullName, money, titleCase } from "@/lib/format";
 import { AGING_BUCKETS, openInvoices, paymentsInYear } from "@/lib/reports";
 import { Card, PageHeader } from "@/components/ui";
@@ -9,9 +9,11 @@ import { moneyOutlook } from "@/lib/outlook";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+export const metadata = { title: "Reports" };
+
 /** Money reports: who owes what and how late, payments by month and method, and top clients / artists. */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const user = await requireUser();
+  const user = await requireRolePage("ADMIN");
   const thisYear = Number(format(new Date(), "yyyy"));
   const year = Number((await searchParams).year) || thisYear;
   const [open, payments, first, outlook] = await Promise.all([
@@ -44,7 +46,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         actions={
           <>
             <form className="flex gap-2">
-              <select name="year" defaultValue={year} className="input w-auto">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+              <select aria-label="Year" name="year" defaultValue={year} className="input w-auto">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
               <button className="btn-secondary">Show</button>
             </form>
             <a href={`/reports/payments.csv?year=${year}`} className="btn-secondary">Payments CSV ({year})</a>

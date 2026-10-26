@@ -43,7 +43,10 @@ export async function paymentsInYear(studioId: string, year: number) {
 }
 
 export const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
+  let s = v == null ? "" : String(v);
+  // Text starting with = + - @ would run as a formula in Excel or Sheets (a client could name themselves
+  // "=HYPERLINK(…)"). A leading apostrophe shows it as plain text. Plain numbers like -12.50 are left alone.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const dollars = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));

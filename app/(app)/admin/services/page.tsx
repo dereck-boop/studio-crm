@@ -5,6 +5,8 @@ import { money } from "@/lib/format";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { saveService } from "../actions";
 
+export const metadata = { title: "Price list" };
+
 export default async function ServicesPage() {
   const user = await requireUser();
   const services = await db.service.findMany({ where: { studioId: user.studioId }, orderBy: [{ active: "desc" }, { name: "asc" }] });
@@ -27,8 +29,8 @@ function ServiceForm({ s }: { s?: Service }) {
   return (
     <form action={saveService} className="grid grid-cols-2 gap-3 text-sm">
       {s && <input type="hidden" name="id" value={s.id} />}
-      <input name="name" required defaultValue={s?.name} placeholder="Name (e.g. Mix per song)" className="input col-span-2" />
-      <input name="description" defaultValue={s?.description ?? ""} placeholder="Description (optional)" className="input col-span-2" />
+      <input aria-label="Name (e.g. Mix per song)" name="name" required defaultValue={s?.name} placeholder="Name (e.g. Mix per song)" className="input col-span-2" />
+      <input aria-label="Description (optional)" name="description" defaultValue={s?.description ?? ""} placeholder="Description (optional)" className="input col-span-2" />
       <label><span className="label">Price $</span><input name="unitPrice" required defaultValue={s ? String(s.unitPrice / 100) : ""} className="input" /></label>
       <label><span className="label">Per</span>
         <select name="unit" defaultValue={s?.unit ?? "hour"} className="input">{["hour", "day", "song", "track", "session", "flat"].map((u) => <option key={u}>{u}</option>)}</select>

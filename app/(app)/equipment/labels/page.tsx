@@ -6,6 +6,8 @@ import { appUrl } from "@/lib/stripe";
 import { PrintButton } from "@/components/PrintButton";
 import { PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Gear labels" };
+
 /**
  * Printable QR labels. The QR opens the item's scan page, so any phone camera can check it out or
  * in; a USB or Bluetooth scanner on the Scan page reads it the same way. The code is printed too.

@@ -8,6 +8,8 @@ import { assignBand, assignCredits } from "./actions";
 
 const FINISHED = ["DELIVERED", "CLOSED"] as const;
 
+export const metadata = { title: "Producers and engineers" };
+
 export default async function ProducersPage() {
   const user = await requireUser();
   const studioId = user.studioId;
@@ -61,7 +63,7 @@ export default async function ProducersPage() {
                     <div className="mt-0.5 text-xs text-gray-500">{s.acts.join(", ")}</div>
                     <form action={assignCredits} className="mt-2 flex flex-wrap items-center gap-2">
                       <input type="hidden" name="source" value={s.name} />
-                      <select key={guess(s.name)} name="contactId" required defaultValue={guess(s.name)} className="input w-auto">
+                      <select aria-label="Contact" key={guess(s.name)} name="contactId" required defaultValue={guess(s.name)} className="input w-auto">
                         <option value="">Who is this?</option>
                         {contacts.map((c) => <option key={c.id} value={c.id}>{label(c)}</option>)}
                       </select>

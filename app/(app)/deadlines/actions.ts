@@ -1,4 +1,5 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -20,7 +21,7 @@ function fields(fd: FormData) {
   };
 }
 
-export async function saveDeadline(fd: FormData) {
+async function saveDeadline(fd: FormData) {
   const user = await requireUser();
   const id = str(fd, "id");
   const data = fields(fd);
@@ -30,7 +31,7 @@ export async function saveDeadline(fd: FormData) {
 }
 
 /** Done: a repeating deadline moves to its next date; a one-off is removed. */
-export async function completeDeadline(fd: FormData) {
+async function completeDeadline(fd: FormData) {
   const user = await requireUser();
   const d = await db.deadline.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId } });
   if (!d) return;
@@ -40,17 +41,24 @@ export async function completeDeadline(fd: FormData) {
   revalidatePath("/dashboard");
 }
 
-export async function deleteDeadline(fd: FormData) {
+async function deleteDeadline(fd: FormData) {
   const user = await requireUser();
   await db.deadline.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
   revalidatePath("/deadlines");
 }
 
 /** Adds the usual tax dates that aren't on the list yet. */
-export async function addUsualDeadlines() {
+async function addUsualDeadlines() {
   const user = await requireUser();
   const have = new Set((await db.deadline.findMany({ where: { studioId: user.studioId }, select: { title: true } })).map((d) => d.title));
   const add = usualDeadlines().filter((d) => !have.has(d.title));
   if (add.length) await db.deadline.createMany({ data: add.map((d) => ({ ...d, studioId: user.studioId, repeat: "yearly", remindDays: 7 })) });
   revalidatePath("/deadlines");
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const saveDeadlineAction = safe(saveDeadline);
+const completeDeadlineAction = safe(completeDeadline);
+const deleteDeadlineAction = safe(deleteDeadline);
+const addUsualDeadlinesAction = safe(addUsualDeadlines);
+export { saveDeadlineAction as saveDeadline, completeDeadlineAction as completeDeadline, deleteDeadlineAction as deleteDeadline, addUsualDeadlinesAction as addUsualDeadlines };

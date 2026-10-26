@@ -15,6 +15,8 @@ const SKIPS = [
 
 type Result = Partial<Record<"added" | "total" | "contacts" | (typeof SKIPS)[number][0], string>>;
 
+export const metadata = { title: "Import invoices" };
+
 export default async function ImportInvoicesPage({ searchParams }: { searchParams: Promise<Result> }) {
   await requireRole("ADMIN");
   const result = await searchParams;

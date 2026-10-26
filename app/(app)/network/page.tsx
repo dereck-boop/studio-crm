@@ -5,6 +5,8 @@ import { fullName } from "@/lib/format";
 import { NETWORK_ROLES } from "@/lib/network";
 import { Card, Empty, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Network" };
+
 /** The people you hire, work with and pitch to: session players, photographers, curators, press. */
 export default async function NetworkPage({ searchParams }: { searchParams: Promise<{ role?: string; q?: string }> }) {
   const user = await requireUser();
@@ -27,7 +29,7 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Network" subtitle="Who to call for a session player, a photo shoot, a playlist pitch or press. Anyone with a network role on their contact shows here." actions={<Link href="/contacts/new" className="btn-primary">Add a person</Link>} />
       <form className="mb-4 flex flex-wrap gap-2">
-        <input name="q" defaultValue={q ?? ""} placeholder="Search names, roles, notes" className="input w-64" />
+        <input aria-label="Search names, roles, notes" name="q" defaultValue={q ?? ""} placeholder="Search names, roles, notes" className="input w-64" />
         {role && <input type="hidden" name="role" value={role} />}
         <button className="btn-secondary">Search</button>
       </form>

@@ -6,6 +6,8 @@ import { AGREEMENT_VARS, agreementBody, DEFAULT_AGREEMENT } from "@/lib/agreemen
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { saveAgreementText } from "./actions";
 
+export const metadata = { title: "Recording agreement" };
+
 export default async function AgreementPage() {
   const user = await requireRole("ADMIN");
   const s = user.studio;
@@ -20,7 +22,7 @@ export default async function AgreementPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Edit the agreement">
           <form action={saveAgreementText} className="space-y-3">
-            <textarea name="text" rows={28} defaultValue={s.agreementText ?? DEFAULT_AGREEMENT} className="input font-mono text-xs" />
+            <textarea aria-label="Agreement text" name="text" rows={28} defaultValue={s.agreementText ?? DEFAULT_AGREEMENT} className="input font-mono text-xs" />
             <p className="text-xs text-gray-500">Fill-ins: {AGREEMENT_VARS.map((v) => <code key={v} className="mr-2">{`{{${v}}}`}</code>)}. {"{{policies}}"} is your Studio policies text.</p>
             <div className="flex gap-2">
               <button className="btn-primary btn-sm">Save</button>

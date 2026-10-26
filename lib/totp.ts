@@ -41,13 +41,17 @@ export function codeAt(secret: string, step: number) {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-/** True if the code matches now or 30 seconds either side (phone clocks drift). */
-export function checkCode(secret: string, code: string, now = Date.now()) {
+/** The 30-second step a code belongs to if it matches now or 30 seconds either side (phone clocks drift), else null. */
+export function matchStep(secret: string, code: string, now = Date.now()) {
   const c = code.replace(/\D/g, "");
-  if (c.length !== 6) return false;
+  if (c.length !== 6) return null;
   const step = Math.floor(now / 30_000);
-  return [-1, 0, 1].some((d) => timingSafeEqual(Buffer.from(codeAt(secret, step + d)), Buffer.from(c)));
+  const d = [-1, 0, 1].find((d) => timingSafeEqual(Buffer.from(codeAt(secret, step + d)), Buffer.from(c)));
+  return d === undefined ? null : step + d;
 }
+
+/** True if the code matches now or 30 seconds either side. */
+export const checkCode = (secret: string, code: string, now = Date.now()) => matchStep(secret, code, now) !== null;
 
 export const otpauthUrl = (secret: string, account: string, issuer: string) =>
   `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
@@ -62,7 +66,7 @@ export async function newRecoveryCodes() {
 }
 
 /** The hashed codes left after using one, or null if the code doesn't match any. */
-export async function useRecoveryCode(hashed: string[], code: string) {
+export async function redeemRecoveryCode(hashed: string[], code: string) {
   const c = code.replace(/[\s-]/g, "").toUpperCase();
   if (c.length !== 8) return null;
   for (let i = 0; i < hashed.length; i++) if (await bcrypt.compare(c, hashed[i]!)) return hashed.filter((_, j) => j !== i);

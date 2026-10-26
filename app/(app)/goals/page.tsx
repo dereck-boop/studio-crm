@@ -7,6 +7,8 @@ import { GoalBars } from "@/components/GoalBars";
 import { Card, Empty, Field, PageHeader } from "@/components/ui";
 import { saveGoals } from "../content/settings/actions";
 
+export const metadata = { title: "Goals" };
+
 /** Monthly targets for money, bookings, clients and growth, with pacing for the month so far. */
 export default async function GoalsPage() {
   const { studio } = await requireUser();

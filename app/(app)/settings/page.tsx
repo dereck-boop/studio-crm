@@ -6,6 +6,8 @@ import { emailBackupNow, saveStudio } from "../admin/actions";
 import { BookingPageLink } from "@/components/BookingPageLink";
 import { GoogleCalendarCard } from "@/components/GoogleCalendarCard";
 
+export const metadata = { title: "Settings" };
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ emailed?: string; email_error?: string; google?: string }> }) {
   const { studio } = await requireUser();
   const flash = await searchParams;

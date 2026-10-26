@@ -5,7 +5,9 @@ import { openSecret, otpauthUrl } from "@/lib/totp";
 import { AuthForm } from "@/components/AuthForm";
 import { TwoStepForm } from "@/components/TwoStepForm";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { changePassword, confirmTwoStep, newBackupCodes, startTwoStepSetup, turnOffTwoStep } from "./actions";
+import { changePassword, signOutEverywhere, confirmTwoStep, newBackupCodes, startTwoStepSetup, turnOffTwoStep } from "./actions";
+
+export const metadata = { title: "Your account" };
 
 export default async function AccountPage() {
   const user = await requireUser();
@@ -43,10 +45,14 @@ export default async function AccountPage() {
         </Card>
         <Card title="Change password">
           <AuthForm action={changePassword} submit="Update password">
-            <input name="current" type="password" required placeholder="Current password" autoComplete="current-password" className="input" />
-            <input name="next" type="password" required minLength={10} placeholder="New password (10+ characters)" autoComplete="new-password" className="input" />
-            <input name="confirm" type="password" required minLength={10} placeholder="Confirm new password" autoComplete="new-password" className="input" />
+            <input name="current" type="password" required placeholder="Current password" aria-label="Current password" autoComplete="current-password" className="input" />
+            <input name="next" type="password" required minLength={10} placeholder="New password (10+ characters)" aria-label="New password" autoComplete="new-password" className="input" />
+            <input name="confirm" type="password" required minLength={10} placeholder="Confirm new password" aria-label="Confirm new password" autoComplete="new-password" className="input" />
           </AuthForm>
+        </Card>
+        <Card title="Signed-in devices">
+          <p className="mb-3 text-sm text-gray-600">Lost a phone, or signed in on someone else&apos;s computer? This signs you out on every device, including this one. Changing your password does the same for your other devices.</p>
+          <form action={signOutEverywhere}><button className="btn-danger">Sign out everywhere</button></form>
         </Card>
       </div>
     </>

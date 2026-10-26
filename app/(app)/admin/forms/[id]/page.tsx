@@ -46,7 +46,7 @@ export default async function EditFormPage({ params, searchParams }: { params: P
         <div className="space-y-6">
           <Card title="Put it on your website">
             <p className="mb-2 text-sm text-gray-600">Paste this where the form should appear. It resizes to fit.</p>
-            <textarea readOnly rows={5} value={embed} className="input font-mono text-xs" />
+            <textarea aria-label="Form fields" readOnly rows={5} value={embed} className="input font-mono text-xs" />
             <div className="mt-2"><CopyLink url={embed} label="Copy embed code" /></div>
             <p className="mt-4 text-sm text-gray-600">Or link to it directly: <a href={url} target="_blank" rel="noreferrer" className="link break-all">{url}</a></p>
           </Card>

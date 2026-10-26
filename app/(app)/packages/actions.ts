@@ -1,8 +1,9 @@
 "use server";
+import { safe } from "@/lib/safeAction";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { money, toCents } from "@/lib/format";
 import { date, int, req, str } from "@/lib/form";
@@ -14,8 +15,8 @@ import { emailFlash } from "@/lib/flash";
 import { appUrl } from "@/lib/stripe";
 
 /** A day package (prepaid studio days) or a gift card (dollar value), with an invoice for the buyer. */
-export async function createCredit(fd: FormData) {
-  const user = await requireUser();
+async function createCredit(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const kind = str(fd, "kind") === "GIFT" ? "GIFT" : "PACKAGE";
   const contactId = await resolveClient(fd, user.studioId, "contactId");
   const total = kind === "PACKAGE" ? int(fd, "days") ?? 0 : toCents(fd.get("value")) ?? 0;
@@ -57,8 +58,8 @@ async function own(studioId: string, id: string) {
   return c;
 }
 
-export async function updateCredit(fd: FormData) {
-  const user = await requireUser();
+async function updateCredit(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "id"));
   await db.credit.update({
     where: { id: c.id },
@@ -67,8 +68,8 @@ export async function updateCredit(fd: FormData) {
   revalidatePath(`/packages/${c.id}`);
 }
 
-export async function deleteCredit(fd: FormData) {
-  const user = await requireUser();
+async function deleteCredit(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "id"));
   if (c.uses.length) throw new Error("It's been used; it can't be deleted. Set an expiry date instead.");
   await db.credit.delete({ where: { id: c.id } });
@@ -76,8 +77,8 @@ export async function deleteCredit(fd: FormData) {
 }
 
 /** Record use that happened outside a booking or invoice (e.g. a day used before the CRM). */
-export async function addManualUse(fd: FormData) {
-  const user = await requireUser();
+async function addManualUse(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "id"));
   const amount = c.kind === "PACKAGE" ? int(fd, "amount") ?? 1 : toCents(fd.get("amount")) ?? 0;
   if (amount <= 0 || amount > remaining(c)) throw new Error("That's more than is left");
@@ -85,8 +86,8 @@ export async function addManualUse(fd: FormData) {
   revalidatePath(`/packages/${c.id}`);
 }
 
-export async function undoUse(fd: FormData) {
-  const user = await requireUser();
+async function undoUse(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const u = await db.creditUse.findFirst({ where: { id: req(fd, "useId"), credit: { studioId: user.studioId } }, include: { credit: true } });
   if (!u) return;
   if (u.invoiceId) throw new Error("Remove the gift card line from the invoice instead");
@@ -98,8 +99,8 @@ export async function undoUse(fd: FormData) {
 }
 
 /** Use one day of a client's package on a booking. */
-export async function usePackageDay(fd: FormData) {
-  const user = await requireUser();
+async function usePackageDay(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const c = await own(user.studioId, req(fd, "creditId"));
   const b = await db.booking.findFirst({ where: { id: req(fd, "bookingId"), studioId: user.studioId } });
   if (!b) throw new Error("Booking not found");
@@ -110,8 +111,8 @@ export async function usePackageDay(fd: FormData) {
 }
 
 /** Emails the gift card (a printable page with the code) to the person it's for, or the buyer. */
-export async function emailGiftCard(fd: FormData) {
-  const user = await requireUser();
+async function emailGiftCard(fd: FormData) {
+  const user = await requireRole("ADMIN");
   const c = await db.credit.findFirst({ where: { id: req(fd, "id"), studioId: user.studioId }, include: { contact: true } });
   if (!c) throw new Error("Not found");
   const to = c.recipientEmail ?? c.contact?.email;
@@ -125,3 +126,13 @@ export async function emailGiftCard(fd: FormData) {
   });
   redirect(`/packages/${c.id}${emailFlash(r, to)}`);
 }
+
+// Thrown errors show as a message on the page instead of a crash screen.
+const createCreditAction = safe(createCredit);
+const updateCreditAction = safe(updateCredit);
+const deleteCreditAction = safe(deleteCredit);
+const addManualUseAction = safe(addManualUse);
+const undoUseAction = safe(undoUse);
+const usePackageDayAction = safe(usePackageDay);
+const emailGiftCardAction = safe(emailGiftCard);
+export { createCreditAction as createCredit, updateCreditAction as updateCredit, deleteCreditAction as deleteCredit, addManualUseAction as addManualUse, undoUseAction as undoUse, usePackageDayAction as usePackageDay, emailGiftCardAction as emailGiftCard };

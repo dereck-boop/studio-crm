@@ -6,6 +6,8 @@ import { BookingForm } from "@/components/BookingForm";
 import { Card, PageHeader } from "@/components/ui";
 import { createBooking } from "../actions";
 
+export const metadata = { title: "New booking" };
+
 export default async function NewBookingPage({ searchParams }: {
   searchParams: Promise<{ contactId?: string; projectId?: string; roomId?: string; start?: string }>;
 }) {

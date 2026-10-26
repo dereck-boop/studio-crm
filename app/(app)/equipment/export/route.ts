@@ -1,11 +1,9 @@
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
+import { csvCell } from "@/lib/reports";
 
-const cell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+const cell = csvCell;
 const dollars = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2));
 
 /** Inventory as a spreadsheet for the insurance company (excludes retired gear). */

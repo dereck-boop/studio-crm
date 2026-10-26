@@ -9,6 +9,8 @@ import { createEquipment } from "./actions";
 
 const STATUS_LABEL = { AVAILABLE: "In service", CHECKED_OUT: "Out", REPAIR: "Repair", RETIRED: "Retired" } as const;
 
+export const metadata = { title: "Equipment" };
+
 export default async function EquipmentPage({ searchParams }: { searchParams: Promise<{ category?: string; q?: string }> }) {
   const user = await requireUser();
   const { category, q } = await searchParams;
@@ -45,8 +47,8 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <form className="mb-3 flex flex-wrap gap-2">
-            <input name="q" defaultValue={q ?? ""} placeholder="Search name, make, model, serial" className="input w-64" />
-            <select name="category" defaultValue={category ?? ""} className="input w-auto">
+            <input aria-label="Search name, make, model, serial" name="q" defaultValue={q ?? ""} placeholder="Search name, make, model, serial" className="input w-64" />
+            <select aria-label="Category" name="category" defaultValue={category ?? ""} className="input w-auto">
               <option value="">All categories</option>
               {categories.map((c) => <option key={c}>{c}</option>)}
             </select>

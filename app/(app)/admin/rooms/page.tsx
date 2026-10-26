@@ -4,6 +4,8 @@ import { money } from "@/lib/format";
 import { Card, PageHeader } from "@/components/ui";
 import { saveRoom } from "../actions";
 
+export const metadata = { title: "Studios" };
+
 export default async function RoomsPage() {
   const user = await requireUser();
   const rooms = await db.room.findMany({ where: { studioId: user.studioId }, orderBy: { sortOrder: "asc" } });
@@ -27,9 +29,9 @@ function RoomForm({ room, dollars }: { room?: { id: string; name: string; addres
   return (
     <form action={saveRoom} className="grid grid-cols-2 gap-3">
       {room && <input type="hidden" name="id" value={room.id} />}
-      <input name="name" required defaultValue={room?.name} placeholder="Studio name" className="input col-span-2" />
-      <input name="address" defaultValue={room?.address ?? ""} placeholder="Address (shown on bookings and in client emails)" className="input col-span-2" />
-      <input name="description" defaultValue={room?.description ?? ""} placeholder="Notes (parking, door code, contact…)" className="input col-span-2" />
+      <input aria-label="Studio name" name="name" required defaultValue={room?.name} placeholder="Studio name" className="input col-span-2" />
+      <input aria-label="Address (shown on bookings and in client emails)" name="address" defaultValue={room?.address ?? ""} placeholder="Address (shown on bookings and in client emails)" className="input col-span-2" />
+      <input aria-label="Notes (parking, door code, contact…)" name="description" defaultValue={room?.description ?? ""} placeholder="Notes (parking, door code, contact…)" className="input col-span-2" />
       <label><span className="label">Hourly $</span><input name="hourlyRate" defaultValue={dollars(room?.hourlyRate ?? null)} className="input" /></label>
       <label><span className="label">Day $</span><input name="dayRate" defaultValue={dollars(room?.dayRate ?? null)} className="input" /></label>
       <label><span className="label">Capacity</span><input name="capacity" type="number" defaultValue={room?.capacity ?? ""} className="input" /></label>
