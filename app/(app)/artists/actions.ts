@@ -148,7 +148,7 @@ async function deleteBandResource(fd: FormData) {
   revalidatePath(`/artists/${req(fd, "artistId")}`);
 }
 
-/** The studio's side of the band page message thread. */
+/** The studio posts on the band page's message wall. */
 async function postBandMessage(fd: FormData) {
   const user = await requireUser();
   const a = await ownArtist(user.studioId, req(fd, "artistId"));
@@ -156,6 +156,13 @@ async function postBandMessage(fd: FormData) {
   await db.bandMessage.create({ data: { studioId: user.studioId, artistId: a.id, userId: user.id, body } });
   if (fd.get("email") !== null) await emailBand(a.id, "band_page_reply", { message: body }, user.id);
   revalidatePath(`/artists/${a.id}`);
+}
+
+/** Takes a post off the band's message wall, whoever wrote it. */
+async function deleteBandMessage(fd: FormData) {
+  const user = await requireUser();
+  await db.bandMessage.deleteMany({ where: { id: req(fd, "id"), studioId: user.studioId } });
+  revalidatePath(`/artists/${req(fd, "artistId")}`);
 }
 
 // Thrown errors show as a message on the page instead of a crash screen.
@@ -172,4 +179,5 @@ const setBandLeaderAction = safe(setBandLeader);
 const addBandResourceAction = safe(addBandResource);
 const deleteBandResourceAction = safe(deleteBandResource);
 const postBandMessageAction = safe(postBandMessage);
-export { createArtistAction as createArtist, updateArtistAction as updateArtist, addMemberAction as addMember, removeMemberAction as removeMember, deleteArtistAction as deleteArtist, turnOnBandPageAction as turnOnBandPage, turnOffBandPageAction as turnOffBandPage, emailBandPageLinkAction as emailBandPageLink, setBandReviewUrlAction as setBandReviewUrl, setBandLeaderAction as setBandLeader, addBandResourceAction as addBandResource, deleteBandResourceAction as deleteBandResource, postBandMessageAction as postBandMessage };
+const deleteBandMessageAction = safe(deleteBandMessage);
+export { createArtistAction as createArtist, updateArtistAction as updateArtist, addMemberAction as addMember, removeMemberAction as removeMember, deleteArtistAction as deleteArtist, turnOnBandPageAction as turnOnBandPage, turnOffBandPageAction as turnOffBandPage, emailBandPageLinkAction as emailBandPageLink, setBandReviewUrlAction as setBandReviewUrl, setBandLeaderAction as setBandLeader, addBandResourceAction as addBandResource, deleteBandResourceAction as deleteBandResource, postBandMessageAction as postBandMessage, deleteBandMessageAction as deleteBandMessage };

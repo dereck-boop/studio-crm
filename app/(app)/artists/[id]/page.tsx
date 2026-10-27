@@ -12,7 +12,7 @@ import { NotesPanel } from "@/components/NotesPanel";
 import { Badge, Card, EmailFlash, Field, PageHeader } from "@/components/ui";
 import { ClientSelect } from "@/components/ClientSelect";
 import {
-  addBandResource, addMember, deleteArtist, deleteBandResource, emailBandPageLink, postBandMessage, removeMember, setBandLeader, setBandReviewUrl, turnOffBandPage, turnOnBandPage, updateArtist,
+  addBandResource, addMember, deleteArtist, deleteBandMessage, deleteBandResource, emailBandPageLink, postBandMessage, removeMember, setBandLeader, setBandReviewUrl, turnOffBandPage, turnOnBandPage, updateArtist,
 } from "../actions";
 import { invoiceTime } from "../../invoices/actions";
 
@@ -156,21 +156,27 @@ export default async function ArtistPage({ params, searchParams }: { params: Pro
             </form>
           </Card>
           <div id="messages" className="scroll-mt-6">
-            <Card title="Messages">
+            <Card title="Message wall">
               <form action={postBandMessage} className="mb-3 space-y-2">
                 <input type="hidden" name="artistId" value={id} />
-                <textarea aria-label={`Write to ${a.name}. Every member with a link sees it on their page.`} name="body" required rows={2} placeholder={`Write to ${a.name}. Every member with a link sees it on their page.`} className="input" />
+                <textarea aria-label={`Post on ${a.name}'s wall. Every member with a link sees it on their page.`} name="body" required rows={2} maxLength={4000} placeholder={`Post on ${a.name}'s wall. Every member with a link sees it on their page.`} className="input" />
                 <div className="flex items-center gap-4 text-sm">
                   <label className="flex items-center gap-2"><input type="checkbox" name="email" defaultChecked /> Email the band</label>
                   <button className="btn-secondary btn-sm">Post</button>
                 </div>
               </form>
-              {messages.length === 0 ? <p className="text-sm text-gray-500">No messages yet. Members can write to you from their band page.</p> : (
+              {messages.length === 0 ? <p className="text-sm text-gray-500">Nothing on the wall yet. Members can post from their band page, and you get an email for each new post.</p> : (
                 <ul className="divide-y divide-gray-100">
                   {messages.map((m) => (
-                    <li key={m.id} className="py-2 text-sm">
-                      <div className="text-xs text-gray-500"><strong className="text-gray-800">{m.user ? m.user.name : m.contact ? fullName(m.contact) : "Someone"}</strong> · {fmtDateTime(m.createdAt)}</div>
-                      <p className="mt-0.5 whitespace-pre-line text-gray-700"><Linkify text={m.body} /></p>
+                    <li key={m.id} className="group py-2 text-sm">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="text-xs text-gray-500"><strong className="text-gray-800">{m.user ? m.user.name : m.contact ? fullName(m.contact) : "Someone"}</strong> · {fmtDateTime(m.createdAt)}</div>
+                        <form action={deleteBandMessage} className="sm:opacity-0 sm:group-hover:opacity-100">
+                          <input type="hidden" name="id" value={m.id} /><input type="hidden" name="artistId" value={id} />
+                          <button className="text-xs text-red-500">Delete</button>
+                        </form>
+                      </div>
+                      <p className="mt-0.5 whitespace-pre-line break-words text-gray-700"><Linkify text={m.body} /></p>
                     </li>
                   ))}
                 </ul>
