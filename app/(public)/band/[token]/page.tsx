@@ -10,7 +10,7 @@ import { recordBandPageView } from "@/lib/bandPage";
 import { Badge } from "@/components/ui";
 import { CopyLink } from "@/components/CopyLink";
 import { Linkify } from "@/components/Linkify";
-import { requestFiles, sendBandMessage } from "./actions";
+import { deleteBandMessage, requestFiles, sendBandMessage } from "./actions";
 
 export const metadata = { title: "Your band page", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -193,20 +193,39 @@ export default async function BandPage({ params, searchParams }: { params: Promi
       </Section>
 
       <div id="messages" className="scroll-mt-6">
-        <Section title="Messages">
-          {flash.sent && <p className="mb-2 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Sent. I&apos;ll get back to you soon.</p>}
+        <Section title="Message wall">
+          <p className="pb-3 text-sm text-gray-500">Notes for {s.name} and the band. Everyone in {a.name} with a page sees what&apos;s posted here, and I get an email for each new post.</p>
+          {flash.sent && <p className="mb-2 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Posted. I&apos;ll get back to you soon.</p>}
           <form action={sendBandMessage} className="space-y-2 py-3">
             <input type="hidden" name="token" value={token} />
             <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-            <textarea aria-label={`Write to ${s.name}. Everyone in ${a.name} with a page can see this.`} name="body" required rows={3} placeholder={`Write to ${s.name}. Everyone in ${a.name} with a page can see this.`} className="input" />
-            <button className="btn-primary btn-sm">Send</button>
+            <textarea aria-label="Write on the wall" name="body" required rows={3} maxLength={4000} placeholder={`Write something for ${s.name} and ${a.name}…`} className="input" />
+            <button className="btn-primary btn-sm">Post</button>
           </form>
-          {messages.map((m) => (
-            <div key={m.id} className="py-3 text-sm">
-              <div className="text-xs text-gray-500"><strong className="text-gray-800">{m.user ? m.user.name : m.contact ? fullName(m.contact) : "Someone"}</strong>{m.user && ` · ${s.name}`} · {fmtDateTime(m.createdAt)}</div>
-              <p className="mt-1 whitespace-pre-line text-gray-700"><Linkify text={m.body} /></p>
+          {messages.length === 0 ? <p className="py-3 text-sm text-gray-500">Nothing on the wall yet.</p> : (
+            <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto">
+              {messages.map((m) => {
+                const mine = m.contactId === me.contactId;
+                return (
+                  <div key={m.id} className={`px-3 py-3 text-sm ${m.user ? "bg-gray-50" : ""}`}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="text-xs text-gray-500">
+                        <strong className="text-gray-800">{m.user ? m.user.name : mine ? "You" : m.contact ? fullName(m.contact) : "Someone"}</strong>
+                        {m.user && ` · ${s.name}`} · {fmtDateTime(m.createdAt)}
+                      </div>
+                      {mine && (
+                        <form action={deleteBandMessage}>
+                          <input type="hidden" name="token" value={token} /><input type="hidden" name="id" value={m.id} />
+                          <button className="text-xs text-gray-400 hover:text-red-600">Delete</button>
+                        </form>
+                      )}
+                    </div>
+                    <p className="mt-1 whitespace-pre-line break-words text-gray-700"><Linkify text={m.body} /></p>
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          )}
         </Section>
       </div>
 
@@ -303,7 +322,7 @@ export default async function BandPage({ params, searchParams }: { params: Promi
       <p className="text-center text-sm text-gray-500">
         {a.members.length > 1 && <>{a.name}: {a.members.map((m) => m.contact.firstName).join(", ")}. </>}
         {a.leader && (isLeader ? "You handle invoices and payments for the band. " : `${a.leader.firstName} handles invoices and payments for the band. `)}
-        Questions? Send a message above{s.email && <> or write to <a href={`mailto:${s.email}`} className="link">{s.email}</a></>}.
+        Questions? Post on the message wall above{s.email && <> or write to <a href={`mailto:${s.email}`} className="link">{s.email}</a></>}.
       </p>
     </div>
   );

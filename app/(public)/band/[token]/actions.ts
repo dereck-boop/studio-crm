@@ -24,7 +24,7 @@ async function post(m: Awaited<ReturnType<typeof member>>, body: string) {
   await notifyStudio(m.artist.studioId, `Message from ${who} (${m.artist.name})`, `${body}\n\nReply: ${appUrl()}/artists/${m.artistId}#messages`);
 }
 
-/** A member writes to the studio from their band page. */
+/** A member posts on the band's message wall: the whole band sees it, and the studio gets an email. */
 async function sendBandMessage(fd: FormData) {
   if (str(fd, "website")) redirect("/"); // honeypot
   const token = req(fd, "token");
@@ -43,7 +43,16 @@ async function requestFiles(fd: FormData) {
   redirect(`/band/${token}?files=1#files`);
 }
 
+/** A member takes down one of their own posts on the band's wall. */
+async function deleteBandMessage(fd: FormData) {
+  const token = req(fd, "token");
+  const m = await member(token);
+  await db.bandMessage.deleteMany({ where: { id: req(fd, "id"), artistId: m.artistId, contactId: m.contactId } });
+  redirect(`/band/${token}#messages`);
+}
+
 // Thrown errors show as a message on the page instead of a crash screen.
 const sendBandMessageAction = safe(sendBandMessage);
 const requestFilesAction = safe(requestFiles);
-export { sendBandMessageAction as sendBandMessage, requestFilesAction as requestFiles };
+const deleteBandMessageAction = safe(deleteBandMessage);
+export { sendBandMessageAction as sendBandMessage, requestFilesAction as requestFiles, deleteBandMessageAction as deleteBandMessage };
