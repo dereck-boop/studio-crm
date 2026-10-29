@@ -49,8 +49,11 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Preview">
-          <DocumentView kind="Quote" studio={q.studio} number={q.number} contact={q.contact} issueDate={q.issueDate} secondDate={q.validUntil}
-            items={fromRows(q.items)} taxRate={Number(q.taxRate)} discount={q.discount} notes={q.notes} terms={q.terms} />
+          {/* The client-facing paper stays light in both themes. */}
+          <div className="qh-app rounded-lg p-5 sm:p-7" data-theme="light">
+            <DocumentView kind="Quote" studio={q.studio} number={q.number} contact={q.contact} issueDate={q.issueDate} secondDate={q.validUntil}
+              items={fromRows(q.items)} taxRate={Number(q.taxRate)} discount={q.discount} notes={q.notes} terms={q.terms} />
+          </div>
           {q.status === "ACCEPTED" && (
             <div className="mt-6 border-t border-dashed border-gray-200 pt-4 text-sm">
               <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">Acceptance record</p>

@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import type { Theme } from "@/lib/theme";
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
 const ALL_GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
@@ -93,7 +95,7 @@ const ALL_GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
 // Money pages are for owners and admins only (the pages check this too).
 const MONEY_PAGES = ["/quotes", "/invoices", "/expenses", "/packages", "/reports", "/reports/tax", "/royalties"];
 
-export function Sidebar({ studio, user, unread }: { studio: string; user: { name: string; role: string }; unread: number }) {
+export function Sidebar({ studio, user, unread, theme }: { studio: string; user: { name: string; role: string }; unread: number; theme: Theme }) {
   const path = usePathname();
   const seesMoney = user.role === "OWNER" || user.role === "ADMIN";
   const GROUPS = seesMoney ? ALL_GROUPS : ALL_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !MONEY_PAGES.includes(i.href)) })).filter((g) => g.items.length);
@@ -105,22 +107,22 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
     .sort((a, b) => b.length - a.length)[0];
 
   const nav = (
-    <nav className="flex-1 overflow-y-auto px-3 pb-4">
+    <nav className="flex-1 overflow-y-auto px-3.5 pb-4">
       {GROUPS.map((g) => {
         const isClosed = closed[g.title];
         return (
-          <div key={g.title} className="mt-5">
+          <div key={g.title} className="mt-[22px]">
             <button
               type="button"
               disabled={!g.collapsible}
               onClick={() => setClosed((c) => ({ ...c, [g.title]: !c[g.title] }))}
-              className="flex w-full items-center justify-between px-3 text-[11px] uppercase tracking-[0.16em] text-gray-400"
+              className="flex w-full items-center justify-between px-2.5 font-mono text-[10.5px] lowercase tracking-[0.08em] text-side-dim"
             >
               {g.title}
               {g.collapsible && (isClosed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />)}
             </button>
             {!isClosed && (
-              <ul className="mt-2 space-y-0.5">
+              <ul className="mt-1.5 space-y-0.5">
                 {g.items.map(({ href, label, icon: Icon }) => {
                   const active = href === current;
                   return (
@@ -129,11 +131,11 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
                         href={href}
                         {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
                         onClick={() => setOpen(false)}
-                        className={`flex items-center gap-3 rounded px-3 py-2 text-sm ${
-                          active ? "bg-side-active font-bold text-black" : "text-gray-300 hover:bg-side-hover hover:text-white"
+                        className={`flex h-[34px] items-center gap-[11px] rounded-[7px] px-2.5 text-[13.5px] ${
+                          active ? "bg-side-active text-side-bright shadow-[inset_0_0_0_1px_#2e2a26]" : "text-side-text hover:bg-side-hover hover:text-side-bright"
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon className={`h-4 w-4 shrink-0 ${active ? "text-ember" : ""}`} />
                         {label}
                       </Link>
                     </li>
@@ -148,25 +150,28 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
   );
 
   const panel = (
-    <div className="flex h-full w-64 flex-col bg-side">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-        <div>
-          <div className="font-display text-xl leading-tight tracking-tight text-white">{studio}</div>
-          <div className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-accent">studio crm</div>
+    <div className="flex h-full w-[248px] flex-col border-r border-side-line bg-side">
+      <div className="flex items-center gap-3 border-b border-side-line px-5 py-[18px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/quiethouse-logo.png" alt="" className="h-[31px] w-[34px] shrink-0 object-contain" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-display text-[17px] leading-tight tracking-[-0.01em] text-side-bright">{studio}</div>
+          <div className="font-mono text-[9.5px] lowercase tracking-[0.12em] text-side-dim">studio crm</div>
         </div>
         <BellLink unread={unread} onClick={() => setOpen(false)} />
       </div>
       {nav}
-      <div className="flex items-center gap-3 border-t border-white/10 px-4 py-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-xs font-bold text-black">
+      <div className="flex items-center gap-3 border-t border-side-line px-5 py-3.5">
+        <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-accent font-display text-[13px] text-ink">
           {initials(user.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <Link href="/account" className="block truncate text-sm text-white hover:underline">{user.name}</Link>
-          <div className="text-xs capitalize text-gray-400">{user.role.toLowerCase()}</div>
+          <Link href="/account" className="block truncate text-[13.5px] text-side-bright hover:underline">{user.name}</Link>
+          <div className="font-mono text-[9.5px] lowercase tracking-[0.08em] text-side-dim">{user.role.toLowerCase()}</div>
         </div>
+        <ThemeToggle initial={theme} />
         <form action={logout}>
-          <button title="Sign out" className="text-gray-400 hover:text-white">
+          <button title="Sign out" aria-label="Sign out" className="text-side-dim hover:text-side-bright">
             <LogOut className="h-4 w-4" />
           </button>
         </form>
@@ -177,9 +182,9 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
   return (
     <>
       <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 py-3 lg:hidden print:hidden">
-        <span className="font-display text-lg tracking-tight text-white">{studio}</span>
+        <span className="font-display text-lg tracking-tight text-side-bright">{studio}</span>
         <span className="ml-auto mr-4"><BellLink unread={unread} /></span>
-        <button onClick={() => setOpen(true)} className="text-gray-300" aria-label="Open menu">
+        <button onClick={() => setOpen(true)} className="text-side-text" aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </button>
       </div>
@@ -187,8 +192,8 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
       {open && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           {panel}
-          <button className="flex-1 bg-black/40" onClick={() => setOpen(false)} aria-label="Close menu">
-            <X className="ml-auto mr-4 mt-4 h-5 w-5 text-white" />
+          <button className="flex-1 bg-[#0d0c0b]/60" onClick={() => setOpen(false)} aria-label="Close menu">
+            <X className="ml-auto mr-4 mt-4 h-5 w-5 text-side-bright" />
           </button>
         </div>
       )}
@@ -198,10 +203,10 @@ export function Sidebar({ studio, user, unread }: { studio: string; user: { name
 
 function BellLink({ unread, onClick }: { unread: number; onClick?: () => void }) {
   return (
-    <Link href="/notifications" onClick={onClick} className="relative text-gray-400 hover:text-white" aria-label={unread ? `${unread} new notification${unread === 1 ? "" : "s"}` : "Notifications"}>
+    <Link href="/notifications" onClick={onClick} className="relative text-side-dim hover:text-side-bright" aria-label={unread ? `${unread} new notification${unread === 1 ? "" : "s"}` : "Notifications"}>
       <Bell className="h-4 w-4" />
       {unread > 0 && (
-        <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
+        <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-ember px-1 text-[10px] font-semibold text-ink">{unread > 99 ? "99+" : unread}</span>
       )}
     </Link>
   );
