@@ -73,112 +73,125 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const rate = decided ? Math.round((converted / decided) * 100) : 0;
   const pipelineTotal = active + converted + lost;
 
+  const seesMoney = canSeeMoney(user.role);
+  const todayCard = (
+    <Card title="Today" actions={<Link href="/bookings?view=day" className="font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500 hover:text-black">calendar →</Link>}>
+      {today.length === 0 ? <p className="text-sm text-gray-500">No bookings today.</p> : (
+        <ul className="space-y-4">
+          {today.map((b) => (
+            <li key={b.id} className="flex gap-3.5 text-sm">
+              <div className="w-[62px] shrink-0 whitespace-nowrap pt-0.5 font-mono text-[10.5px] lowercase leading-[1.7] text-gray-500">
+                {b.timeTbd ? "hours tbd" : <>{fmtTime(b.startsAt)}<br />{fmtTime(b.endsAt)}</>}
+              </div>
+              <div className="min-w-0 flex-1 border-l-2 pl-3.5" style={{ borderColor: b.room.color }}>
+                <div className="flex items-start gap-2">
+                  <Link href={`/bookings/${b.id}`} className="font-bold hover:underline">{b.title}</Link>
+                  <span className="ml-auto"><Badge tone={bookingTone[b.status]}>{b.status.toLowerCase()}</Badge></span>
+                </div>
+                <div className="text-[13px] text-gray-600">{b.room.name}{b.engineer && ` · ${b.engineer.name}`}{b.contact && ` · ${fullName(b.contact)}`}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {comingUp.length > 0 && (
+        <div className="mt-5 border-t border-dashed border-gray-200 pt-4">
+          <div className="mb-2 flex items-center justify-between font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500">
+            events, next 3 weeks <Link href="/events" className="hover:text-black">all →</Link>
+          </div>
+          <ul className="space-y-1.5 text-sm">
+            {comingUp.slice(0, 6).map((e) => (
+              <li key={e.id} className="flex items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: eventColor(e.kind) }} />
+                <Link href={`/events/${e.id}`} className="link">{e.title}</Link>
+                <span className="font-mono text-[10.5px] text-gray-500">{eventWhen(e)}{e.closed && " · closed"}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl leading-tight">Welcome back, {user.name.split(" ")[0]}</h1>
-          <p className="text-sm text-gray-500">{format(now, "EEEE, MMMM d, yyyy")}</p>
-        </div>
-        <div className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
+      <div className="mb-[22px] flex flex-wrap items-center gap-3">
+        <span className="font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500">dashboard</span>
+        <span className="flex-1" />
+        <div className="flex gap-0.5 rounded-full border border-gray-200 bg-white p-[3px] text-[12.5px]">
           {(Object.keys(RANGES) as Range[]).map((r) => (
-            <Link key={r} href={`/dashboard?range=${r}`} className={`px-3 py-2 ${r === range ? "bg-brand-600 text-white" : "hover:bg-gray-50"}`}>{RANGES[r]}</Link>
+            <Link key={r} href={`/dashboard?range=${r}`} className={`rounded-full px-3 py-1 ${r === range ? "bg-black text-white" : "text-gray-600 hover:text-black"}`}>{RANGES[r]}</Link>
           ))}
         </div>
+        <Link href="/bookings/new" className="btn-primary">+ New booking</Link>
       </div>
 
-      <h2 className="section-title">Sales pipeline</h2>
-      <div className="card mb-6 p-6">
-        <div className="grid grid-cols-3 gap-4">
-          <Link href="/leads" className="block"><div className="font-display text-4xl">{active}</div><div className="text-sm text-gray-500">Active leads</div></Link>
-          <div><div className="font-display text-4xl">{converted}</div><div className="text-sm text-gray-500">Converted</div></div>
-          <div><div className="font-display text-4xl">{lost}</div><div className="text-sm text-gray-500">Closed / lost</div></div>
-        </div>
-        <div className="mt-5 flex h-2 overflow-hidden rounded-full bg-gray-200">
-          <div className="bg-sky-400" style={{ width: `${pipelineTotal ? (active / pipelineTotal) * 100 : 0}%` }} />
-          <div className="bg-emerald-500" style={{ width: `${pipelineTotal ? (converted / pipelineTotal) * 100 : 0}%` }} />
-        </div>
-        <div className="mt-2 flex justify-between text-xs text-gray-500"><span>{active} in pipeline</span><span>{rate}% conversion rate {RANGES[range].toLowerCase()}</span></div>
+      <div className="mb-7 flex flex-wrap items-end gap-x-6 gap-y-2">
+        <h1 className="text-[clamp(42px,5.4vw,66px)] leading-[0.95]">{format(now, "MMMM")} <span className="text-gray-300">{format(now, "yyyy")}</span></h1>
+        <p className="mb-1.5 text-sm text-gray-600">
+          {format(now, "EEEE 'the' do")}. Welcome back, {user.name.split(" ")[0]}.{" "}
+          {today.length === 0 ? "Nothing booked today." : `${today.length} session${today.length === 1 ? "" : "s"} today.`}
+        </p>
       </div>
 
-      {/* Money is for owners and admins; engineers and assistants see the schedule and to-dos. */}
-      {canSeeMoney(user.role) && (<>
-      <h2 className="section-title">Money</h2>
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
-        <div className="card p-5">
-          <div className="text-sm text-gray-500">Open invoices</div>
-          <div className="mt-1 font-display text-3xl">{openInv._count} <span className="text-base font-normal text-gray-500">· {money(openBalance)}</span></div>
-          <Link href="/invoices" className="mt-2 inline-block text-sm link">View all →</Link>
-        </div>
-        <div className="card p-5">
-          <div className="flex items-center gap-1.5 text-sm text-gray-500"><AlertTriangle className="h-4 w-4" />Past due</div>
-          <div className={`mt-1 font-display text-3xl ${pastDue._count ? "text-red-600" : ""}`}>{pastDue._count ? money(pastDueBalance) : "—"}</div>
-          <Link href="/invoices" className="mt-2 inline-block text-sm link">{pastDue._count ? `${pastDue._count} overdue →` : "All clear →"}</Link>
-        </div>
-        <div className="card p-5">
-          <div className="text-sm text-gray-500">Received {RANGES[range].toLowerCase()}</div>
-          <div className="mt-1 font-display text-3xl">{money((received._sum.amount ?? 0) - (received._sum.refundedAmount ?? 0))}</div>
-          <Link href="/invoices" className="mt-2 inline-block text-sm link">{received._sum.amount ? "View payments →" : "No payments yet →"}</Link>
-        </div>
-      </div>
-
-      <Card
-        className="mb-6"
-        title="Monthly revenue"
-        actions={
-          <div className="flex gap-1 text-sm">
-            <Link href={`/dashboard?range=${range}&year=${year - 1}`} className="btn-secondary btn-sm">‹</Link>
-            <span className="px-2 py-1 font-medium">{year}</span>
-            <Link href={`/dashboard?range=${range}&year=${year + 1}`} className="btn-secondary btn-sm">›</Link>
+      <section aria-label="At a glance" className="mb-3.5 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        {seesMoney && (<>
+          <div className="card px-5 py-[18px]">
+            <div className="text-[13px] text-gray-500">Received {RANGES[range].toLowerCase()}</div>
+            <div className="mt-1 font-display text-[38px] leading-[1.05] tracking-[-0.02em]">{money((received._sum.amount ?? 0) - (received._sum.refundedAmount ?? 0))}</div>
+            <Link href="/invoices" className="font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500 hover:text-black">{received._sum.amount ? "view payments →" : "no payments yet"}</Link>
           </div>
-        }
-      >
-        <RevenueChart data={months} />
-      </Card>
+          <div className="card px-5 py-[18px]">
+            <div className="text-[13px] text-gray-500">Waiting to be paid</div>
+            <div className="mt-1 font-display text-[38px] leading-[1.05] tracking-[-0.02em]">{money(openBalance)}</div>
+            <Link href="/invoices" className="font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500 hover:text-black">{openInv._count} open invoice{openInv._count === 1 ? "" : "s"} →</Link>
+          </div>
+          <div className="card px-5 py-[18px]">
+            <div className="flex items-center gap-1.5 text-[13px] text-gray-500"><AlertTriangle className="h-3.5 w-3.5" />Past due</div>
+            <div className={`mt-1 font-display text-[38px] leading-[1.05] tracking-[-0.02em] ${pastDue._count ? "text-ember-text" : ""}`}>{pastDue._count ? money(pastDueBalance) : "—"}</div>
+            <Link href="/invoices" className={`font-mono text-[10.5px] lowercase tracking-[0.08em] hover:text-black ${pastDue._count ? "text-ember-text" : "text-gray-500"}`}>{pastDue._count ? `${pastDue._count} overdue →` : "all clear"}</Link>
+          </div>
+        </>)}
+        <Link href="/leads" className={`card block px-5 py-[18px] ${seesMoney ? "" : "sm:col-span-2 xl:col-span-4"}`}>
+          <div className="text-[13px] text-gray-500">Active leads</div>
+          <div className="mt-1 font-display text-[38px] leading-[1.05] tracking-[-0.02em]">{String(active).padStart(2, "0")}</div>
+          <div className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-gray-200">
+            <div className="bg-gray-500" style={{ width: `${pipelineTotal ? (active / pipelineTotal) * 100 : 0}%` }} />
+            <div className="bg-ember" style={{ width: `${pipelineTotal ? (converted / pipelineTotal) * 100 : 0}%` }} />
+          </div>
+          <div className="mt-1.5 font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500">{converted} won · {lost} lost · {rate}% {RANGES[range].toLowerCase()}</div>
+        </Link>
+      </section>
 
-      <div className="mb-6"><MoneyOutlook outlook={outlook} compact /></div>
+      {seesMoney && (<>
+      <div className="mb-3.5 grid gap-3.5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+        <Card
+          title="Monthly revenue"
+          actions={
+            <div className="flex items-center gap-1 text-sm">
+              <Link href={`/dashboard?range=${range}&year=${year - 1}`} className="btn-secondary btn-sm" aria-label="Previous year">‹</Link>
+              <span className="px-2 font-mono text-[11px]">{year}</span>
+              <Link href={`/dashboard?range=${range}&year=${year + 1}`} className="btn-secondary btn-sm" aria-label="Next year">›</Link>
+            </div>
+          }
+        >
+          <RevenueChart data={months} />
+        </Card>
+        {todayCard}
+      </div>
+
+      <div className="mb-3.5"><MoneyOutlook outlook={outlook} compact /></div>
 
       {goals.rows.length > 0 && (
-        <Card className="mb-6" title={`${format(now, "MMMM")} goals`} actions={<Link href="/goals" className="text-sm link">Goals →</Link>}>
+        <Card className="mb-3.5" title={`${format(now, "MMMM")} goals`} actions={<Link href="/goals" className="text-sm link">Goals →</Link>}>
           <GoalBars rows={goals.rows} elapsed={goals.elapsed} />
         </Card>
       )}
 
       </>)}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Today's bookings" actions={<Link href="/bookings?view=day" className="text-sm link">Calendar →</Link>}>
-          {today.length === 0 ? <p className="text-sm text-gray-500">No bookings today.</p> : (
-            <ul className="divide-y divide-gray-100">
-              {today.map((b) => (
-                <li key={b.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span className="h-8 w-1 rounded" style={{ background: b.room.color }} />
-                  <div className="flex-1">
-                    <Link href={`/bookings/${b.id}`} className="font-medium link">{b.title}</Link>
-                    <div className="text-xs text-gray-500">{b.timeTbd ? "Hours not set" : `${fmtTime(b.startsAt)}–${fmtTime(b.endsAt)}`} · {b.room.name}{b.engineer && ` · ${b.engineer.name}`}{b.contact && ` · ${fullName(b.contact)}`}</div>
-                  </div>
-                  <Badge tone={bookingTone[b.status]}>{b.status.toLowerCase()}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-          {comingUp.length > 0 && (
-            <div className="mt-4 border-t border-gray-100 pt-3">
-              <div className="mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Events, next 3 weeks <Link href="/events" className="normal-case tracking-normal link">All →</Link>
-              </div>
-              <ul className="space-y-1 text-sm">
-                {comingUp.slice(0, 6).map((e) => (
-                  <li key={e.id} className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: eventColor(e.kind) }} />
-                    <Link href={`/events/${e.id}`} className="link">{e.title}</Link>
-                    <span className="text-xs text-gray-500">{eventWhen(e)}{e.closed && " · studio closed"}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Card>
+      <div className="grid gap-3.5 lg:grid-cols-2">
+        {!seesMoney && todayCard}
         <Card title="Message board">
           <form action={postMessage} className="mb-4 flex gap-2">
             <input aria-label="Share something with the team" name="body" required placeholder="Share something with the team" className="input" />

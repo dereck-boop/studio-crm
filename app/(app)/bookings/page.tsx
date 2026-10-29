@@ -187,7 +187,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     <Link
                       key={b.id}
                       href={`/bookings/${b.id}`}
-                      className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs text-white shadow-sm hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-70 ring-2 ring-white ring-inset [background-image:repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(255,255,255,.15)_6px,rgba(255,255,255,.15)_12px)]" : ""}`}
+                      className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs text-[#fff] shadow-sm hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-70 ring-2 ring-[#fff] ring-inset [background-image:repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(255,255,255,.15)_6px,rgba(255,255,255,.15)_12px)]" : ""}`}
                       style={{ top: y, height: h, background: color, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
                     >
                       <div className="truncate font-semibold">{b.title}</div>
@@ -260,7 +260,7 @@ function MonthGrid({ month, bookings, events, today, compact }: { month: Date; b
                     key={b.id}
                     href={`/bookings/${b.id}`}
                     title={`${b.title} · ${b.timeTbd ? "hours not set" : `${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")}`} · ${b.room.name}`}
-                    className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-white hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-60" : ""}`}
+                    className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-[#fff] hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-60" : ""}`}
                     style={{ background: b.room.color }}
                   >
                     {!compact && !b.timeTbd && <span className="opacity-90">{format(b.startsAt, "h:mma").toLowerCase()} </span>}

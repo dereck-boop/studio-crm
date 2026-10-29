@@ -11,10 +11,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-[30px] flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl leading-tight text-black">{title}</h1>
-        {subtitle && <div className="mt-1 text-sm text-gray-500">{subtitle}</div>}
+        <h1 className="text-[clamp(34px,4.2vw,50px)] leading-none text-black">{title}</h1>
+        {subtitle && <div className="mt-2.5 text-sm text-gray-500">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -25,12 +25,12 @@ export function Card({ title, actions, children, className = "" }: { title?: Rea
   return (
     <section className={`card ${className}`}>
       {(title || actions) && (
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5">
-          <h2 className="text-lg text-black">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-5 pt-[18px]">
+          <h2 className="text-[21px] leading-tight tracking-[-0.01em] text-black">{title}</h2>
           {actions}
         </div>
       )}
-      <div className="p-5">{children}</div>
+      <div className="px-5 pb-5 pt-3.5 first:pt-5">{children}</div>
     </section>
   );
 }
@@ -70,9 +70,9 @@ export function Field({ label, children, className = "" }: { label: string; chil
 
 export function Stat({ label, value, href, hint }: { label: string; value: ReactNode; href?: string; hint?: string }) {
   return (
-    <div className="card p-5">
-      <div className="text-sm text-gray-500">{label}</div>
-      <div className="mt-1 font-display text-3xl text-gray-900">{value}</div>
+    <div className="card px-5 py-[18px]">
+      <div className="text-[13px] text-gray-500">{label}</div>
+      <div className="mt-1 font-display text-[38px] leading-[1.05] tracking-[-0.02em] text-gray-900">{value}</div>
       {href ? (
         <Link href={href} className="mt-2 inline-block text-sm link">
           {hint ?? "View all"} →

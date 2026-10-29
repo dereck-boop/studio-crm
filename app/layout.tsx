@@ -7,6 +7,7 @@ import "@fontsource/arimo/400.css";
 import "@fontsource/arimo/500.css";
 import "@fontsource/arimo/600.css";
 import "@fontsource/arimo/700.css";
+import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
 import { ErrorFlash } from "@/components/ErrorFlash";
 

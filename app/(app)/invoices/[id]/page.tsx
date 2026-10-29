@@ -77,8 +77,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       )}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Preview">
-          <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
-            items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} payments={inv.payments} />
+          {/* The client-facing paper stays light in both themes. */}
+          <div className="qh-app rounded-lg p-5 sm:p-7" data-theme="light">
+            <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
+              items={fromRows(inv.items)} taxRate={Number(inv.taxRate)} discount={inv.discount} notes={inv.notes} terms={inv.terms} amountPaid={inv.amountPaid} payments={inv.payments} />
+          </div>
           <div className="mt-6 border-t border-dashed border-gray-200 pt-4 text-sm">
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Client opens · only you see this</p>
             {lastView && firstView ? (
