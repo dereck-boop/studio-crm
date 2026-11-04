@@ -33,6 +33,7 @@ export async function mergeContacts(studioId: string, keepId: string, dupId: str
     await tx.agreement.updateMany(move);
     await tx.credit.updateMany(move);
     await tx.expense.updateMany({ where: { payeeId: dupId }, data: { payeeId: keepId } });
+    await tx.sessionHire.updateMany({ where: { contactId: dupId }, data: { contactId: keepId } });
     await tx.project.updateMany({ where: { clientId: dupId }, data: { clientId: keepId } });
     await tx.project.updateMany({ where: { referrerId: dupId }, data: { referrerId: keepId } });
     await tx.artist.updateMany({ where: { referrerId: dupId }, data: { referrerId: keepId } });
@@ -54,6 +55,11 @@ export async function mergeContacts(studioId: string, keepId: string, dupId: str
         portalToken: keep.portalToken ?? dup.portalToken,
         source: keep.source ?? dup.source,
         w9ReceivedAt: keep.w9ReceivedAt ?? dup.w9ReceivedAt,
+        legalName: keep.legalName ?? dup.legalName,
+        address: keep.address ?? dup.address,
+        pro: keep.pro ?? dup.pro,
+        ipi: keep.ipi ?? dup.ipi,
+        publisher: keep.publisher ?? dup.publisher,
         notes: [keep.notes, dup.notes].filter(Boolean).join("\n\n") || null,
         tags: [...new Set([...keep.tags, ...dup.tags])],
       },

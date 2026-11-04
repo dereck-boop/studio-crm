@@ -231,6 +231,13 @@ export const EMAIL_TEMPLATES = {
     subject: "Thanks for reaching out to {{studio_name}}",
     body: "Hi {{client_name}},\n\nThanks for getting in touch. We got your message and will get back to you shortly.\n\nThank you,\n{{sign_off}}",
   },
+  session_release: {
+    label: "Session player release to sign",
+    when: "You send a session player their release (work for hire) from a project.",
+    vars: ["client_name", "project", "artist", "fee", "link"],
+    subject: "Your session release for \"{{project}}\" from {{studio_name}}",
+    body: "Hi {{client_name}},\n\nThanks for playing on \"{{project}}\" ({{artist}}). Here's the short session release confirming your {{fee}} flat fee and your credit. Please read it and sign here:\n{{link}}\n\nThank you,\n{{sign_off}}",
+  },
 } as const;
 
 export type TemplateKey = keyof typeof EMAIL_TEMPLATES;

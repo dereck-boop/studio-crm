@@ -1,25 +1,10 @@
 import { db } from "./db";
 import { sendTemplate } from "./email";
 import { appUrl } from "./stripe";
+import { creditLines, splitTotal } from "./forms";
 
-export const CREDIT_ROLES = [
-  "Producer", "Recording engineer", "Mixing engineer", "Mastering engineer", "Assistant engineer", "Editing",
-  "Vocals", "Background vocals", "Guitar", "Bass", "Drums", "Keys", "Piano", "Synth", "Strings", "Horns", "Percussion", "Programming", "Arranger",
-];
-export const SPLIT_ROLES = ["Writer", "Composer", "Lyricist", "Producer", "Publisher"];
-export const PROS = ["BMI", "ASCAP", "SESAC", "GMR", "SOCAN", "PRS", "None yet"];
-
-/** The studio's usual credits, offered as one-click buttons on a song. */
-export const STUDIO_CREDITS = ["Recording engineer", "Mixing engineer", "Mastering engineer", "Producer"];
-
-export const splitTotal = (splits: { percent: unknown }[]) => Math.round(splits.reduce((s, x) => s + Number(x.percent), 0) * 100) / 100;
-
-/** Liner-notes style credits for one song, roles grouped: "Mixing engineer: A, B". */
-export function creditLines(credits: { name: string; role: string }[]) {
-  const byRole = new Map<string, string[]>();
-  for (const c of credits) byRole.set(c.role, [...(byRole.get(c.role) ?? []), c.name]);
-  return [...byRole.entries()].map(([role, names]) => `${role}: ${names.join(", ")}`);
-}
+// The pure helpers live in lib/forms.ts (no database), so tests and client code can use them too.
+export { CREDIT_ROLES, SPLIT_ROLES, PROS, STUDIO_CREDITS, splitTotal, creditLines } from "./forms";
 
 /**
  * The studio's credit line for a project from what it did, e.g. "Recorded and Mixed by Dereck Blackburn at

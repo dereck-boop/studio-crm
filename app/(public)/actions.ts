@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { fullName } from "@/lib/format";
+import { fullName, money } from "@/lib/format";
+import { sessionReleaseText } from "@/lib/forms";
+import { matchContact } from "@/lib/formsSend";
 import { headers } from "next/headers";
 import { req, str } from "@/lib/form";
 import { dueNow } from "@/lib/invoices";
@@ -113,9 +115,14 @@ async function signSplit(fd: FormData) {
   if (!me || me.signedAt) return;
   if (fd.get("agree") === null) throw new Error("Please tick the box to agree.");
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
-  await db.trackSplit.update({ where: { id: me.id }, data: { signedAt: new Date(), signedName: req(fd, "name", "Your name"), signedIp: ip, pro: str(fd, "pro") ?? me.pro, ipi: str(fd, "ipi") ?? me.ipi } });
+  const pro = str(fd, "pro") ?? me.pro;
+  const ipi = str(fd, "ipi") ?? me.ipi;
+  await db.trackSplit.update({ where: { id: me.id }, data: { signedAt: new Date(), signedName: req(fd, "name", "Your name"), signedIp: ip, pro, ipi } });
   const t = me.track;
   const studioId = t.project.studioId;
+  // A PRO or IPI the writer adds is saved on their contact too, if it's blank there, for their next song.
+  const c = await matchContact(studioId, me.name, me.email);
+  if (c && ((!c.pro && pro) || (!c.ipi && ipi))) await db.contact.update({ where: { id: c.id }, data: { pro: c.pro ?? pro, ipi: c.ipi ?? ipi } });
   const all = await db.trackSplit.findMany({ where: { trackId: t.id } });
   await logActivity({ studioId, entityType: "project", entityId: t.projectId, action: "signed", summary: `${me.name} signed the split sheet for “${t.title}”` });
   if (all.every((s) => s.signedAt)) {
@@ -126,6 +133,26 @@ async function signSplit(fd: FormData) {
     }
   }
   revalidatePath(`/split/${token}`);
+}
+
+/** A session player signs their release. The exact text they read is saved with the signature. */
+async function signRelease(fd: FormData) {
+  const token = req(fd, "token");
+  const h = await db.sessionHire.findUnique({ where: { token }, include: { contact: true, studio: true, project: { include: { artist: true, client: true } } } });
+  if (!h || h.signedAt) return;
+  if (fd.get("agree") === null) throw new Error("Please tick the box to agree to the release.");
+  const legalName = str(fd, "legalName");
+  const address = str(fd, "address");
+  if (h.contact && ((!h.contact.legalName && legalName) || (!h.contact.address && address))) {
+    await db.contact.update({ where: { id: h.contact.id }, data: { legalName: h.contact.legalName ?? legalName, address: h.contact.address ?? address } });
+  }
+  const text = sessionReleaseText(h.studio.sessionReleaseText, { ...h, legalName: legalName ?? h.contact?.legalName }, h.project, h.studio.name, (c) => money(c, h.studio.currency));
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  await db.sessionHire.update({ where: { id: h.id }, data: { signedAt: new Date(), signedName: req(fd, "name", "Your name"), signedIp: ip, signedText: text } });
+  await logActivity({ studioId: h.studioId, entityType: "project", entityId: h.projectId, action: "signed", summary: `${h.name} signed their session release` });
+  const admins = await db.user.findMany({ where: { studioId: h.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
+  await db.notification.createMany({ data: admins.map((u) => ({ studioId: h.studioId, userId: u.id, title: `Session release signed: ${h.name}`, href: `/projects/${h.projectId}` })) });
+  revalidatePath(`/release/${token}`);
 }
 
 /** The client answers (or updates) the pre-session questionnaire. */
@@ -149,5 +176,6 @@ const respondToQuoteAction = safe(respondToQuote);
 const payInvoiceAction = safe(payInvoice);
 const signAgreementAction = safe(signAgreement);
 const signSplitAction = safe(signSplit);
+const signReleaseAction = safe(signRelease);
 const submitIntakeAction = safe(submitIntake);
-export { respondToQuoteAction as respondToQuote, payInvoiceAction as payInvoice, signAgreementAction as signAgreement, signSplitAction as signSplit, submitIntakeAction as submitIntake };
+export { respondToQuoteAction as respondToQuote, payInvoiceAction as payInvoice, signAgreementAction as signAgreement, signSplitAction as signSplit, signReleaseAction as signRelease, submitIntakeAction as submitIntake };

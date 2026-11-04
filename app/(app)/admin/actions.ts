@@ -113,6 +113,7 @@ async function saveStudio(fd: FormData) {
       reviewUrl: str(fd, "reviewUrl"),
       fileRetentionMonths: days("fileRetentionMonths", 240, 12),
       backupWeekly: fd.get("backupWeekly") !== null,
+      sessionReleaseText: str(fd, "sessionReleaseText"),
       ...(await logoField(fd)),
     },
   });

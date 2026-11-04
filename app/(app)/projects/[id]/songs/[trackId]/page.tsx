@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fullName } from "@/lib/format";
 import { CREDIT_ROLES, creditLines, PROS, SPLIT_ROLES, splitTotal, STUDIO_CREDITS } from "@/lib/credits";
+import { fmtDuration } from "@/lib/forms";
 import { appUrl } from "@/lib/stripe";
 import { CopyLink } from "@/components/CopyLink";
 import { Badge, Card, EmailFlash, Field, PageHeader } from "@/components/ui";
@@ -36,7 +37,7 @@ export default async function SongPage({ params, searchParams }: { params: Promi
       <PageHeader
         title={t.title}
         subtitle={<><Link href={`/projects/${id}`} className="link">{t.project.name}</Link>{t.project.artist && ` · ${t.project.artist.name}`} · {t.stage}</>}
-        actions={<Link href={`/projects/${id}`} className="btn-secondary">Back to project</Link>}
+        actions={<><Link href={`/projects/${id}/label-copy`} className="btn-secondary">Label copy</Link><Link href={`/projects/${id}`} className="btn-secondary">Back to project</Link></>}
       />
       <EmailFlash emailed={flash.emailed} error={flash.email_error} />
       <div className="grid gap-6 lg:grid-cols-3">
@@ -45,7 +46,7 @@ export default async function SongPage({ params, searchParams }: { params: Promi
             title={`Split sheet · ${total}%`}
             actions={t.splits.length > 0 && <span className="text-xs text-gray-500">{signed} of {t.splits.length} signed</span>}
           >
-            <p className="mb-3 text-sm text-gray-600">Who wrote the song and what share each person gets. Settle it before release so royalties don&apos;t get stuck. Each writer signs their own link; changing a share clears the signatures so everyone signs the new numbers.</p>
+            <p className="mb-3 text-sm text-gray-600">Who wrote the song and what share each person gets. Settle it before release so royalties don&apos;t get stuck. A writer&apos;s PRO, IPI and publisher fill in from their contact when you leave them blank. Each writer signs their own link; changing a share clears the signatures so everyone signs the new numbers.</p>
             {t.splits.length > 0 && (
               <div className="mb-4 overflow-x-auto">
                 <table className="data-table">
@@ -77,8 +78,8 @@ export default async function SongPage({ params, searchParams }: { params: Promi
                 <Field label="Email"><input name="email" type="email" list="split-emails" className="input" /></Field>
                 <Field label="Share %"><input name="percent" required inputMode="decimal" defaultValue={t.splits.length ? String(Math.max(0, 100 - total)) : "100"} className="input" /></Field>
                 <Field label="Role"><select name="role" className="input">{SPLIT_ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
-                <Field label="PRO"><input name="pro" list="pros" placeholder="BMI, ASCAP…" className="input" /></Field>
-                <Field label="IPI number"><input name="ipi" className="input" /></Field>
+                <Field label="PRO"><input name="pro" list="pros" placeholder="From their contact" className="input" /></Field>
+                <Field label="IPI number"><input name="ipi" placeholder="From their contact" className="input" /></Field>
                 <Field label="Publisher (optional)" className="sm:col-span-2"><input name="publisher" className="input" /></Field>
                 <div className="flex items-end"><button className="btn-primary w-full">Add</button></div>
                 <datalist id="split-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
@@ -132,9 +133,12 @@ export default async function SongPage({ params, searchParams }: { params: Promi
           <form action={updateTrack} className="space-y-3">
             <input type="hidden" name="id" value={t.id} />
             <Field label="Title"><input name="title" required defaultValue={t.title} className="input" /></Field>
+            <Field label="Featuring (optional)"><input name="featuring" defaultValue={t.featuring ?? ""} placeholder="Other artists credited on the song" className="input" /></Field>
             <Field label="ISRC code"><input name="isrc" defaultValue={t.isrc ?? ""} placeholder="e.g. USABC2600001" className="input font-mono" /></Field>
             <p className="-mt-1 text-xs text-gray-500">Your distributor gives one to each song when it&apos;s released. Keep it here so it&apos;s on hand.</p>
             <div className="grid grid-cols-2 gap-3">
+              <Field label="Length"><input name="duration" defaultValue={fmtDuration(t.duration)} placeholder="3:45" className="input" /></Field>
+              <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="explicit" defaultChecked={t.explicit} /> Explicit lyrics</label>
               <Field label="Tempo (BPM)"><input name="bpm" inputMode="numeric" defaultValue={t.bpm ?? ""} className="input" /></Field>
               <Field label="Key"><input name="key" defaultValue={t.key ?? ""} placeholder="F# minor" className="input" /></Field>
             </div>
