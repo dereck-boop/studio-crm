@@ -56,6 +56,8 @@ model Studio {
   fileRetentionMonths  Int       @default(12) // how long session files are kept after archiving
   // Backups and Google Calendar
   backupWeekly         Boolean   @default(true) // email a backup of the data every Monday
+  // Forms: the session player release text (empty = the built-in one in lib/forms.ts)
+  sessionReleaseText   String?
   lastBackupAt         DateTime?
   googleRefreshToken   String?
   googleCalendarId     String?
@@ -111,6 +113,7 @@ model Studio {
   reports        SavedReport[]
   emailTemplates EmailTemplate[]
   notifications  Notification[]
+  sessionHires   SessionHire[]
   expenses       Expense[]
   deadlines      Deadline[]
   agreements     Agreement[]
@@ -221,6 +224,12 @@ model Contact {
   tags                 String[]
   source               String? // how they found the studio: Instagram, referral, website…
   w9ReceivedAt         DateTime? // for people the studio pays (session players, engineers)
+  // Payee details: typed once, filled into split sheets, releases, label copy and tax forms
+  legalName            String? // name on contracts and tax forms, if different
+  address              String?
+  pro                  String? // BMI, ASCAP, SESAC…
+  ipi                  String? // writer's IPI / CAE number
+  publisher            String?
   networkRole          String? // in the network directory: session player, mastering engineer, designer, curator…
   rate                 String? // what they charge, as free text ("$150/song")
   referralCode         String?      @unique // personal referral link /r/<code>
@@ -238,6 +247,7 @@ model Contact {
   updatedAt            DateTime     @updatedAt
 
   expenses      Expense[]
+  sessionHires  SessionHire[]
   agreements    Agreement[]
   credits       Credit[]
   referrals     Contact[]           @relation("Referrals")
@@ -616,6 +626,12 @@ model Project {
   dueDate         DateTime?
   budget          Int? // cents
   description     String?
+  // Release info for label copy and distributors
+  label           String? // record label, or empty for self-released
+  upc             String?
+  releaseDate     DateTime?
+  pLine           String? // ℗ line: who owns the recordings, e.g. "2026 Artist Name"
+  cLine           String? // © line: who owns the artwork and packaging
   reviewUrl       String? // review.quiet.house link shown on the band page
   // Who sent this one project when it isn't the artist's usual producer (empty = the artist's "Sent by")
   referrerId      String?
@@ -655,6 +671,7 @@ model Project {
   testimonials Testimonial[]
   releases     Release[]
   income       IncomeEntry[]
+  sessionHires SessionHire[]
 
   @@index([studioId, status])
 }
@@ -686,6 +703,9 @@ model Track {
   bpm       Int?
   key       String?
   isrc      String?
+  duration  Int? // seconds
+  explicit  Boolean  @default(false)
+  featuring String? // featured artists, as they should appear on the release
   notes     String?
   reviewUrl String? // review.quiet.house link for this song
   lyrics    String?
@@ -1289,7 +1309,8 @@ model Expense {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  receipt ExpenseReceipt?
+  receipt     ExpenseReceipt?
+  sessionHire SessionHire?
 
   @@index([studioId, date])
 }
@@ -1772,4 +1793,34 @@ model RateLimitHit {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// A session musician or vocalist hired on a project: their signed release (work for hire) and the
+// flat fee paid to them. Marking it paid records an Expense (Session players), so it counts in
+// project profit, Tax Time and 1099s.
+model SessionHire {
+  id         String    @id @default(cuid())
+  studioId   String
+  studio     Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  projectId  String
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contactId  String?
+  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  name       String // as of hiring, so the release still reads right if the contact is deleted
+  role       String // what they played or sang
+  fee        Int       @default(0) // cents
+  workDate   DateTime?
+  token      String    @unique @default(cuid())
+  sentAt     DateTime?
+  signedAt   DateTime?
+  signedName String?
+  signedIp   String?
+  signedText String? // the exact release they signed
+  expenseId  String?   @unique // the payment, once marked paid
+  expense    Expense?  @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  invoiceId  String? // the client invoice this fee was passed on to
+  createdAt  DateTime  @default(now())
+
+  @@index([projectId])
+  @@index([contactId])
 }

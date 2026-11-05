@@ -60,6 +60,7 @@ export const BACKUP_TABLES: [model: string, where: (studioId: string) => Scope][
   ["notification", () => "studio"],
   ["expense", () => "studio"],
   ["expenseReceipt", (s) => ({ expense: { studioId: s } })],
+  ["sessionHire", () => "studio"],
   ["deadline", () => "studio"],
   ["agreement", () => "studio"],
   ["credit", () => "studio"],
