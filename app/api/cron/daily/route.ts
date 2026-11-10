@@ -13,6 +13,7 @@ import { growthJobs } from "@/lib/growthJobs";
 import { pruneRateLimits } from "@/lib/rateLimit";
 import { timingSafeEqual } from "crypto";
 import { reportError } from "@/lib/alerts";
+import { retryOnConnectionError } from "@/lib/dbRetry";
 
 /** Compares the cron password without leaking how much of it matched through timing. */
 function authorized(header: string | null, secret: string) {
@@ -38,6 +39,14 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !authorized(req.headers.get("authorization"), secret)) return new Response("Unauthorized", { status: 401 });
   const catchup = new URL(req.url).searchParams.has("catchup");
+  // Wake the database first: on Neon's free plan it sleeps when idle and can miss the first connection.
+  try {
+    await retryOnConnectionError(() => db.$queryRaw`SELECT 1`);
+  } catch (e) {
+    console.error("Daily job: database unreachable", e);
+    await reportError("Daily job: database unreachable", e);
+    return Response.json({ error: "Database unreachable, nothing was sent. The next run tries again." }, { status: 503 });
+  }
   // Each part runs on its own, so one failing doesn't stop the rest of the morning's emails.
   const part = async <T,>(name: string, fn: () => Promise<T>): Promise<T | { [k: string]: string }> => {
     try {
@@ -55,6 +64,20 @@ export async function GET(req: Request) {
   const tomorrow = addDays(today, 1);
   const dayAfter = addDays(today, 2);
 
+  const reminders = await part("reminders", () => sessionReminders(tomorrow, dayAfter));
+  const todos = await part("todos", () => todoDigests(tomorrow));
+  const billing = await part("billing", billingReminders);
+  const sessions = await part("sessions", () => sessionFollowUps(today, catchup));
+  // Studio digests and growth jobs run once a day, in the morning run.
+  const admin = catchup ? {} : await part("admin", () => adminJobs(today));
+  const growth = catchup ? {} : await part("growth", () => growthJobs(today));
+  if (!catchup) await part("rateLimits", () => pruneRateLimits());
+
+  return Response.json({ ...reminders, ...todos, ...billing, ...sessions, ...admin, ...growth });
+}
+
+/** Reminder emails for tomorrow's confirmed sessions. */
+async function sessionReminders(tomorrow: Date, dayAfter: Date) {
   const bookings = await db.booking.findMany({
     where: { status: "CONFIRMED", reminderSentAt: null, startsAt: { gte: tomorrow, lt: dayAfter } },
     select: { id: true },
@@ -67,7 +90,11 @@ export async function GET(req: Request) {
     if (settled(r)) await db.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } });
     if (r.sent) reminders++;
   }
+  return { bookingReminders: reminders, bookingsChecked: bookings.length };
+}
 
+/** To-do reminder digests, one email per team member. */
+async function todoDigests(tomorrow: Date) {
   // To-do reminders: one email per person listing everything whose reminder time has arrived.
   const tasks = await db.task.findMany({
     where: { status: { not: "DONE" }, reminderSentAt: null, remindAt: { lt: tomorrow }, OR: [{ assigneeId: { not: null } }, { createdById: { not: null } }] },
@@ -95,15 +122,7 @@ export async function GET(req: Request) {
       digests++;
     }
   }
-
-  const billing = await part("billing", billingReminders);
-  const sessions = await part("sessions", () => sessionFollowUps(today, catchup));
-  // Studio digests and growth jobs run once a day, in the morning run.
-  const admin = catchup ? {} : await part("admin", () => adminJobs(today));
-  const growth = catchup ? {} : await part("growth", () => growthJobs(today));
-  if (!catchup) await part("rateLimits", () => pruneRateLimits());
-
-  return Response.json({ bookingReminders: reminders, bookingsChecked: bookings.length, todoDigests: digests, ...billing, ...sessions, ...admin, ...growth });
+  return { todoDigests: digests };
 }
 
 /** Payment reminders (before due, on the due date, then every few days overdue) and quote follow-ups. */
