@@ -7,19 +7,19 @@ import { dropboxConfigured, dropboxRoot } from "@/lib/dropbox";
 import { JOB_FOLDERS, orderStage, orderUrl } from "@/lib/mastering";
 import { MASTERING_FORMATS, RELEASE_TYPES, parseTracks, readRates } from "@/lib/masteringRates";
 import { appUrl } from "@/lib/stripe";
-import { Badge, Card, Empty, Field, PageHeader, type Tone } from "@/components/ui";
+import { Badge, Card, EmailFlash, Empty, Field, PageHeader, type Tone } from "@/components/ui";
 import { ClientSelect } from "@/components/ClientSelect";
 import { CopyLink } from "@/components/CopyLink";
-import { createMasteringOrder, deleteMasteringOrder, retryOrderSetup, saveMasteringRates, setOrderTrusted } from "./actions";
+import { createMasteringOrder, deleteMasteringOrder, deliverOrder, retryOrderSetup, saveMasteringRates, sendReview, setOrderTrusted } from "./actions";
 
 export const metadata = { title: "Mastering" };
 
-const TONE: Record<string, Tone> = { "Ready to master": "green", "Files in, awaiting payment": "amber", "Paid, awaiting files": "amber" };
+const TONE: Record<string, Tone> = { "Ready to master": "green", "Approved: deliver": "green", "In review": "amber", "Files in, awaiting payment": "amber", "Paid, awaiting files": "amber" };
 const dollars = (cents: number) => (cents / 100).toString();
 
-export default async function MasteringPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function MasteringPage({ searchParams }: { searchParams: Promise<{ saved?: string; emailed?: string; email_error?: string }> }) {
   const user = await requireRolePage("ADMIN");
-  const { saved } = await searchParams;
+  const { saved, emailed, email_error } = await searchParams;
   const studioId = user.studioId;
   const [orders, contacts, studio] = await Promise.all([
     db.masteringOrder.findMany({ where: { studioId }, include: { contact: true }, orderBy: { createdAt: "desc" }, take: 100 }),
@@ -39,6 +39,7 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Mastering" subtitle="Every mastering job from request to files received. Clients ask for a quote on the request page, then pay and send their mixes from one link." />
+      <EmailFlash emailed={emailed} error={email_error} />
       {saved === "rates" && <p className="mb-4 rounded-md bg-emerald-50 px-4 py-2 text-sm text-emerald-800">Rates saved. New quotes use them from now on.</p>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -58,8 +59,8 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
                     const quote = quotes.find((q) => q.id === o.quoteId);
                     const project = projects.find((p) => p.id === o.projectId);
                     const paid = Boolean(inv && inv.total > 0 && balance(inv) === 0);
-                    const finished = project && ["DELIVERED", "CLOSED"].includes(project.status);
-                    const stage = finished ? "Delivered" : o.submittedAt && o.trusted && !paid ? "Ready to master" : orderStage(o, paid);
+                    const finished = Boolean(o.deliveredAt) || (project && ["DELIVERED", "CLOSED"].includes(project.status));
+                    const stage = finished ? "Delivered" : o.approvedAt ? "Approved: deliver" : o.reviewUrl ? "In review" : o.submittedAt && o.trusted && !paid ? "Ready to master" : orderStage(o, paid);
                     const tracks = parseTracks(o.tracks);
                     return (
                       <tr key={o.id}>
@@ -69,7 +70,32 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
                           <div className="text-xs text-gray-400">{ago(o.createdAt)}</div>
                         </td>
                         <td>{o.contact ? <Link href={`/contacts/${o.contact.id}`} className="link">{fullName(o.contact)}</Link> : "—"}{o.trusted && <div className="text-xs text-gray-500">trusted</div>}</td>
-                        <td><Badge tone={finished ? "gray" : TONE[stage] ?? "gray"}>{stage}</Badge></td>
+                        <td>
+                          <Badge tone={finished ? "gray" : TONE[stage] ?? "gray"}>{stage}</Badge>
+                          {o.approvedAt && !finished && <div className="mt-1 text-xs text-gray-500">{o.approvedBy ?? "Client"} approved {ago(o.approvedAt)}{!paid && inv ? " · invoice still unpaid" : ""}</div>}
+                          {o.deliveredAt && <div className="mt-1 text-xs text-gray-500">sent {ago(o.deliveredAt)}{o.deliveryUrl && <> · <a href={o.deliveryUrl} target="_blank" rel="noopener noreferrer" className="link">files</a></>}</div>}
+                          {o.invoiceId && !finished && (
+                            <details className="mt-2 text-xs" open={Boolean(o.approvedAt)}>
+                              <summary className="cursor-pointer text-gray-600 hover:text-black">{o.approvedAt ? "Deliver" : o.reviewUrl ? "Review link and delivery" : "Send for review"}</summary>
+                              <form action={sendReview} className="mt-2 w-64 space-y-1.5">
+                                <input type="hidden" name="id" value={o.id} />
+                                <input name="reviewUrl" defaultValue={o.reviewUrl ?? ""} placeholder="https://review.quiet.house/s/…" aria-label="Review link" className="input" />
+                                <input name="note" placeholder="A line to add to the email (optional)" aria-label="Note for the review email" className="input" />
+                                <label className="flex items-center gap-1.5 text-gray-600"><input type="checkbox" name="email" defaultChecked={!o.reviewSentAt} /> Email the review link to the client</label>
+                                <button className="btn-secondary btn-sm">{o.reviewUrl ? "Update review link" : "Send for review"}</button>
+                                {o.reviewSentAt && <span className="ml-2 text-gray-500">emailed {ago(o.reviewSentAt)}</span>}
+                              </form>
+                              <form action={deliverOrder} className="mt-3 w-64 space-y-1.5 border-t border-gray-100 pt-3">
+                                <input type="hidden" name="id" value={o.id} />
+                                <input name="deliveryUrl" placeholder={dropbox && o.dropboxPath ? `Blank = Dropbox “${JOB_FOLDERS[2]}” link` : "Link to the finished masters"} aria-label="Delivery link" className="input" />
+                                <input name="note" placeholder="A line to add to the email (optional)" aria-label="Note for the delivery email" className="input" />
+                                <button className="btn-primary btn-sm">Deliver final masters</button>
+                                {!o.approvedAt && <p className="text-gray-500">Not approved on the review site yet.</p>}
+                                {!paid && inv && <p className="text-amber-700">The invoice isn&apos;t paid yet.</p>}
+                              </form>
+                            </details>
+                          )}
+                        </td>
                         <td className="text-sm">
                           {inv ? <Link href={`/invoices/${inv.id}`} className="link">{inv.number}</Link> : quote ? <Link href={`/quotes/${quote.id}`} className="link">{quote.number} ({quote.status.toLowerCase()})</Link> : "—"}
                           {inv && <div className="text-xs text-gray-500">{paid ? "paid" : `${money(balance(inv), studio.currency)} due`}</div>}
@@ -81,7 +107,7 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
                         </td>
                         <td className="space-y-1 text-right text-xs">
                           {o.invoiceId && <div><a href={orderUrl(o.token)} target="_blank" rel="noopener noreferrer" className="link">Client page</a></div>}
-                          {o.invoiceId && dropbox && !o.dropboxRequestUrl && <form action={retryOrderSetup}><input type="hidden" name="id" value={o.id} /><button className="link">Set up folder</button></form>}
+                          {o.invoiceId && !finished && dropbox && !o.dropboxRequestUrl && <form action={retryOrderSetup}><input type="hidden" name="id" value={o.id} /><button className="link">Set up folder</button></form>}
                           <form action={setOrderTrusted}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="trusted" value={o.trusted ? "0" : "1"} /><button className="link">{o.trusted ? "Wait for payment" : "Mark trusted"}</button></form>
                           <form action={deleteMasteringOrder}><input type="hidden" name="id" value={o.id} /><button className="text-red-600 underline decoration-red-300 underline-offset-2">Remove</button></form>
                         </td>
@@ -105,6 +131,7 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
               <Field label="Rush, 24 hours (% added, 0 = free)"><input name="rushPercent" type="number" min={0} max={300} defaultValue={rates.rushPercent} className="input" /></Field>
               <Field label="Turnaround (shown to clients)" className="sm:col-span-3"><input name="turnaround" defaultValue={rates.turnaround} className="input" /></Field>
               <Field label="Standing notes on every mastering quote (revisions, replaced mixes)" className="sm:col-span-3"><textarea name="quoteNotes" rows={3} defaultValue={rates.quoteNotes} className="input" /></Field>
+              <Field label="Your credit, in the delivery email (blank = left out)" className="sm:col-span-3"><input name="creditLine" defaultValue={rates.creditLine} className="input" /></Field>
               <div className="sm:col-span-3"><button className="btn-primary">Save rates</button></div>
             </form>
           </Card>

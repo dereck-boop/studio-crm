@@ -1865,6 +1865,13 @@ model MasteringOrder {
   submittedAt       DateTime? // "I've sent everything"
   fileCount         Int?
   readyNotifiedAt   DateTime? // studio was told the job is paid and the files are in
+  // Review, sign-off and delivery
+  reviewUrl         String? // the review.quiet.house project link sent to the client
+  reviewSentAt      DateTime?
+  approvedAt        DateTime? // the client pressed "Approve all" on the review site
+  approvedBy        String?
+  deliveryUrl       String? // link to the finished masters
+  deliveredAt       DateTime?
   // Dropbox folder and upload link made for the job
   dropboxPath       String?
   dropboxRequestId  String?

@@ -8,8 +8,11 @@ import { logActivity } from "@/lib/activity";
 import { resolveClient } from "@/lib/contacts";
 import { date, int, req, str } from "@/lib/form";
 import { toCents } from "@/lib/format";
-import { draftQuoteForOrder, invoiceOrder, newOrderToken, setUpOrder } from "@/lib/mastering";
-import { DEFAULT_RATES, MASTERING_FORMATS, RELEASE_TYPES, type MasteringRates } from "@/lib/masteringRates";
+import { countFilesDeep, dropboxConfigured, sharedLink } from "@/lib/dropbox";
+import { sendTemplate } from "@/lib/email";
+import { emailFlash } from "@/lib/flash";
+import { draftQuoteForOrder, invoiceOrder, JOB_FOLDERS, newOrderToken, setUpOrder } from "@/lib/mastering";
+import { DEFAULT_RATES, MASTERING_FORMATS, RELEASE_TYPES, deliveryNotes, readRates, type MasteringRates } from "@/lib/masteringRates";
 
 /** Saves the prices and wording behind drafted mastering quotes. */
 async function saveMasteringRates(fd: FormData) {
@@ -26,6 +29,7 @@ async function saveMasteringRates(fd: FormData) {
     rushPercent: Math.min(300, Math.max(0, int(fd, "rushPercent") ?? 0)),
     turnaround: str(fd, "turnaround") ?? DEFAULT_RATES.turnaround,
     quoteNotes: str(fd, "quoteNotes") ?? "",
+    creditLine: str(fd, "creditLine") ?? "",
   };
   if (rates.perSong <= 0) throw new Error("Set a price per song");
   await db.studio.update({ where: { id: user.studioId }, data: { masteringRates: rates } });
@@ -103,10 +107,76 @@ async function deleteMasteringOrder(fd: FormData) {
   revalidatePath("/mastering");
 }
 
+const httpLink = (v: string | null) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v);
+
+/** Saves the review-site link on the order (and its project) and emails it to the client. */
+async function sendReview(fd: FormData) {
+  const user = await requireRole("ADMIN");
+  const o = await ownOrder(user.studioId, fd);
+  const reviewUrl = httpLink(str(fd, "reviewUrl"));
+  if (!reviewUrl) throw new Error("Paste the review link first");
+  const contact = o.contactId ? await db.contact.findUnique({ where: { id: o.contactId } }) : null;
+  // A fresh round of masters needs a fresh sign-off.
+  await db.masteringOrder.update({ where: { id: o.id }, data: { reviewUrl, approvedAt: null, approvedBy: null } });
+  if (o.projectId) await db.project.updateMany({ where: { id: o.projectId, studioId: user.studioId }, data: { reviewUrl, status: "REVIEW" } });
+  if (fd.get("email") === null) {
+    revalidatePath("/mastering");
+    return;
+  }
+  const result = await sendTemplate({
+    studioId: user.studioId,
+    key: "mastering_review_ready",
+    to: contact?.email,
+    userId: user.id,
+    entity: o.projectId ? { type: "project", id: o.projectId } : undefined,
+    vars: { client_name: contact?.firstName, project: `${o.artist} – ${o.title}`, link: reviewUrl, note: str(fd, "note") },
+  });
+  if (result.sent) await db.masteringOrder.update({ where: { id: o.id }, data: { reviewSentAt: new Date() } });
+  revalidatePath("/mastering");
+  redirect(`/mastering${emailFlash(result, contact?.email)}`);
+}
+
+/**
+ * Sends the client their finished masters and closes the job: the link is the one pasted here, or a
+ * Dropbox link to the job's "03 Masters" folder. The project becomes Delivered, so the wrap-up
+ * email (release date, review) follows the next morning.
+ */
+async function deliverOrder(fd: FormData) {
+  const user = await requireRole("ADMIN");
+  const o = await ownOrder(user.studioId, fd);
+  const studio = await db.studio.findUniqueOrThrow({ where: { id: user.studioId } });
+  const contact = o.contactId ? await db.contact.findUnique({ where: { id: o.contactId } }) : null;
+  if (!contact?.email) throw new Error("The client has no email address. Add one to the contact first.");
+  let link = httpLink(str(fd, "deliveryUrl"));
+  if (!link) {
+    if (!dropboxConfigured() || !o.dropboxPath) throw new Error("Paste a link to the finished masters.");
+    const folder = `${o.dropboxPath}/${JOB_FOLDERS[2]}`;
+    if ((await countFilesDeep(folder)) === 0) throw new Error(`There are no files in ${folder} yet. Render the masters there, or paste a link instead.`);
+    link = await sharedLink(folder);
+  }
+  const rates = readRates(studio.masteringRates);
+  const result = await sendTemplate({
+    studioId: user.studioId,
+    key: "mastering_delivery",
+    to: contact.email,
+    userId: user.id,
+    entity: o.projectId ? { type: "project", id: o.projectId } : undefined,
+    vars: { client_name: contact.firstName, project: `${o.artist} – ${o.title}`, link, format_notes: deliveryNotes(o.formats, o.altCount), credit_line: rates.creditLine ? `For your credits: ${rates.creditLine}` : "", note: str(fd, "note") },
+  });
+  if (!result.sent) throw new Error(`The delivery email wasn't sent (${result.error}). Nothing was marked delivered.`);
+  const at = new Date();
+  await db.masteringOrder.update({ where: { id: o.id }, data: { deliveryUrl: link, deliveredAt: at } });
+  if (o.projectId) await db.project.updateMany({ where: { id: o.projectId, studioId: user.studioId }, data: { status: "DELIVERED", deliveredAt: at } });
+  revalidatePath("/mastering");
+  redirect(`/mastering${emailFlash(result, contact.email)}`);
+}
+
 // Thrown errors show as a message on the page instead of a crash screen.
+const sendReviewAction = safe(sendReview);
+const deliverOrderAction = safe(deliverOrder);
 const saveMasteringRatesAction = safe(saveMasteringRates);
 const createMasteringOrderAction = safe(createMasteringOrder);
 const retryOrderSetupAction = safe(retryOrderSetup);
 const setOrderTrustedAction = safe(setOrderTrusted);
 const deleteMasteringOrderAction = safe(deleteMasteringOrder);
-export { saveMasteringRatesAction as saveMasteringRates, createMasteringOrderAction as createMasteringOrder, retryOrderSetupAction as retryOrderSetup, setOrderTrustedAction as setOrderTrusted, deleteMasteringOrderAction as deleteMasteringOrder };
+export { saveMasteringRatesAction as saveMasteringRates, createMasteringOrderAction as createMasteringOrder, retryOrderSetupAction as retryOrderSetup, setOrderTrustedAction as setOrderTrusted, deleteMasteringOrderAction as deleteMasteringOrder, sendReviewAction as sendReview, deliverOrderAction as deliverOrder };
