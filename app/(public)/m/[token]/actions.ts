@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { safe } from "@/lib/safeAction";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { sendTemplate } from "@/lib/email";
+import { notifyStudio, sendTemplate } from "@/lib/email";
 import { req, str } from "@/lib/form";
 import { notifyAdmins } from "@/lib/bandPage";
-import { notifyIfReady, orderPaid, orderUrl, uploadedFiles } from "@/lib/mastering";
+import { jobSummary, notifyIfReady, orderPaid, orderUrl, uploadedFiles } from "@/lib/mastering";
 import { parseTracks, readRates } from "@/lib/masteringRates";
 
 const link = (v: string | null) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v);
@@ -72,7 +72,18 @@ async function confirmFiles(fd: FormData) {
     },
   });
   await notifyIfReady(o.id);
-  if (first && !paid && !o.trusted) await notifyAdmins(o.studioId, `Files in, not paid yet: ${o.artist} – ${o.title}`, "/mastering");
+  // Not paid and not trusted: no "ready" email goes out yet, so say the files are in and where they are.
+  // A repeat confirmation (a swapped mix) always gets its own email with the current link and track list.
+  const fresh = await db.masteringOrder.findUniqueOrThrow({ where: { id: o.id } });
+  const waiting = !paid && !o.trusted;
+  if (waiting || !first) {
+    if (first) await notifyAdmins(o.studioId, `Files in, not paid yet: ${o.artist} – ${o.title}`, "/mastering");
+    await notifyStudio(
+      o.studioId,
+      `${first ? "Files in" : "Files updated"}: ${o.artist} – ${o.title}${waiting ? " (not paid yet)" : ""}`,
+      `${o.contact?.firstName ?? o.artist} ${first ? "confirmed their files" : "confirmed a change to their files"} for ${o.title}.${waiting ? " The invoice isn't paid yet; you'll get a \"Ready to master\" email when it is." : ""}\n\n${jobSummary(fresh)}`,
+    );
+  }
   redirect(`/m/${o.token}?sent=1`);
 }
 
