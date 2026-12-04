@@ -78,6 +78,7 @@ export const BACKUP_TABLES: [model: string, where: (studioId: string) => Scope][
   ["beatSale", () => "studio"],
   ["syncPitch", () => "studio"],
   ["incomeEntry", () => "studio"],
+  ["masteringOrder", () => "studio"],
 ];
 
 /** Fields never written to a backup. */

@@ -16,9 +16,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Other sites can't show the CRM inside a frame (clickjacking). The booking page and web forms
-        // are the exception: they're embedded on quiethouserecording.com.
-        source: "/((?!book/|f/|embed\\.js).*)",
+        // Other sites can't show the CRM inside a frame (clickjacking). The booking page, the mastering request
+        // page and web forms are the exception: they're embedded on quiethouserecording.com.
+        source: "/((?!book/|master/|f/|embed\\.js).*)",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },

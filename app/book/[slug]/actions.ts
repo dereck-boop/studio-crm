@@ -8,7 +8,7 @@ import { emailBooking } from "@/lib/bookingEmails";
 import { notifyStudio } from "@/lib/email";
 import { fmtDate, format, parseLocal } from "@/lib/format";
 import { appUrl } from "@/lib/stripe";
-import { REQUEST_SERVICES, socialUrl } from "@/lib/requestServices";
+import { BOOKING_SERVICES, socialUrl } from "@/lib/requestServices";
 import { attribution, sourceFrom } from "@/lib/links";
 import { setReferrer } from "@/lib/referrals";
 import { roomTakenOn } from "@/lib/availability";
@@ -41,7 +41,7 @@ async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestRe
     const room = await db.room.findFirst({ where: { id: req(fd, "roomId", "Room"), studioId: studio.id, active: true, onlineBooking: true } });
     if (!room) return { error: "Please choose a studio." };
     const service = req(fd, "service", "Service requested");
-    if (!(REQUEST_SERVICES as readonly string[]).includes(service)) return { error: "Please choose a service." };
+    if (!(BOOKING_SERVICES as readonly string[]).includes(service)) return { error: "Please choose a service." };
     // Clients pick one or more days; the studio sets the hours. Each day becomes its own
     // request with a placeholder slot until then.
     const days = [...new Set(fd.getAll("date").map((d) => String(d).trim()).filter(Boolean))].sort();

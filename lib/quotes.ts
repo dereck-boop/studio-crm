@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { createInvoice, defaultDepositPercent } from "./invoices";
 import { fromRows, totals } from "./money";
+import { orderInvoiced } from "./mastering";
 
 /**
  * Turns a quote into an invoice (or returns the one it already has). Carries the lines, notes and
@@ -27,6 +28,8 @@ export async function invoiceFromQuote(quoteId: string) {
     },
     items,
   );
+  // A mastering order's quote: tie the invoice to the order and make its project and upload link.
+  await orderInvoiced(q.id, invoice.id);
   return { invoice, created: true };
 }
 
