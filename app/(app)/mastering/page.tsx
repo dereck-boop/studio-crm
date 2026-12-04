@@ -77,7 +77,7 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
                         <td className="text-sm">
                           {o.submittedAt ? <span>{o.fileCount ? `${o.fileCount} in` : "link sent"}{tracks.length > 0 && <span className="text-gray-500"> · {tracks.length} titles</span>}</span> : <span className="text-gray-400">{o.detailsAt ? "titles in, no files" : "not yet"}</span>}
                           {o.dropboxPath && <div className="max-w-[220px] break-words text-xs text-gray-500">{o.dropboxPath}/{JOB_FOLDERS[0]}</div>}
-                          {o.filesLink && <div className="text-xs"><a href={o.filesLink} target="_blank" rel="noopener noreferrer" className="link">their link</a></div>}
+                          {o.filesLink && <div className="mt-1"><a href={o.filesLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">Open their files</a><div className="mt-1 max-w-[220px] break-all text-xs text-gray-500">{o.filesLink}</div></div>}
                         </td>
                         <td className="space-y-1 text-right text-xs">
                           {o.invoiceId && <div><a href={orderUrl(o.token)} target="_blank" rel="noopener noreferrer" className="link">Client page</a></div>}

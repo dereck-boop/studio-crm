@@ -98,26 +98,30 @@ export async function notifyIfReady(orderId: string) {
   const claimed = await db.masteringOrder.updateMany({ where: { id: o.id, readyNotifiedAt: null }, data: { readyNotifiedAt: new Date() } });
   if (!claimed.count) return;
   if (o.projectId) await db.project.updateMany({ where: { id: o.projectId, status: "PLANNING" }, data: { status: "IN_PROGRESS", startDate: new Date() } });
-  const tracks = parseTracks(o.tracks);
-  const focus = tracks.find((t) => t.focus);
   const admins = await db.user.findMany({ where: { studioId: o.studioId, active: true, role: { in: ["OWNER", "ADMIN"] } } });
   await db.notification.createMany({ data: admins.map((u) => ({ studioId: o.studioId, userId: u.id, title: `Ready to master: ${o.artist} – ${o.title}`, href: "/mastering" })) });
   await notifyStudio(
     o.studioId,
     `Ready to master: ${o.artist} – ${o.title}${o.rush ? " (RUSH)" : ""}`,
-    [
-      `${o.contact ? fullName(o.contact) : o.artist} has sent everything for ${o.title}${paid ? " and the invoice is paid" : " (not paid yet; marked as a trusted client)"}.`,
-      o.rush ? "RUSH: 24-hour turnaround." : "",
-      o.dropboxPath ? `Dropbox: ${o.dropboxPath}/${JOB_FOLDERS[0]}` : "",
-      o.filesLink ? `Their link: ${o.filesLink}` : "",
-      tracks.length ? `Track order:\n${tracks.map((t, i) => `${i + 1}. ${t.title}${t.focus ? "  (focus track)" : ""}`).join("\n")}` : "",
-      focus ? `Start with: ${focus.title}` : "",
-      `Formats: ${o.formats.join(", ") || "Streaming / digital"}${o.altCount ? `, plus ${o.altCount} alternate version${o.altCount === 1 ? "" : "s"}` : ""}`,
-      o.references ? `References:\n${o.references}` : "",
-      o.uploadNotes ? `Notes:\n${o.uploadNotes}` : "",
-      `${appUrl()}/mastering`,
-    ].filter(Boolean).join("\n\n"),
+    `${o.contact ? fullName(o.contact) : o.artist} has sent everything for ${o.title}${paid ? " and the invoice is paid" : " (not paid yet; marked as a trusted client)"}.\n\n${jobSummary(o)}`,
   );
+}
+
+/** Everything the studio needs to open a job: where the files are, track order, formats, references and notes. */
+export function jobSummary(o: Pick<MasteringOrder, "rush" | "dropboxPath" | "filesLink" | "tracks" | "formats" | "altCount" | "references" | "uploadNotes">) {
+  const tracks = parseTracks(o.tracks);
+  const focus = tracks.find((t) => t.focus);
+  return [
+    o.rush ? "RUSH: 24-hour turnaround." : "",
+    o.filesLink ? `FILES (their link): ${o.filesLink}` : "",
+    o.dropboxPath ? `FILES (Dropbox): ${o.dropboxPath}/${JOB_FOLDERS[0]}` : "",
+    tracks.length ? `Track order:\n${tracks.map((t, i) => `${i + 1}. ${t.title}${t.focus ? "  (focus track)" : ""}`).join("\n")}` : "",
+    focus ? `Start with: ${focus.title}` : "",
+    `Formats: ${o.formats.join(", ") || "Streaming / digital"}${o.altCount ? `, plus ${o.altCount} alternate version${o.altCount === 1 ? "" : "s"}` : ""}`,
+    o.references ? `References:\n${o.references}` : "",
+    o.uploadNotes ? `Notes:\n${o.uploadNotes}` : "",
+    `${appUrl()}/mastering`,
+  ].filter(Boolean).join("\n\n");
 }
 
 /** After any payment: if it paid off a mastering order's invoice, the job may now be ready. */
