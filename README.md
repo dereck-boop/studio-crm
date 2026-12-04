@@ -76,9 +76,13 @@ Mastering has no session to book, so it has its own front door and its own clien
 - **Ready to master**: when the files are confirmed and the invoice is paid, you get one email with the Dropbox path, track order, focus track, formats, references and notes. Clients marked **trusted** (set automatically for anyone who has paid you before) don't wait for payment.
 - **Work that arrives by email**: Studio → Mastering → **New order** makes the invoice straight from your rates (or a quote first), so producers who email you get the same upload page.
 
+- **Review, approval and delivery**: when the masters are on the review site, paste the project link under **Send for review** on the order; the client gets it by email. When they press **Approve all** there, the order shows **Approved: deliver** and you get an email with the folder to render into. **Deliver final masters** emails the client a link to the job's `03 Masters` folder (or a link you paste), with a line for each format they ordered and your credit, and marks the project Delivered. The wrap-up email asking for the release date follows the next morning.
+
+To hear about approvals, set `REVIEW_WEBHOOK_SECRET` in Vercel (any long random string) and, in the review server's `.env`, `APPROVAL_WEBHOOK_URL=https://<your-site>/api/review/approved` with the same string as `APPROVAL_WEBHOOK_SECRET`.
+
 To have mixes land in your Dropbox:
 
-1. At [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps) click **Create app**: Scoped access, **Full Dropbox**. On the **Permissions** tab tick `files.metadata.read`, `files.content.write`, `file_requests.read` and `file_requests.write`, then **Submit**.
+1. At [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps) click **Create app**: Scoped access, **Full Dropbox**. On the **Permissions** tab tick `files.metadata.read`, `files.content.write`, `file_requests.read`, `file_requests.write`, `sharing.read` and `sharing.write`, then **Submit**. (Permissions are fixed into the refresh token, so set them before step 3.)
 2. Copy the **App key** and **App secret** from the Settings tab.
 3. Get a refresh token (once). Open this in your browser, signed in to the studio's Dropbox, and click Allow; it shows a code:
    `https://www.dropbox.com/oauth2/authorize?client_id=APP_KEY&response_type=code&token_access_type=offline`

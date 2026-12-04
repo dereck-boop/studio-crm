@@ -22,6 +22,8 @@ export type MasteringRates = {
   turnaround: string;
   /** Goes in the quote's notes: what's included, revisions, replaced mixes. */
   quoteNotes: string;
+  /** How the studio wants to be credited; goes in the delivery email (empty = left out). */
+  creditLine: string;
 };
 
 export const DEFAULT_RATES: MasteringRates = {
@@ -36,6 +38,7 @@ export const DEFAULT_RATES: MasteringRates = {
   turnaround: "3 to 5 business days after your files and payment are in",
   quoteNotes:
     "Includes up to 2 rounds of revisions on the masters. New or replacement mixes sent after mastering has started are billed as new songs. Alternate versions (instrumental, a cappella, clean) need to arrive with the main mixes.",
+  creditLine: "Mastered by Dereck Blackburn",
 };
 
 const cents = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : fallback);
@@ -55,6 +58,7 @@ export function readRates(raw: unknown): MasteringRates {
     rushPercent: Math.min(300, cents(r.rushPercent, d.rushPercent)),
     turnaround: typeof r.turnaround === "string" && r.turnaround.trim() ? r.turnaround.trim() : d.turnaround,
     quoteNotes: typeof r.quoteNotes === "string" ? r.quoteNotes.trim() : d.quoteNotes,
+    creditLine: typeof r.creditLine === "string" ? r.creditLine.trim() : d.creditLine,
   };
 }
 
@@ -127,3 +131,13 @@ export const folderName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replac
 
 /** How mixes should be named, e.g. 01_Band Name_Song Title_MIX.wav */
 export const mixFileName = (n: number, artist: string, title: string) => `${String(n).padStart(2, "0")}_${folderName(artist)}_${folderName(title)}_MIX.wav`;
+
+/** What's in the delivery folder, one line per format the client ordered. */
+export function deliveryNotes(formats: string[], altCount: number) {
+  const lines = ["Digital masters: full-resolution WAV files, ready to upload to your distributor."];
+  if (altCount > 0) lines.push("Alternate versions: mastered to match the main versions, in their own folder.");
+  if (formats.includes("CD")) lines.push("CD: a DDP image and cue sheet, ready to send straight to the plant.");
+  if (formats.includes("Vinyl")) lines.push("Vinyl: one file per side with a cue sheet for the cutting engineer.");
+  if (formats.includes("Cassette")) lines.push("Cassette: one file per side with a cue sheet.");
+  return lines.map((l) => `- ${l}`).join("\n");
+}

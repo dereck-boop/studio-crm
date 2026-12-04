@@ -259,6 +259,20 @@ export const EMAIL_TEMPLATES = {
     subject: "Got your files for {{project}}",
     body: "Hi {{client_name}},\n\nYour files for {{project}} came through:\n\n{{file_list}}\n\n{{next_step}}\n\nIf you need to swap a mix or add a note before I start, use the same page:\n{{upload_link}}\n\nThank you,\n{{sign_off}}",
   },
+  mastering_review_ready: {
+    label: "Mastering: masters ready to hear",
+    when: "You add the review link to a mastering order and click \"Email the review link\".",
+    vars: ["client_name", "project", "link", "note"],
+    subject: "{{project}}: your masters are ready to hear",
+    body: "Hi {{client_name}},\n\nThe masters for {{project}} are ready. Listen here:\n{{link}}\n\n{{note}}\n\nIf something needs a change, click the spot in the song and leave a note there. When it all sounds right, press \"Approve all\" at the top of that page and I'll prepare your final files.\n\nThank you,\n{{sign_off}}",
+  },
+  mastering_delivery: {
+    label: "Mastering: final files delivered",
+    when: "You click \"Deliver\" on a mastering order. The project is marked Delivered, and the wrap-up email follows the next morning.",
+    vars: ["client_name", "project", "link", "format_notes", "credit_line", "note"],
+    subject: "{{project}}: your final masters",
+    body: "Hi {{client_name}},\n\nEverything for {{project}} is finished. Your files are here:\n{{link}}\n\nWhat's inside:\n{{format_notes}}\n\n{{note}}\n\n{{credit_line}}\n\nPlease download them and keep a backup of your own.\n\nThank you,\n{{sign_off}}",
+  },
 } as const;
 
 export type TemplateKey = keyof typeof EMAIL_TEMPLATES;

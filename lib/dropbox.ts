@@ -87,3 +87,34 @@ export async function listFiles(path: string): Promise<DropboxFile[]> {
   }
   return files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+
+/** How many files a folder holds, subfolders included (stops counting at 2,000). */
+export async function countFilesDeep(path: string) {
+  type Page = { entries: { ".tag": string }[]; cursor: string; has_more: boolean };
+  let n = 0;
+  try {
+    let page = await rpc<Page>("files/list_folder", { path, recursive: true, limit: 1000 });
+    for (;;) {
+      n += page.entries.filter((e) => e[".tag"] === "file").length;
+      if (!page.has_more || n >= 2000) break;
+      page = await rpc<Page>("files/list_folder/continue", { cursor: page.cursor });
+    }
+  } catch (e) {
+    if (e instanceof DropboxError && e.status === 409) return 0;
+    throw e;
+  }
+  return n;
+}
+
+/** A view-and-download link to a folder, reusing the one it already has. */
+export async function sharedLink(path: string) {
+  try {
+    const r = await rpc<{ url: string }>("sharing/create_shared_link_with_settings", { path });
+    return r.url;
+  } catch (e) {
+    if (!(e instanceof DropboxError && e.status === 409 && e.summary.includes("shared_link_already_exists"))) throw e;
+    const r = await rpc<{ links: { url: string }[] }>("sharing/list_shared_links", { path, direct_only: true });
+    if (!r.links[0]) throw e;
+    return r.links[0].url;
+  }
+}

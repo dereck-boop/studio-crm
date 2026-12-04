@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_RATES, folderName, masteringItems, masteringQuoteNotes, mixFileName, parseTracks, readRates } from "../lib/masteringRates";
+import { DEFAULT_RATES, deliveryNotes, folderName, masteringItems, masteringQuoteNotes, mixFileName, parseTracks, readRates } from "../lib/masteringRates";
 import { totals } from "../lib/money";
 import { defaultDepositPercent } from "../lib/invoices";
 
@@ -60,4 +60,12 @@ test("folder and file names are safe for Dropbox and Finder", () => {
   assert.equal(folderName("AC/DC: Live?"), "AC DC Live");
   assert.equal(folderName("..."), "Untitled");
   assert.equal(mixFileName(3, "The Band", "Song / Title"), "03_The Band_Song Title_MIX.wav");
+});
+
+test("delivery notes list only what the client ordered", () => {
+  assert.equal(deliveryNotes(["Streaming / digital"], 0).split("\n").length, 1);
+  const all = deliveryNotes(["Streaming / digital", "CD", "Vinyl", "Cassette"], 2);
+  assert.equal(all.split("\n").length, 5);
+  assert.match(all, /DDP/);
+  assert.match(all, /cutting engineer/);
 });
