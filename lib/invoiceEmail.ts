@@ -6,6 +6,8 @@ import { dueNow } from "./invoices";
 import { clientPageUrl } from "./clientPage";
 import { appUrl } from "./stripe";
 import { totals, fromRows } from "./money";
+import { orderUrl } from "./mastering";
+import { readRates } from "./masteringRates";
 
 /** A client email filled in from its template, ready to show (and edit) before it goes out. */
 export type EmailDraft = { to: string | null; subject: string; body: string; enabled: boolean };
@@ -15,7 +17,9 @@ async function invoiceMail(invoiceId: string) {
   const inv = await db.invoice.findUnique({ where: { id: invoiceId }, include: { contact: true, depositBooking: true } });
   if (!inv) return null;
   const now = dueNow(inv);
-  const key: TemplateKey = inv.depositBooking ? "deposit_requested" : now.deposit ? "invoice_deposit" : "invoice_sent";
+  // A mastering order's invoice goes out with the link for sending mixes.
+  const order = await db.masteringOrder.findUnique({ where: { invoiceId: inv.id }, include: { studio: { select: { masteringRates: true } } } });
+  const key: TemplateKey = order ? "mastering_invoice" : inv.depositBooking ? "deposit_requested" : now.deposit ? "invoice_deposit" : "invoice_sent";
   const vars = {
     client_name: inv.contact?.firstName,
     number: inv.number,
@@ -25,6 +29,7 @@ async function invoiceMail(invoiceId: string) {
     date: inv.depositBooking ? fmtDate(inv.depositBooking.startsAt) : "",
     link: `${appUrl()}/i/${inv.publicToken}`,
     client_page: await clientPageUrl(inv.contactId),
+    ...(order ? { project: `${order.artist} – ${order.title}`, upload_link: orderUrl(order.token), turnaround: order.rush ? "24 hours after your files and payment are in" : readRates(order.studio.masteringRates).turnaround } : {}),
   };
   return { inv, key, vars, to: inv.contact?.email ?? null };
 }

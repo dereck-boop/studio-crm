@@ -58,6 +58,7 @@ model Studio {
   backupWeekly         Boolean   @default(true) // email a backup of the data every Monday
   // Forms: the session player release text (empty = the built-in one in lib/forms.ts)
   sessionReleaseText   String?
+  masteringRates       Json? // prices and wording for the mastering request form (see lib/mastering.ts)
   lastBackupAt         DateTime?
   googleRefreshToken   String?
   googleCalendarId     String?
@@ -134,6 +135,7 @@ model Studio {
   syncPitches    SyncPitch[]
   bandResources  BandResource[]
   bandMessages   BandMessage[]
+  masteringOrders MasteringOrder[]
 }
 
 enum Role {
@@ -270,6 +272,7 @@ model Contact {
   checkouts     EquipmentCheckout[]
   noteLog       Note[]
   tasks         Task[]
+  masteringOrders MasteringOrder[]
 
   @@index([studioId, lastName])
   @@index([studioId, email])
@@ -1822,5 +1825,53 @@ model SessionHire {
   createdAt  DateTime  @default(now())
 
   @@index([projectId])
+  @@index([contactId])
+}
+
+// A mastering job from request to files received. Mastering has no session to book: the client
+// fills in the request form, gets a quote and invoice, then sends mixes and track details from
+// one private page (/m/<token>).
+model MasteringOrder {
+  id                String    @id @default(cuid())
+  studioId          String
+  studio            Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  token             String    @unique // the client's private order page
+  contactId         String?
+  contact           Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  // Records made along the way (plain ids; each may be deleted on its own)
+  leadId            String?
+  quoteId           String?   @unique
+  invoiceId         String?   @unique
+  projectId         String?
+  // The request
+  artist            String
+  title             String
+  releaseType       String? // Single, EP, Album
+  songCount         Int
+  altCount          Int       @default(0) // instrumentals, a cappellas, clean edits
+  formats           String[] // Streaming, CD, Vinyl, Cassette
+  rush              Boolean   @default(false)
+  deadline          DateTime?
+  mixedBy           String?
+  musicLink         String?
+  notes             String?
+  trusted           Boolean   @default(false) // repeat client: work can start before payment
+  // Sent by the client from the order page
+  tracks            Json? // [{ title, focus }] in album order
+  references        String?
+  uploadNotes       String?
+  filesLink         String? // their own Drive / Dropbox / WeTransfer link
+  detailsAt         DateTime?
+  submittedAt       DateTime? // "I've sent everything"
+  fileCount         Int?
+  readyNotifiedAt   DateTime? // studio was told the job is paid and the files are in
+  // Dropbox folder and upload link made for the job
+  dropboxPath       String?
+  dropboxRequestId  String?
+  dropboxRequestUrl String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([studioId, createdAt])
   @@index([contactId])
 }

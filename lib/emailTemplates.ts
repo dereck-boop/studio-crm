@@ -238,6 +238,27 @@ export const EMAIL_TEMPLATES = {
     subject: "Your session release for \"{{project}}\" from {{studio_name}}",
     body: "Hi {{client_name}},\n\nThanks for playing on \"{{project}}\" ({{artist}}). Here's the short session release confirming your {{fee}} flat fee and your credit. Please read it and sign here:\n{{link}}\n\nThank you,\n{{sign_off}}",
   },
+  mastering_request_received: {
+    label: "Mastering request received",
+    when: "Someone sends the mastering request form. Their quote is drafted for you to review and send.",
+    vars: ["client_name", "project", "turnaround"],
+    subject: "Your mastering request: {{project}}",
+    body: "Hi {{client_name}},\n\nThanks for sending over the details for {{project}}. I'll look them over and email your quote shortly.\n\nOnce you accept it, you'll get one link to pay and send your mixes. Turnaround is {{turnaround}}.\n\nThank you,\n{{sign_off}}",
+  },
+  mastering_invoice: {
+    label: "Mastering invoice with upload link",
+    when: "An invoice for a mastering order is emailed (automatically when the client accepts the quote, or when you click \"Email to client\").",
+    vars: ["client_name", "project", "number", "amount", "due_date", "link", "upload_link", "turnaround"],
+    subject: "{{project}}: invoice {{number}} and where to send your mixes",
+    body: "Hi {{client_name}},\n\nYou're booked in for mastering on {{project}}. Two things get it started:\n\n1. Pay invoice {{number}} ({{amount}}):\n{{link}}\n\n2. Send your mixes, track order and notes:\n{{upload_link}}\n\nYou can do them in either order. Turnaround is {{turnaround}}.\n\nThank you,\n{{sign_off}}",
+  },
+  mastering_files_received: {
+    label: "Mastering files received",
+    when: "A client confirms on their order page that everything has been sent.",
+    vars: ["client_name", "project", "file_list", "next_step", "upload_link"],
+    subject: "Got your files for {{project}}",
+    body: "Hi {{client_name}},\n\nYour files for {{project}} came through:\n\n{{file_list}}\n\n{{next_step}}\n\nIf you need to swap a mix or add a note before I start, use the same page:\n{{upload_link}}\n\nThank you,\n{{sign_off}}",
+  },
 } as const;
 
 export type TemplateKey = keyof typeof EMAIL_TEMPLATES;

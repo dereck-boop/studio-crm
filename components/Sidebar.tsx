@@ -6,7 +6,7 @@ import {
   BarChart3, Bell, Boxes, Briefcase, Building2, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
   Clock, FileText, FolderUp, LayoutGrid, LogOut, Megaphone, Menu, Mic2, Receipt, Settings, UserPlus, Users,
   ClipboardList, DoorOpen, Mail, Tag, X, Wallet, Gift, Landmark, AlarmClock, FileSignature,
-  Sparkles, Link2, Headphones, TrendingUp, Newspaper, Images, Rocket, Coins, Disc3, Contact, Target, SlidersHorizontal, MessageCircle,
+  Sparkles, Link2, Headphones, TrendingUp, Newspaper, Images, Rocket, Coins, Disc3, Contact, Target, SlidersHorizontal, MessageCircle, Disc,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { initials } from "@/lib/format";
@@ -42,6 +42,7 @@ const ALL_GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
     items: [
       { href: "/bookings", label: "Bookings", icon: CalendarDays },
       { href: "/projects", label: "Projects", icon: Briefcase },
+      { href: "/mastering", label: "Mastering", icon: Disc },
       { href: "/tasks", label: "To-Dos", icon: CheckSquare },
       { href: "/time", label: "Time", icon: Clock },
       // Mix review and delivery live in the studio's own review site.
@@ -93,7 +94,7 @@ const ALL_GROUPS: { title: string; items: Item[]; collapsible?: boolean }[] = [
 ];
 
 // Money pages are for owners and admins only (the pages check this too).
-const MONEY_PAGES = ["/quotes", "/invoices", "/expenses", "/packages", "/reports", "/reports/tax", "/royalties"];
+const MONEY_PAGES = ["/quotes", "/invoices", "/mastering", "/expenses", "/packages", "/reports", "/reports/tax", "/royalties"];
 
 export function Sidebar({ studio, user, unread, theme }: { studio: string; user: { name: string; role: string }; unread: number; theme: Theme }) {
   const path = usePathname();

@@ -65,6 +65,28 @@ Optional: add a custom domain (e.g. `crm.yourstudio.com`) under **Settings → D
 - **Client page** (`/c/<token>`): one private link per client with upcoming sessions, what's owed and paid, quotes and project progress. Linked from invoice and quote pages; send it from the contact page.
 - **Reports**: who owes what and how late, payments by month and method, top clients and bands, and CSV exports of payments and invoices.
 
+### Mastering orders
+
+Mastering has no session to book, so it has its own front door and its own client page.
+
+- **Request page** (`/master/<studio-slug>`): the client says how many songs, which formats (streaming, CD, vinyl, cassette), how many alternate versions and whether it's a rush. That makes the contact, a lead and a **draft quote** priced from your mastering rates, and emails you a link to it. Check it and click **Email to client**. The booking page (`/book/<studio-slug>`) no longer offers Mastering and points here instead.
+- **Rates** (Studio → Mastering): price per song, an optional flat album price, alternates, vinyl / CD / cassette extras, the rush percentage, the turnaround wording and the standing notes that go on every mastering quote (revision rounds, replaced mixes).
+- **After they accept**: the invoice is created and emailed as usual, using the **Mastering invoice with upload link** email. The job also gets a project, and with Dropbox connected, a folder and an upload link.
+- **Order page** (`/m/<token>`, linked from that email and from the invoice): pay, list the songs in album order and mark the focus track, add references and notes, upload the mixes (or paste a Drive / Dropbox / WeTransfer link), then press **I've sent everything**. The client gets an email listing the files received. The song titles go onto the project.
+- **Ready to master**: when the files are confirmed and the invoice is paid, you get one email with the Dropbox path, track order, focus track, formats, references and notes. Clients marked **trusted** (set automatically for anyone who has paid you before) don't wait for payment.
+- **Work that arrives by email**: Studio → Mastering → **New order** makes the invoice straight from your rates (or a quote first), so producers who email you get the same upload page.
+
+To have mixes land in your Dropbox:
+
+1. At [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps) click **Create app**: Scoped access, **Full Dropbox**. On the **Permissions** tab tick `files.metadata.read`, `files.content.write`, `file_requests.read` and `file_requests.write`, then **Submit**.
+2. Copy the **App key** and **App secret** from the Settings tab.
+3. Get a refresh token (once). Open this in your browser, signed in to the studio's Dropbox, and click Allow; it shows a code:
+   `https://www.dropbox.com/oauth2/authorize?client_id=APP_KEY&response_type=code&token_access_type=offline`
+   Then in Terminal: `curl https://api.dropboxapi.com/oauth2/token -d code=THE_CODE -d grant_type=authorization_code -u APP_KEY:APP_SECRET` and copy `refresh_token` from the answer.
+4. In Vercel → Environment Variables add `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REFRESH_TOKEN` and, if your client folders aren't in `/CLIENTS`, `DROPBOX_ROOT`. Redeploy.
+
+Each job then gets `/CLIENTS/<Artist>/<YYYY-MM Title>/` with `01 Source Mixes` (where uploads land), `02 Session`, `03 Masters` and `04 Docs`. Without Dropbox, order pages ask the client for their own link instead.
+
 ### Events and the calendar feed
 
 - **Events** (CRM → Events): release dates, showcases, meetings, workshops, maintenance and closed days. All-day or timed, one day or several, optionally linked to a project (its page lists them under "Release dates & events"). They show as outlined chips on the Bookings calendar and in the next three weeks on the dashboard.

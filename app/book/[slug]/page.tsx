@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { format } from "@/lib/format";
 import { PublicBookingForm } from "@/components/PublicBookingForm";
-import { REQUEST_SERVICES } from "@/lib/requestServices";
+import { BOOKING_SERVICES } from "@/lib/requestServices";
 import { unavailableDays } from "@/lib/availability";
 import { turnstileSiteKey } from "@/lib/turnstile";
 
@@ -44,7 +44,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
       slug={slug}
       today={format(new Date(), "yyyy-MM-dd")}
       rooms={studio.rooms.map((r) => ({ value: r.id, label: r.name }))}
-      services={[...REQUEST_SERVICES]}
+      services={[...BOOKING_SERVICES]}
       embedded={embedded}
       attribution={{ ref: sp.ref?.slice(0, 60), referral: sp.r?.slice(0, 20) }}
       unavailable={unavailable}
@@ -62,6 +62,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
             <p className="text-xs uppercase tracking-[0.16em] text-accent">Book a session</p>
             <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{studio.name}</h1>
             <p className="mt-3 text-[15px] leading-relaxed text-gray-300">Pick a day and tell us what you&apos;re working on. We&apos;ll confirm availability and send the details.</p>
+            <p className="mt-3 text-sm text-gray-400">Need mastering? <a href={`/master/${slug}`} className="text-white underline decoration-white/40 underline-offset-2 hover:decoration-white">Start a mastering request</a> instead.</p>
           </div>
           <ol className="relative hidden space-y-5 sm:block">
             {STEPS.map(([title, body], i) => (

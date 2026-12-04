@@ -45,6 +45,8 @@ export default async function PublicInvoice({ params, searchParams }: { params: 
   const now = dueNow(inv);
   if (due === 0) processing = false;
   const clientPage = await clientPageUrl(inv.contactId);
+  // A mastering order's invoice points the client at the page where they send their mixes.
+  const order = await db.masteringOrder.findUnique({ where: { invoiceId: inv.id }, select: { token: true, submittedAt: true } });
   return (
     <>
       {processing && <meta httpEquiv="refresh" content="5" />}
@@ -55,6 +57,12 @@ export default async function PublicInvoice({ params, searchParams }: { params: 
         </div>
       )}
       {processing && <p className="mb-4 rounded-md bg-emerald-50 px-4 py-3 print:hidden text-sm text-emerald-800">Thanks! Your payment is processing. This page will update when it clears.</p>}
+      {order && !order.submittedAt && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-4 py-3 print:hidden">
+          <p className="text-sm text-gray-700"><strong className="text-black">Next: send your mixes.</strong> Track order, notes and files all go on one page.</p>
+          <a href={`/m/${order.token}`} className="btn-secondary px-5">Send your mixes</a>
+        </div>
+      )}
       <div className="mb-3 flex justify-end print:hidden"><PrintButton /></div>
       <div className="card p-6 sm:p-10 print:border-0 print:p-0 print:shadow-none">
         <DocumentView kind="Invoice" studio={inv.studio} number={inv.number} contact={inv.contact} issueDate={inv.issueDate} secondDate={inv.dueDate}
