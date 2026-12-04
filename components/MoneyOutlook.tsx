@@ -10,9 +10,9 @@ export function MoneyOutlook({ outlook, compact = false }: { outlook: Awaited<Re
     <Card title="Money outlook" actions={compact ? <Link href="/reports#outlook" className="text-xs link">Details</Link> : undefined}>
       <div className={`grid gap-3 ${compact ? "grid-cols-3" : "sm:grid-cols-3"}`}>
         {months.map((m) => (
-          <div key={m.label} className={`rounded-lg p-3 ${m.left < 0 ? "bg-red-50" : "bg-gray-50"}`}>
+          <div key={m.label} className={`border border-gray-200 p-3 ${m.left < 0 ? "bg-red-50" : "bg-hover"}`}>
             <div className="text-xs text-gray-500">{m.label}</div>
-            <div className={`text-lg font-semibold tabular-nums ${m.left < 0 ? "text-red-700" : ""}`}>{money(m.left)}</div>
+            <div className={`font-serif text-[20px] italic tabular-nums ${m.left < 0 ? "text-red-700" : ""}`}>{money(m.left)}</div>
             <div className="text-xs text-gray-500">left after costs{taxPercent ? " and taxes" : ""}</div>
             {!compact && (
               <dl className="mt-2 space-y-0.5 text-xs text-gray-600">

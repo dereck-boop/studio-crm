@@ -34,8 +34,8 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
         <button className="btn-secondary">Search</button>
       </form>
       <div className="mb-6 flex flex-wrap gap-2 text-sm">
-        <Link href="/network" className={`rounded-full border px-3 py-1 ${!role ? "border-black bg-black text-white" : "border-gray-300 hover:bg-gray-50"}`}>All</Link>
-        {roles.map((r) => <Link key={r} href={`/network?role=${encodeURIComponent(r)}`} className={`rounded-full border px-3 py-1 ${role === r ? "border-black bg-black text-white" : "border-gray-300 hover:bg-gray-50"}`}>{r} ({counts.find((c) => c.networkRole === r)?._count})</Link>)}
+        <Link href="/network" className={`rounded-[3px] border px-3 py-1 ${!role ? "border-black bg-black text-white" : "border-gray-300 hover:bg-gray-50"}`}>All</Link>
+        {roles.map((r) => <Link key={r} href={`/network?role=${encodeURIComponent(r)}`} className={`rounded-[3px] border px-3 py-1 ${role === r ? "border-black bg-black text-white" : "border-gray-300 hover:bg-gray-50"}`}>{r} ({counts.find((c) => c.networkRole === r)?._count})</Link>)}
       </div>
       {people.length === 0 ? (
         <Card><Empty>Nobody yet. Open a contact, click Edit, and pick a network role (and their rate if they charge one).</Empty></Card>

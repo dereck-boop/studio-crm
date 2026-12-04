@@ -39,7 +39,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       </div>
       <div className="mb-4 flex flex-wrap gap-1">
         {(Object.keys(FILTERS) as F[]).map((k) => (
-          <Link key={k} href={`/invoices?f=${k}`} className={`rounded-full border px-3 py-1 text-xs ${f === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white"}`}>{FILTERS[k]}</Link>
+          <Link key={k} href={`/invoices?f=${k}`} className={`rounded-[3px] border px-3 py-1 text-xs ${f === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white"}`}>{FILTERS[k]}</Link>
         ))}
       </div>
       <div className="card overflow-x-auto">

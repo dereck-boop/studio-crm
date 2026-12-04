@@ -92,19 +92,19 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         subtitle={subtitle}
         actions={
           <>
-            <div className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
+            <div className="flex overflow-hidden rounded-[3px] border-[1.5px] border-black bg-white text-sm">
               <Link href={`/bookings?view=${view}&date=${ymd(prev)}`} className="px-3 py-2 hover:bg-gray-50" aria-label="Previous">‹</Link>
               <Link href={`/bookings?view=${view}`} className="border-x border-gray-300 px-3 py-2 hover:bg-gray-50">Today</Link>
               <Link href={`/bookings?view=${view}&date=${ymd(next)}`} className="px-3 py-2 hover:bg-gray-50" aria-label="Next">›</Link>
             </div>
-            <form action="/bookings" className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
+            <form action="/bookings" className="flex overflow-hidden rounded-[3px] border-[1.5px] border-black bg-white text-sm">
               <input type="hidden" name="view" value={view} />
               <input type="date" name="date" defaultValue={ymd(anchor)} className="border-0 px-2 py-1.5 text-sm" aria-label="Jump to date" />
-              <button className="border-l border-gray-300 px-3 py-2 hover:bg-gray-50">Go</button>
+              <button className="border-l border-gray-300 px-3 py-2 hover:bg-hover">Go</button>
             </form>
-            <div className="flex overflow-hidden rounded-md border border-gray-300 bg-white text-sm">
+            <div className="flex overflow-hidden rounded-[3px] border-[1.5px] border-black bg-white text-sm">
               {VIEWS.map((v) => (
-                <Link key={v.key} href={`/bookings?view=${v.key}&date=${ymd(anchor)}`} className={`px-3 py-2 ${view === v.key ? "bg-brand-600 text-white" : "hover:bg-gray-50"}`}>{v.label}</Link>
+                <Link key={v.key} href={`/bookings?view=${v.key}&date=${ymd(anchor)}`} className={`px-3 py-2 ${view === v.key ? "bg-black font-semibold text-page" : "hover:bg-hover"}`}>{v.label}</Link>
               ))}
             </div>
             <Link href="/bookings/new" className="btn-primary">New booking</Link>
@@ -115,8 +115,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
       <div className="mb-4"><BookingPageLink slug={user.studio.slug} compact /></div>
 
       {requests.length > 0 && (
-        <div className="card mb-6 border-violet-200 p-4">
-          <div className="mb-2 text-sm font-semibold text-violet-800">{requests.length} booking request{requests.length > 1 && "s"} waiting</div>
+        <div className="card mb-6 border-l-4 border-l-black p-4">
+          <div className="mb-2 font-display text-[16px] font-semibold"><mark className="bg-mark px-1 text-[#16271d]">{requests.length} booking request{requests.length > 1 && "s"} waiting</mark></div>
           <ul className="space-y-1 text-sm">
             {requests.map((r) => (
               <li key={r.id}><Link href={`/bookings/${r.id}`} className="link">{r.requestName ?? r.title}</Link> · {r.timeTbd ? `${fmtDate(r.startsAt)}, hours not set` : fmtDateTime(r.startsAt)} · {r.room.name}</li>
@@ -144,9 +144,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         )}
         <div className="card overflow-x-auto">
           <div className="grid min-w-[720px]" style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(0, 1fr))` }}>
-            <div className="border-b border-gray-200" />
+            <div className="border-b-2 border-black bg-band" />
             {columns.map((c) => (
-              <div key={c.key} className={`border-b border-l border-gray-200 px-2 py-2 text-center text-sm font-medium ${view === "week" && ymd(c.day) === today ? "bg-brand-50 text-brand-700" : "text-gray-700"}`}>
+              <div key={c.key} className={`border-b-2 border-l border-b-black border-l-gray-200 bg-band px-2 py-2 text-left text-[14px] font-semibold ${view === "week" && ymd(c.day) === today ? "text-black shadow-[inset_0_-4px_0_var(--color-black)]" : "text-gray-800"}`}>
                 {view === "week" ? <Link href={`/bookings?view=day&date=${ymd(c.day)}`}>{c.label}</Link> : c.label}
               </div>
             ))}
@@ -187,12 +187,12 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     <Link
                       key={b.id}
                       href={`/bookings/${b.id}`}
-                      className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs text-[#fff] shadow-sm hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-70 ring-2 ring-[#fff] ring-inset [background-image:repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(255,255,255,.15)_6px,rgba(255,255,255,.15)_12px)]" : ""}`}
-                      style={{ top: y, height: h, background: color, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
+                      className={`absolute overflow-hidden rounded-[2px] border border-l-4 border-gray-300 px-1.5 py-1 text-[13px] leading-tight text-black hover:border-black ${b.status === "HOLD" || b.status === "REQUESTED" ? "border-dashed bg-page" : "bg-hover"}`}
+                      style={{ top: y, height: h, borderLeftColor: color, borderLeftStyle: "solid", left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
                     >
                       <div className="truncate font-semibold">{b.title}</div>
-                      <div className="truncate opacity-90">{b.timeTbd ? "Hours not set" : `${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")}`}{view === "week" && ` · ${b.room.name}`}</div>
-                      {b.engineer && <div className="truncate opacity-80">{b.engineer.name}</div>}
+                      <div className="truncate text-[11.5px] text-gray-500">{b.timeTbd ? "Hours not set" : `${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")}`}{view === "week" && ` · ${b.room.name}`}</div>
+                      {b.engineer && <div className="truncate text-[11.5px] text-gray-500">{b.engineer.name}</div>}
                     </Link>
                   );
                 })}
@@ -203,7 +203,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         </>
       )}
       <p className="mt-3 text-xs text-gray-500">
-        {view === "day" || view === "week" ? "Click an empty slot to book it." : "Hover a day and click + to book it, or click the date to open that day."} Faded blocks are holds or requests. Rounded chips are <Link href="/events" className="link">events</Link>. <Badge tone={bookingTone.CONFIRMED}>Confirmed</Badge>
+        {view === "day" || view === "week" ? "Click an empty slot to book it." : "Hover a day and click + to book it, or click the date to open that day."} Dashed blocks are holds or requests. Rounded chips are <Link href="/events" className="link">events</Link>. <Badge tone={bookingTone.CONFIRMED}>Confirmed</Badge>
       </p>
     </>
   );
@@ -234,8 +234,8 @@ function MonthGrid({ month, bookings, events, today, compact }: { month: Date; b
           {format(month, "MMMM yyyy")}
         </Link>
       )}
-      <div className="grid grid-cols-7 border-b border-gray-200 text-center text-[11px] font-medium uppercase tracking-wide text-gray-500">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="py-1.5">{d}</div>)}
+      <div className="grid grid-cols-7 border-b-2 border-black bg-band text-left text-[13px] font-semibold text-gray-800">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="px-2 py-1.5">{d}</div>)}
       </div>
       <div className="grid grid-cols-7">
         {cells.map((d, i) => {
@@ -246,7 +246,7 @@ function MonthGrid({ month, bookings, events, today, compact }: { month: Date; b
           const items = compact && !inMonth ? [] : bookings.filter((b) => b.startsAt < dayEnd && b.endsAt > d);
           const dayEvents = compact && !inMonth ? [] : events.filter((e) => e.startsAt < dayEnd && e.endsAt > d);
           return (
-            <div key={key} className={`group min-w-0 border-b border-gray-100 p-1 ${i % 7 ? "border-l" : ""} ${compact ? "min-h-16" : "min-h-28"} ${inMonth ? "" : "bg-gray-50/70"}`}>
+            <div key={key} className={`group min-w-0 border-b border-gray-100 p-1 ${i % 7 ? "border-l" : ""} ${compact ? "min-h-16" : "min-h-28"} ${inMonth ? "" : "bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--color-gray-200)_7px_8px)]"}`}>
               <div className="flex items-center justify-between">
                 <Link href={`/bookings?view=day&date=${key}`} className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs ${key === today ? "bg-brand-600 font-semibold text-white" : inMonth ? "text-gray-700 hover:bg-gray-200" : "text-gray-400 hover:bg-gray-200"}`}>
                   {d.getDate()}
@@ -260,8 +260,8 @@ function MonthGrid({ month, bookings, events, today, compact }: { month: Date; b
                     key={b.id}
                     href={`/bookings/${b.id}`}
                     title={`${b.title} · ${b.timeTbd ? "hours not set" : `${format(b.startsAt, "h:mma")}–${format(b.endsAt, "h:mma")}`} · ${b.room.name}`}
-                    className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-[#fff] hover:opacity-90 ${b.status === "HOLD" || b.status === "REQUESTED" ? "opacity-60" : ""}`}
-                    style={{ background: b.room.color }}
+                    className={`block truncate rounded-[2px] border border-l-4 border-gray-300 px-1 py-0.5 text-[12px] leading-tight text-black hover:border-black ${b.status === "HOLD" || b.status === "REQUESTED" ? "border-dashed bg-page" : "bg-hover"}`}
+                    style={{ borderLeftColor: b.room.color, borderLeftStyle: "solid" }}
                   >
                     {!compact && !b.timeTbd && <span className="opacity-90">{format(b.startsAt, "h:mma").toLowerCase()} </span>}
                     {b.title}
@@ -290,7 +290,7 @@ function EventChip({ e }: { e: CalEvent }) {
       href={google ? e.href ?? "https://calendar.google.com" : `/events/${e.id}`}
       target={google ? "_blank" : undefined}
       title={google ? `On your Google Calendar: ${e.title}` : `${e.kind}: ${e.title}${e.closed ? " (studio closed)" : ""}`}
-      className="block truncate rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight hover:opacity-80"
+      className="block truncate rounded-[3px] border px-2 py-0.5 text-[11px] font-medium leading-tight hover:opacity-80"
       style={{ borderColor: color, color, background: `${color}14` }}
     >
       {!e.allDay && <span className="opacity-80">{format(e.startsAt, "h:mma").toLowerCase()} </span>}
