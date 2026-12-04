@@ -80,7 +80,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <form key={s} action={setProjectStatus}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="status" value={s} />
-            <button className={`rounded-full border px-3 py-1 text-xs ${p.status === s ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"}`}>{titleCase(s)}</button>
+            <button className={`rounded-[3px] border px-3 py-1 text-xs ${p.status === s ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"}`}>{titleCase(s)}</button>
           </form>
         ))}
       </div>

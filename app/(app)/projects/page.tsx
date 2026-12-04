@@ -26,9 +26,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Projects" actions={<Link href="/projects/new" className="btn-primary">New project</Link>} />
       <div className="mb-4 flex flex-wrap gap-1">
-        <Link href="/projects" className={`rounded-full border px-3 py-1 text-xs ${!filter ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white"}`}>Open</Link>
+        <Link href="/projects" className={`rounded-[3px] border px-3 py-1 text-xs ${!filter ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white"}`}>Open</Link>
         {PROJECT_STATUSES.map((s) => (
-          <Link key={s} href={`/projects?status=${s}`} className={`rounded-full border px-3 py-1 text-xs ${filter === s ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white"}`}>{titleCase(s)}</Link>
+          <Link key={s} href={`/projects?status=${s}`} className={`rounded-[3px] border px-3 py-1 text-xs ${filter === s ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white"}`}>{titleCase(s)}</Link>
         ))}
       </div>
       <div className="card overflow-x-auto">

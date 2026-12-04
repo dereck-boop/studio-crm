@@ -31,7 +31,7 @@ export default async function ClientsReport({ searchParams }: { searchParams: Pr
           title={`Clients to check in with · ${winBack.length}`}
           actions={
             <div className="flex gap-1 text-xs">
-              {PERIODS.map((m) => <Link key={m} href={`/reports/clients?months=${m}`} className={`rounded-full border px-2.5 py-1 ${m === months ? "border-black bg-black text-white" : "border-gray-300"}`}>{m}+ months</Link>)}
+              {PERIODS.map((m) => <Link key={m} href={`/reports/clients?months=${m}`} className={`rounded-[3px] border px-2.5 py-1 ${m === months ? "border-black bg-black text-white" : "border-gray-300"}`}>{m}+ months</Link>)}
             </div>
           }
         >

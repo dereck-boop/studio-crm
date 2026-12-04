@@ -26,63 +26,110 @@
   --color-line: #e4e0da;
   --color-ember-text: #b04a00;
   --color-ember-soft: #fff1e5;
+  /* Workbook extras, re-pointed per theme inside .qh-app. */
+  --color-band: #dce6d2;
+  --color-hover: #ffffff;
+  --color-field: #fbfdf9;
+  --color-mark: #f1d27a;
+  --color-focus: #2466b0;
+  --color-side-edge: #16271d;
 }
 
 /*
  * The staff app (everything inside .qh-app) re-points Tailwind's neutral colors, so the same
- * gray-500 / bg-white / text-black classes come out warm in light mode and inverted in dark mode.
+ * gray-500 / bg-white / text-black classes come out as the "Workbook" look: sage paper, green ink,
+ * ruled lines (light) or the same sheet at night (dark).
  * Public pages (booking, invoices, band pages) sit outside .qh-app and keep the website look.
+ *
+ * Workbook palette: paper #EAF0E3, band #DCE6D2, rule #9FB792, soft rule #C6D6BA,
+ * ink #16271D / #465A4B / #6B7D6E, card #F6F9F2, highlighter #F1D27A, link blue #2466B0.
  */
 .qh-app {
-  --color-page: #f3f1ed;
-  --color-white: #ffffff;
-  --color-black: #141210;
-  --color-gray-50: #f8f6f3;
-  --color-gray-100: #efece8;
-  --color-gray-200: #e4e0da;
-  --color-gray-300: #d2cdc6;
-  --color-gray-400: #9f9992;
-  --color-gray-500: #6f6963;
-  --color-gray-600: #5a554f;
-  --color-gray-700: #45413c;
-  --color-gray-800: #2d2a27;
-  --color-gray-900: #1c1a18;
-  --color-gray-950: #110f0e;
-  --color-brand-50: #f1eee9;
-  --color-brand-100: #e4e0da;
-  --color-brand-500: #6f6963;
-  --color-brand-600: #141210;
-  --color-brand-700: #2d2a27;
-  --color-line: #e4e0da;
-  --color-ember-text: #b04a00;
-  --color-ember-soft: #fff1e5;
-  --shadow-card: 0 1px 2px rgb(20 18 16 / 0.04);
+  --font-display: Futura, "Futura PT", "Avenir Next", "Century Gothic", "Trebuchet MS", sans-serif;
+  --font-sans: "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", Charter, "Palatino Linotype", Palatino, Georgia, serif;
+  --radius-xs: 2px; --radius-sm: 2px; --radius-md: 3px; --radius-lg: 3px; --radius-xl: 4px; --radius-2xl: 4px;
+  --shadow-xs: none; --shadow-sm: none;
+  --color-page: #eaf0e3;
+  --color-white: #f6f9f2;
+  --color-black: #16271d;
+  --color-gray-50: #eff4ea;
+  --color-gray-100: #e3ebda;
+  --color-gray-200: #c6d6ba;
+  --color-gray-300: #9fb792;
+  --color-gray-400: #879a89;
+  --color-gray-500: #6b7d6e;
+  --color-gray-600: #465a4b;
+  --color-gray-700: #34473a;
+  --color-gray-800: #24372b;
+  --color-gray-900: #16271d;
+  --color-gray-950: #0e1a13;
+  --color-brand-50: #dce6d2;
+  --color-brand-100: #c6d6ba;
+  --color-brand-500: #6b7d6e;
+  --color-brand-600: #16271d;
+  --color-brand-700: #24402f;
+  --color-accent: #f1d27a;
+  --color-ember: #f1d27a;
+  --color-ink: #16271d;
+  --color-line: #c6d6ba;
+  --color-band: #dce6d2;
+  --color-hover: #ffffff;
+  --color-field: #fbfdf9;
+  --color-mark: #f1d27a;
+  --color-focus: #2466b0;
+  --color-ember-text: #9a2b22;
+  --color-ember-soft: #fbf0cc;
+  --color-side: #dce6d2;
+  --color-side-hover: #c6d6ba;
+  --color-side-active: #eaf0e3;
+  --color-side-line: #9fb792;
+  --color-side-edge: #16271d;
+  --color-side-text: #16271d;
+  --color-side-dim: #6b7d6e;
+  --color-side-bright: #16271d;
+  --shadow-card: none;
+  /* Workbook's warning red and OK green for status text. */
+  --color-red-600: #9a2b22; --color-red-700: #9a2b22;
+  --color-emerald-700: #2d6a1f; --color-emerald-800: #2d6a1f;
 }
 .qh-app[data-theme="dark"] {
   color-scheme: dark;
-  --color-page: #0d0c0b;
-  --color-white: #151412;
-  --color-black: #eeebe6;
-  --color-gray-50: #1b1917;
-  --color-gray-100: #221f1c;
-  --color-gray-200: #2a2724;
-  --color-gray-300: #3a3631;
-  --color-gray-400: #77716a;
-  --color-gray-500: #99938b;
-  --color-gray-600: #aba59e;
-  --color-gray-700: #c4beb7;
-  --color-gray-800: #dad5cf;
-  --color-gray-900: #eeebe6;
-  --color-gray-950: #f6f4f1;
-  --color-brand-50: #1f1d1b;
-  --color-brand-100: #2a2724;
-  --color-brand-500: #99938b;
-  --color-brand-600: #eeebe6;
-  --color-brand-700: #dad5cf;
-  --color-line: #262320;
-  --color-ember-text: #fb8a2e;
-  --color-ember-soft: #2a1806;
-  --shadow-card: none;
+  --color-page: #0f1813;
+  --color-white: #16231b;
+  --color-black: #e3ecda;
+  --color-gray-50: #1b2920;
+  --color-gray-100: #213027;
+  --color-gray-200: #2c3d31;
+  --color-gray-300: #4a6150;
+  --color-gray-400: #6f8371;
+  --color-gray-500: #8a9c8a;
+  --color-gray-600: #b3c2ae;
+  --color-gray-700: #c8d4c3;
+  --color-gray-800: #d8e2d2;
+  --color-gray-900: #e3ecda;
+  --color-gray-950: #f0f5eb;
+  --color-brand-50: #1f2e25;
+  --color-brand-100: #2c3d31;
+  --color-brand-500: #8a9c8a;
+  --color-brand-600: #e3ecda;
+  --color-brand-700: #c8d4c3;
+  --color-ink: #0f1813;
+  --color-line: #2c3d31;
+  --color-band: #1b2920;
+  --color-hover: #1f2e25;
+  --color-field: #121d16;
+  --color-focus: #8cb8ec;
+  --color-ember-text: #ec8f80;
+  --color-ember-soft: #3a3218;
+  --color-side: #0b130e;
+  --color-side-hover: #17241c;
+  --color-side-active: #0f1813;
+  --color-side-line: #2c3d31;
+  --color-side-edge: #4a6150;
+  --color-side-text: #c8d4c3;
+  --color-side-dim: #8a9c8a;
+  --color-side-bright: #e3ecda;
   /* Status tints: dark backgrounds with light text instead of pastel chips. */
   --color-red-50: #2a1513; --color-red-100: #3a1b18; --color-red-200: #5a2a24; --color-red-300: #7a3a32;
   --color-red-400: #e2735f; --color-red-500: #ec7a66; --color-red-600: #f08a76; --color-red-700: #f4a091; --color-red-800: #f7b5a9;
@@ -98,10 +145,10 @@
 @media print {
   .qh-app[data-theme="dark"] {
     color-scheme: light;
-    --color-page: #ffffff; --color-white: #ffffff; --color-black: #141210;
-    --color-gray-50: #f8f6f3; --color-gray-100: #efece8; --color-gray-200: #e4e0da; --color-gray-300: #d2cdc6; --color-gray-400: #9f9992;
-    --color-gray-500: #6f6963; --color-gray-600: #5a554f; --color-gray-700: #45413c; --color-gray-800: #2d2a27; --color-gray-900: #1c1a18;
-    --color-brand-600: #141210; --color-line: #e4e0da;
+    --color-page: #ffffff; --color-white: #ffffff; --color-black: #16271d;
+    --color-gray-50: #eff4ea; --color-gray-100: #e3ebda; --color-gray-200: #c6d6ba; --color-gray-300: #9fb792; --color-gray-400: #879a89;
+    --color-gray-500: #6b7d6e; --color-gray-600: #465a4b; --color-gray-700: #34473a; --color-gray-800: #24372b; --color-gray-900: #16271d;
+    --color-brand-600: #16271d; --color-line: #c6d6ba; --color-band: #dce6d2;
   }
 }
 
@@ -132,27 +179,39 @@
   .data-table td { @apply border-b border-gray-100 px-4 py-3 text-gray-700; }
   .data-table tr:hover td { @apply bg-gray-50; }
 
-  /* Staff app sizes: 14px cards, pill buttons, 36px fields, small lowercase mono labels. */
-  .qh-app .card { @apply rounded-[14px] border-line bg-white shadow-[var(--shadow-card)]; }
-  .qh-app :is(.btn, .btn-primary, .btn-secondary, .btn-danger) { @apply h-[38px] rounded-full border px-4 py-0 text-[13px]; }
-  .qh-app .btn-primary { @apply border-ember bg-ember font-bold text-ink hover:border-[#ff8a2b] hover:bg-[#ff8a2b]; }
-  .qh-app .btn-secondary { @apply border-gray-300 bg-transparent text-black hover:border-gray-400 hover:bg-gray-50; }
-  .qh-app .btn-danger { @apply border-red-300 bg-transparent text-red-600 hover:bg-red-50; }
-  .qh-app .btn-sm { @apply h-[30px] px-3 text-xs; }
-  .qh-app .input { @apply min-h-9 rounded-lg border-gray-200 bg-gray-50 px-3 py-1.5 text-[13.5px] shadow-none focus:border-ember focus:ring-2 focus:ring-ember/25; }
-  .qh-app .label { @apply mb-1.5 font-mono text-[10.5px] lowercase tracking-[0.08em] text-gray-500; }
-  .qh-app .section-title { @apply mb-2.5 mt-1 font-mono text-[10.5px] font-normal lowercase tracking-[0.08em] text-gray-500; }
-  .qh-app .link { @apply decoration-gray-300 hover:decoration-ember; }
-  .qh-app .data-table th { @apply border-line font-mono text-[10.5px] lowercase tracking-[0.08em]; }
-  .qh-app .data-table td { @apply border-gray-100 text-gray-800; }
-  .qh-app h1 { letter-spacing: -0.025em; }
+  /* Staff app ("Workbook" look): flat ruled boxes, 3px corners, ink-outlined buttons, sentence-case labels. */
+  .qh-app .card { @apply rounded-none border-[1.5px] border-gray-300 bg-white shadow-none; }
+  .qh-app :is(.btn, .btn-primary, .btn-secondary, .btn-danger) { @apply h-[34px] rounded-[3px] border-[1.5px] px-3 py-0 text-[14px] font-medium; }
+  .qh-app .btn-primary { @apply border-black bg-black text-page hover:border-brand-700 hover:bg-brand-700; }
+  .qh-app .btn-secondary { @apply border-black bg-white text-black hover:bg-hover; }
+  .qh-app .btn-danger { @apply border-red-700 bg-white text-red-700 hover:bg-red-50; }
+  .qh-app .btn-sm { @apply h-[28px] px-2.5 text-[13px]; }
+  .qh-app .input { @apply min-h-9 rounded-[3px] border-[1.5px] border-gray-300 bg-field px-2 py-1.5 text-[14.5px] shadow-none focus:border-black focus:ring-0; }
+  .qh-app .label { @apply mb-1 font-sans text-[13px] normal-case tracking-normal text-gray-600; }
+  .qh-app .section-title { @apply mb-2.5 mt-1 font-display text-[16px] font-semibold normal-case tracking-[0.01em] text-black; }
+  .qh-app .link { @apply text-focus decoration-focus/40 hover:decoration-focus; }
+  .qh-app .data-table th { @apply border-b-2 border-black bg-band px-3 py-2 font-sans text-[13.5px] font-semibold normal-case tracking-normal text-black; }
+  .qh-app .data-table td { @apply border-gray-200 px-3 py-2 text-gray-900; }
+  .qh-app .data-table tr:hover td { @apply bg-hover; }
+  .qh-app h1 { font-size: 28px; line-height: 1.15; }
+  .qh-app h1, .qh-app h2, .qh-app h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.01em; }
+
+  /* The track-sheet header: one ink-ruled strip of labelled boxes with handwritten-looking values. */
+  .sheet-head { @apply grid border-2 border-black bg-white; }
+  .sheet-head > * { @apply border-gray-300 px-3.5 py-2.5; }
+  .sheet-head .k { @apply block text-[12px] text-gray-500; }
+  .sheet-head .v { @apply block font-serif text-[22px] italic leading-tight text-black; }
+  .sheet-head .v.title { @apply font-display text-[24px] font-semibold not-italic; }
+  .sheet-head .s { @apply mt-0.5 block text-[12px] text-gray-600; }
 }
 
 body { @apply bg-page text-gray-900 antialiased; }
-.qh-app { @apply bg-page text-[13.5px] text-gray-900; accent-color: var(--color-ember); }
+.qh-app { @apply bg-page font-sans text-[15px] leading-[1.45] text-gray-900; accent-color: var(--color-black); }
+.qh-app :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.qh-app ::selection { background: var(--color-mark); color: #16271d; }
 /* Paints the area around the app (overscroll, short pages) to match the theme. */
-body:has(#qh-app[data-theme="dark"]) { background: #0d0c0b; }
-body:has(#qh-app[data-theme="light"]) { background: #f3f1ed; }
+body:has(#qh-app[data-theme="dark"]) { background: #0f1813; }
+body:has(#qh-app[data-theme="light"]) { background: #eaf0e3; }
 
 /* Phones: iPhone Safari zooms the whole page in when a field under 16px is tapped, so fields use 16px there. */
 @media (max-width: 639px) {
