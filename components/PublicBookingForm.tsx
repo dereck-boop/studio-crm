@@ -3,6 +3,7 @@ import { submitKeeping } from "./keepForm";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { requestBooking } from "@/app/book/[slug]/actions";
 import { resetTurnstile, Turnstile } from "./Turnstile";
+import type { BookingPageKind } from "@/lib/requestServices";
 
 type Opt = { value: string; label: string };
 export type Attribution = { ref?: string; referral?: string };
@@ -81,7 +82,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const input = "w-full rounded border border-gray-300 bg-white px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-black focus:ring-4 focus:ring-accent/50";
 
-export function PublicBookingForm({ slug, rooms, services, today, embedded, attribution, unavailable, turnstileSiteKey }: { slug: string; rooms: Opt[]; services: string[]; today: string; embedded?: boolean; attribution?: Attribution; unavailable?: Unavailable; turnstileSiteKey?: string | null }) {
+export function PublicBookingForm({ slug, kind = "studio", rooms, services, today, embedded, attribution, unavailable, turnstileSiteKey }: { slug: string; kind?: BookingPageKind; rooms: Opt[]; services: string[]; today: string; embedded?: boolean; attribution?: Attribution; unavailable?: Unavailable; turnstileSiteKey?: string | null }) {
   const [state, action, pending] = useActionState(requestBooking, null);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -98,24 +99,25 @@ export function PublicBookingForm({ slug, rooms, services, today, embedded, attr
   // A Turnstile answer only works once, so get a fresh one when the form comes back with an error.
   useEffect(() => { if (state?.error) resetTurnstile(); }, [state]);
 
-  return <div ref={ref}>{state?.ok ? <Received /> : <Fields slug={slug} rooms={rooms} services={services} today={today} action={action} pending={pending} error={state?.error} attribution={attribution} unavailable={unavailable} turnstileSiteKey={turnstileSiteKey} />}</div>;
+  return <div ref={ref}>{state?.ok ? <Received kind={kind} /> : <Fields slug={slug} kind={kind} rooms={rooms} services={services} today={today} action={action} pending={pending} error={state?.error} attribution={attribution} unavailable={unavailable} turnstileSiteKey={turnstileSiteKey} />}</div>;
 }
 
-function Received() {
+function Received({ kind }: { kind: BookingPageKind }) {
   return (
     <div className="flex h-full flex-col items-center justify-center py-12 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-600">✓</span>
       <p className="mt-4 font-display text-2xl">Request received</p>
-      <p className="mt-2 max-w-xs text-sm text-gray-500">Thanks! We&apos;ll confirm your day and session details by email shortly.</p>
+      <p className="mt-2 max-w-xs text-sm text-gray-500">Thanks! We&apos;ll confirm your day and {kind === "mastering" ? "the details" : "session details"} by email shortly.</p>
     </div>
   );
 }
 
-function Fields({ slug, rooms, services, today, action, pending, error, attribution, unavailable, turnstileSiteKey }: { slug: string; rooms: Opt[]; services: string[]; today: string; action: (fd: FormData) => void; pending: boolean; error?: string; attribution?: Attribution; unavailable?: Unavailable; turnstileSiteKey?: string | null }) {
+function Fields({ slug, kind, rooms, services, today, action, pending, error, attribution, unavailable, turnstileSiteKey }: { slug: string; kind: BookingPageKind; rooms: Opt[]; services: string[]; today: string; action: (fd: FormData) => void; pending: boolean; error?: string; attribution?: Attribution; unavailable?: Unavailable; turnstileSiteKey?: string | null }) {
   const [roomId, setRoomId] = useState(rooms[0]?.value ?? "");
   return (
     <form onSubmit={submitKeeping(action)} className="space-y-8">
       <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="page" value={kind} />
       {/* Which tracked link or referral brought them here (from ?ref= / ?r=, also passed into embeds). */}
       {attribution?.ref && <input type="hidden" name="ref" value={attribution.ref} />}
       {attribution?.referral && <input type="hidden" name="referral" value={attribution.referral} />}
@@ -149,7 +151,7 @@ function Fields({ slug, rooms, services, today, action, pending, error, attribut
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
       <div className="space-y-3">
         <button className="btn-primary w-full py-3 text-[15px]" disabled={pending}>
-          {pending ? "Sending…" : "Request this session"}
+          {pending ? "Sending…" : kind === "mastering" ? "Request mastering" : "Request this session"}
         </button>
         <p className="text-center text-xs text-gray-400">No payment now. We&apos;ll confirm before anything is booked.</p>
       </div>

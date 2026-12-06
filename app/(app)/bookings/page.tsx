@@ -112,7 +112,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <div className="mb-4"><BookingPageLink slug={user.studio.slug} compact /></div>
+      <div className="mb-4 space-y-1"><BookingPageLink slug={user.studio.slug} compact /><BookingPageLink slug={user.studio.slug} kind="mastering" compact /></div>
 
       {requests.length > 0 && (
         <div className="card mb-6 border-l-4 border-l-black p-4">

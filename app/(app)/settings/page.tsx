@@ -80,7 +80,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <input type="checkbox" name="backupWeekly" defaultChecked={studio.backupWeekly} className="mt-1" />
             <span>Email me a backup of all my data every Monday.</span>
           </label>
-          <div className="border-t border-gray-100 pt-4 sm:col-span-2"><BookingPageLink slug={studio.slug} /></div>
+          <div className="border-t border-gray-100 pt-4 sm:col-span-2"><BookingPageLink slug={studio.slug} /><div className="mt-2"><BookingPageLink slug={studio.slug} kind="mastering" /></div></div>
           <p className="text-sm text-gray-500 sm:col-span-2">Only studios with &ldquo;Clients can request this studio online&rdquo; ticked (Administration → Studios) appear there. Timezone: {TZ} (set STUDIO_TIMEZONE to change)</p>
           <div className="sm:col-span-2"><button className="btn-primary">Save settings</button></div>
         </form>
