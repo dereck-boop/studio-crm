@@ -8,7 +8,7 @@ import { emailBooking } from "@/lib/bookingEmails";
 import { notifyStudio } from "@/lib/email";
 import { fmtDate, format, parseLocal } from "@/lib/format";
 import { appUrl } from "@/lib/stripe";
-import { BOOKING_SERVICES, socialUrl } from "@/lib/requestServices";
+import { bookingServices, masteringName, socialUrl } from "@/lib/requestServices";
 import { attribution, sourceFrom } from "@/lib/links";
 import { setReferrer } from "@/lib/referrals";
 import { roomTakenOn } from "@/lib/availability";
@@ -40,8 +40,11 @@ async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestRe
     if (!studio) return { error: "Studio not found." };
     const room = await db.room.findFirst({ where: { id: req(fd, "roomId", "Room"), studioId: studio.id, active: true, onlineBooking: true } });
     if (!room) return { error: "Please choose a studio." };
+    // The studio page and the Quiethouse Mastering page post here; each has its own services.
+    const mastering = str(fd, "page") === "mastering";
     const service = req(fd, "service", "Service requested");
-    if (!(BOOKING_SERVICES as readonly string[]).includes(service)) return { error: "Please choose a service." };
+    if (!bookingServices(mastering ? "mastering" : "studio").includes(service)) return { error: "Please choose a service." };
+    const kindLabel = mastering ? "Mastering booking request" : "Booking request";
     // Clients pick one or more days; the studio sets the hours. Each day becomes its own
     // request with a placeholder slot until then.
     const days = [...new Set(fd.getAll("date").map((d) => String(d).trim()).filter(Boolean))].sort();
@@ -82,7 +85,7 @@ async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestRe
             studioId: studio.id,
             roomId: room.id,
             status: "REQUESTED",
-            title: `${service} – ${artist}`,
+            title: mastering ? `Mastering · ${service} – ${artist}` : `${service} – ${artist}`,
             startsAt,
             endsAt: new Date(startsAt.getTime() + 240 * 60_000),
             contactId: contact?.id,
@@ -106,17 +109,17 @@ async function requestBooking(_: RequestResult, fd: FormData): Promise<RequestRe
     const dayList = listDays(starts);
     const admins = await db.user.findMany({ where: { studioId: studio.id, active: true, role: { in: ["OWNER", "ADMIN"] } } });
     await db.notification.createMany({
-      data: admins.map((u) => ({ studioId: studio.id, userId: u.id, title: `Booking request from ${name}${bookings.length > 1 ? ` (${bookings.length} days)` : ""}`, href: `/bookings/${first.id}` })),
+      data: admins.map((u) => ({ studioId: studio.id, userId: u.id, title: `${kindLabel} from ${name}${bookings.length > 1 ? ` (${bookings.length} days)` : ""}`, href: `/bookings/${first.id}` })),
     });
     for (const b of bookings) {
-      await logActivity({ studioId: studio.id, entityType: "booking", entityId: b.id, action: "requested", summary: `Online booking request from ${name}` });
+      await logActivity({ studioId: studio.id, entityType: "booking", entityId: b.id, action: "requested", summary: `Online ${kindLabel.toLowerCase()} from ${name}` });
     }
     // One confirmation for the whole request, naming every day.
     await emailBooking(first.id, "booking_requested", null, { date: dayList });
     await notifyStudio(
       studio.id,
-      `Booking request: ${name}, ${dayList}`,
-      `${name} (${email}${phone ? `, ${phone}` : ""}) requested ${service} for ${artist} in ${room.name} on ${dayList}.\n${social}${sourceFrom(came) ? `\nCame from: ${sourceFrom(came)}` : ""}\n\nSet the hours on each booking before confirming.\n\n${notes}\n\n${bookings.map((b) => `${fmtDate(b.startsAt)}: ${appUrl()}/bookings/${b.id}`).join("\n")}`,
+      `${kindLabel}: ${name}, ${dayList}`,
+      `${mastering ? `From the ${masteringName(studio.name)} booking page.\n\n` : ""}${name} (${email}${phone ? `, ${phone}` : ""}) requested ${service} for ${artist} in ${room.name} on ${dayList}.\n${social}${sourceFrom(came) ? `\nCame from: ${sourceFrom(came)}` : ""}\n\nSet the hours on each booking before confirming.\n\n${notes}\n\n${bookings.map((b) => `${fmtDate(b.startsAt)}: ${appUrl()}/bookings/${b.id}`).join("\n")}`,
     );
     return { ok: true };
   } catch (e) {
