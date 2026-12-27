@@ -1,0 +1,34 @@
+name: Mac app
+# Builds the Quiethouse CRM Mac app (desktop/) and attaches the .dmg to the run.
+# Download it from the run's "Artifacts" section on GitHub.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/mac-app.yml"]
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/mac-app.yml"]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Build
+        working-directory: desktop
+        run: |
+          npm install
+          npm run build:universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quiethouse-CRM-mac
+          path: desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error

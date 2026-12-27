@@ -14,5 +14,5 @@ export default defineConfig([
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", caughtErrors: "none" }],
     },
   },
-  globalIgnores([".next/**", "node_modules/**", "next-env.d.ts", "prisma/migrations/**", "public/**"]),
+  globalIgnores([".next/**", "node_modules/**", "desktop/**", "next-env.d.ts", "prisma/migrations/**", "public/**"]),
 ]);

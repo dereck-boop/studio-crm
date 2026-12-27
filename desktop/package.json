@@ -1,0 +1,15 @@
+{
+  "name": "quiethouse-crm-mac",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mac app for crm.quiet.house (Tauri shell around the live CRM)",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build --bundles app,dmg",
+    "build:universal": "tauri build --target universal-apple-darwin --bundles app,dmg",
+    "icons": "tauri icon icon-source.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
