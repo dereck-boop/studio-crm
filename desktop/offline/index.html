@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiethouse CRM</title>
+<style>
+  :root { color-scheme: light dark; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; font: 15px/1.5 "Avenir Next", Futura, -apple-system, sans-serif; background: #e9ece4; color: #1f3a2b; }
+  @media (prefers-color-scheme: dark) { body { background: #14231b; color: #dfe7dc; } }
+  main { text-align: center; padding: 24px; }
+  img { width: 120px; height: auto; }
+  p { margin: 12px 0 0; }
+  .hint { opacity: .7; font-size: 13px; }
+  button { margin-top: 16px; font: inherit; padding: 6px 14px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img src="logo.png" alt="">
+  <p id="msg">Opening Quiethouse CRM…</p>
+  <p class="hint" id="hint"></p>
+  <button id="retry" hidden>Try again</button>
+</main>
+<script>
+  // The CRM lives at crm.quiet.house. This page only shows while that can't be reached.
+  const CRM = "https://crm.quiet.house";
+  const msg = document.getElementById("msg");
+  const hint = document.getElementById("hint");
+  const retry = document.getElementById("retry");
+  let timer;
+  async function open() {
+    clearTimeout(timer);
+    try {
+      await fetch(CRM + "/login", { mode: "no-cors", cache: "no-store" });
+      location.replace(CRM + "/dashboard");
+    } catch {
+      msg.textContent = "Can't reach crm.quiet.house right now.";
+      hint.textContent = "Check the internet connection. Trying again every 10 seconds.";
+      retry.hidden = false;
+      timer = setTimeout(open, 10000);
+    }
+  }
+  retry.onclick = open;
+  open();
+</script>
+</body>
+</html>
