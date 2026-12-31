@@ -131,7 +131,6 @@ async function saveService(fd: FormData) {
     taxable: fd.get("taxable") !== null,
     bookable: fd.get("bookable") !== null,
     active: fd.get("active") !== null || !id,
-    onlineBooking: fd.get("onlineBooking") !== null,
     durationMin: int(fd, "durationHours") ? int(fd, "durationHours")! * 60 : null,
     depositPercent: int(fd, "depositPercent"),
   };
