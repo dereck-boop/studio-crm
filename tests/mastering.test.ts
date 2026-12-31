@@ -12,6 +12,12 @@ test("a single is priced per song", () => {
   assert.equal(sum(items), 13500);
 });
 
+test("a single price applies to one-song jobs only", () => {
+  const rates = readRates({ perSong: 12500, single: 13500 });
+  assert.equal(sum(masteringItems({ title: "Night Drive", songCount: 1, altCount: 0, formats: [], rush: false }, rates)), 13500);
+  assert.equal(sum(masteringItems({ title: "EP", songCount: 4, altCount: 0, formats: [], rush: false }, rates)), 50000);
+});
+
 test("vinyl, paid alternates and rush add lines; rush is a percent of everything else", () => {
   const rates = readRates({ perSong: 10000, alternate: 2500, vinyl: 10000, rushPercent: 50 });
   const items = masteringItems({ title: "LP", songCount: 10, altCount: 2, formats: ["Streaming / digital", "Vinyl"], rush: true }, rates);

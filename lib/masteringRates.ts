@@ -8,6 +8,8 @@ export const RELEASE_TYPES = ["Single", "EP", "Album"] as const;
 /** Prices (cents) and wording behind the drafted quote. Saved on the studio; edited on the Mastering page. */
 export type MasteringRates = {
   perSong: number;
+  /** Price for a one-song job (0 = same as perSong). */
+  single: number;
   /** Flat price for a release with at least albumMinSongs songs (0 = always charge per song). */
   albumPrice: number;
   albumMinSongs: number;
@@ -28,6 +30,7 @@ export type MasteringRates = {
 
 export const DEFAULT_RATES: MasteringRates = {
   perSong: 13500,
+  single: 0,
   albumPrice: 0,
   albumMinSongs: 8,
   alternate: 0,
@@ -49,6 +52,7 @@ export function readRates(raw: unknown): MasteringRates {
   const d = DEFAULT_RATES;
   return {
     perSong: cents(r.perSong, d.perSong),
+    single: cents(r.single, d.single),
     albumPrice: cents(r.albumPrice, d.albumPrice),
     albumMinSongs: Math.max(2, cents(r.albumMinSongs, d.albumMinSongs)),
     alternate: cents(r.alternate, d.alternate),
@@ -75,7 +79,7 @@ export function masteringItems(req: MasteringRequest, rates: MasteringRates): Li
   const line = (description: string, quantity: number, unitPrice: number) => items.push({ description, quantity, unitPrice, taxable: true });
   const album = rates.albumPrice > 0 && req.songCount >= rates.albumMinSongs;
   if (album) line(`Mastering: ${req.title} (${plural(req.songCount, "song")})`, 1, rates.albumPrice);
-  else line(`Mastering: ${req.title}`, req.songCount, rates.perSong);
+  else line(`Mastering: ${req.title}`, req.songCount, req.songCount === 1 && rates.single > 0 ? rates.single : rates.perSong);
   if (req.altCount > 0 && rates.alternate > 0) line("Alternate version masters (instrumental, a cappella, clean)", req.altCount, rates.alternate);
   if (req.formats.includes("CD") && rates.cd > 0) line("CD master (DDP image and cue sheet)", 1, rates.cd);
   if (req.formats.includes("Vinyl") && rates.vinyl > 0) line("Vinyl pre-master (side files and cue sheet)", 1, rates.vinyl);

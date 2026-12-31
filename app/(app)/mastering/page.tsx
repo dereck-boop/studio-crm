@@ -122,6 +122,7 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
           <Card title="Rates and wording for drafted quotes">
             <form action={saveMasteringRates} className="grid gap-3 sm:grid-cols-3">
               <Field label="Per song ($)"><input name="perSong" inputMode="decimal" required defaultValue={dollars(rates.perSong)} className="input" /></Field>
+              <Field label="Single ($, 0 = per-song price)"><input name="single" inputMode="decimal" defaultValue={dollars(rates.single)} className="input" /></Field>
               <Field label="Album flat price ($, 0 = per song)"><input name="albumPrice" inputMode="decimal" defaultValue={dollars(rates.albumPrice)} className="input" /></Field>
               <Field label="Album price starts at (songs)"><input name="albumMinSongs" type="number" min={2} defaultValue={rates.albumMinSongs} className="input" /></Field>
               <Field label="Each alternate version ($, 0 = included)"><input name="alternate" inputMode="decimal" defaultValue={dollars(rates.alternate)} className="input" /></Field>

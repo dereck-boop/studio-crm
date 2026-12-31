@@ -20,6 +20,7 @@ async function saveMasteringRates(fd: FormData) {
   const price = (key: keyof MasteringRates) => toCents(fd.get(key)) ?? 0;
   const rates: MasteringRates = {
     perSong: price("perSong"),
+    single: price("single"),
     albumPrice: price("albumPrice"),
     albumMinSongs: Math.max(2, int(fd, "albumMinSongs") ?? DEFAULT_RATES.albumMinSongs),
     alternate: price("alternate"),
