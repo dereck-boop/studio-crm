@@ -17,9 +17,9 @@ export const metadata = { title: "Mastering" };
 const TONE: Record<string, Tone> = { "Ready to master": "green", "Approved: deliver": "green", "In review": "amber", "Files in, awaiting payment": "amber", "Paid, awaiting files": "amber" };
 const dollars = (cents: number) => (cents / 100).toString();
 
-export default async function MasteringPage({ searchParams }: { searchParams: Promise<{ saved?: string; emailed?: string; email_error?: string }> }) {
+export default async function MasteringPage({ searchParams }: { searchParams: Promise<{ saved?: string; emailed?: string; email_error?: string; order?: string }> }) {
   const user = await requireRolePage("ADMIN");
-  const { saved, emailed, email_error } = await searchParams;
+  const { saved, emailed, email_error, order: focus } = await searchParams;
   const studioId = user.studioId;
   const [orders, contacts, studio] = await Promise.all([
     db.masteringOrder.findMany({ where: { studioId }, include: { contact: true }, orderBy: { createdAt: "desc" }, take: 100 }),
@@ -63,7 +63,7 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
                     const stage = finished ? "Delivered" : o.approvedAt ? "Approved: deliver" : o.reviewUrl ? "In review" : o.submittedAt && o.trusted && !paid ? "Ready to master" : orderStage(o, paid);
                     const tracks = parseTracks(o.tracks);
                     return (
-                      <tr key={o.id}>
+                      <tr key={o.id} id={`order-${o.id}`} className={focus === o.id ? "bg-amber-50" : undefined}>
                         <td>
                           {project ? <Link href={`/projects/${project.id}`} className="font-medium link">{o.artist} – {o.title}</Link> : <span className="font-medium">{o.artist} – {o.title}</span>}
                           <div className="text-xs text-gray-500">{o.songCount} song{o.songCount === 1 ? "" : "s"}{o.altCount ? ` + ${o.altCount} alt` : ""} · {o.formats.join(", ")}{o.rush && <strong className="text-red-600"> · RUSH</strong>}</div>
@@ -75,14 +75,15 @@ export default async function MasteringPage({ searchParams }: { searchParams: Pr
                           {o.approvedAt && !finished && <div className="mt-1 text-xs text-gray-500">{o.approvedBy ?? "Client"} approved {ago(o.approvedAt)}{!paid && inv ? " · invoice still unpaid" : ""}</div>}
                           {o.deliveredAt && <div className="mt-1 text-xs text-gray-500">sent {ago(o.deliveredAt)}{o.deliveryUrl && <> · <a href={o.deliveryUrl} target="_blank" rel="noopener noreferrer" className="link">files</a></>}</div>}
                           {o.invoiceId && !finished && (
-                            <details className="mt-2 text-xs" open={Boolean(o.approvedAt)}>
+                            <details className="mt-2 text-xs" open={Boolean(o.approvedAt) || focus === o.id}>
                               <summary className="cursor-pointer text-gray-600 hover:text-black">{o.approvedAt ? "Deliver" : o.reviewUrl ? "Review link and delivery" : "Send for review"}</summary>
                               <form action={sendReview} className="mt-2 w-64 space-y-1.5">
                                 <input type="hidden" name="id" value={o.id} />
                                 <input name="reviewUrl" defaultValue={o.reviewUrl ?? ""} placeholder="https://review.quiet.house/s/…" aria-label="Review link" className="input" />
                                 <input name="note" placeholder="A line to add to the email (optional)" aria-label="Note for the review email" className="input" />
-                                <label className="flex items-center gap-1.5 text-gray-600"><input type="checkbox" name="email" defaultChecked={!o.reviewSentAt} /> Email the review link to the client</label>
-                                <button className="btn-secondary btn-sm">{o.reviewUrl ? "Update review link" : "Send for review"}</button>
+                                <label className="flex items-center gap-1.5 text-gray-600"><input type="checkbox" name="email" defaultChecked={!o.reviewSentAt || (focus === o.id && !o.approvedAt)} /> Email the review link to the client</label>
+                                {focus === o.id && o.reviewUrl && !o.approvedAt && <p className="text-amber-800">New masters from WaveLab are on the review site. <a href={o.reviewUrl} target="_blank" rel="noopener noreferrer" className="link">Listen there first</a>, then send.</p>}
+                                <button className="btn-secondary btn-sm">{focus === o.id && o.reviewUrl && !o.approvedAt ? "Email the review link" : o.reviewUrl ? "Update review link" : "Send for review"}</button>
                                 {o.reviewSentAt && <span className="ml-2 text-gray-500">emailed {ago(o.reviewSentAt)}</span>}
                               </form>
                               <form action={deliverOrder} className="mt-3 w-64 space-y-1.5 border-t border-gray-100 pt-3">

@@ -1,14 +1,17 @@
 // Quiethouse CRM for Mac: a native window around crm.quiet.house with a menu bar timer,
 // alerts for new notifications, a Dock badge, keyboard shortcuts and "Open at login".
 // The CRM itself (data, client pages, Stripe, emails) stays on the server; this app adds no data of its own.
+// "Masters from WaveLab" (masters.rs) puts new renders from the jobs' Dropbox folders on review.quiet.house.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::collections::HashSet;
+mod masters;
+
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, SubmenuBuilder};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::webview::DownloadEvent;
@@ -16,6 +19,7 @@ use tauri::webview::DownloadEvent;
 use tauri::RunEvent;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -53,6 +57,252 @@ struct State {
     /// so opening the app doesn't replay every old unread notification as an alert.
     seen: Mutex<Option<HashSet<String>>>,
     last: Mutex<Option<Status>>,
+}
+
+// ---------- Masters from WaveLab ----------
+
+const KEYCHAIN_SERVICE: &str = "house.quiet.crm";
+const KEYCHAIN_ACCOUNT: &str = "review.quiet.house";
+/// After a failed upload, wait this long before trying the same job again.
+const RETRY_SECS: u64 = 10 * 60;
+
+struct Masters {
+    file: PathBuf,
+    saved: Mutex<masters::Saved>,
+    /// The review-site password, read from the Keychain once at start.
+    password: Mutex<Option<String>>,
+    sizes: Mutex<HashMap<String, u64>>,
+    pending: Mutex<Vec<masters::Batch>>,
+    busy: Mutex<HashSet<String>>,
+    failed: Mutex<HashMap<String, u64>>,
+}
+
+fn keychain() -> Result<keyring::Entry, String> {
+    keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).map_err(|e| e.to_string())
+}
+
+fn secs() -> u64 {
+    (now_ms() / 1000.0) as u64
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MastersSettings {
+    root: Option<String>,
+    enabled: bool,
+    has_password: bool,
+    site: String,
+    folder: String,
+}
+
+fn masters_view(m: &Masters) -> MastersSettings {
+    let saved = m.saved.lock().unwrap();
+    MastersSettings {
+        root: saved.root.as_ref().map(|p| p.display().to_string()),
+        enabled: saved.enabled,
+        has_password: m.password.lock().unwrap().is_some(),
+        site: masters::REVIEW_SITE.into(),
+        folder: masters::MASTERS_FOLDER.into(),
+    }
+}
+
+/// Looks for finished renders every 20 seconds; the CRM page picks them up with masters_pending.
+fn masters_watch(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        let m = app.state::<Masters>();
+        let (root, enabled) = {
+            let s = m.saved.lock().unwrap();
+            (s.root.clone(), s.enabled)
+        };
+        let ready = enabled && m.password.lock().unwrap().is_some();
+        match root.filter(|r| ready && r.is_dir()) {
+            Some(root) => {
+                let saved = m.saved.lock().unwrap().clone();
+                let batches = masters::scan(&root, &saved, &mut m.sizes.lock().unwrap(), masters::QUIET_SECS);
+                let busy = m.busy.lock().unwrap().clone();
+                let failed = m.failed.lock().unwrap().clone();
+                let now = secs();
+                *m.pending.lock().unwrap() = batches
+                    .into_iter()
+                    .filter(|b| !busy.contains(&b.folder) && failed.get(&b.folder).map(|t| now.saturating_sub(*t) > RETRY_SECS).unwrap_or(true))
+                    .collect();
+            }
+            None => m.pending.lock().unwrap().clear(),
+        }
+        std::thread::sleep(Duration::from_secs(20));
+    });
+}
+
+fn notify(app: &AppHandle, body: &str) {
+    let _ = app.notification().builder().title("Masters from WaveLab").body(body).show();
+}
+
+fn take_batch(m: &Masters, folder: &str) -> Option<masters::Batch> {
+    let mut pending = m.pending.lock().unwrap();
+    let i = pending.iter().position(|b| b.folder == folder)?;
+    Some(pending.remove(i))
+}
+
+fn mark_seen(m: &Masters, batch: &masters::Batch) {
+    let mut saved = m.saved.lock().unwrap();
+    for f in &batch.files {
+        saved.seen.insert(f.path.to_string_lossy().to_string(), f.stamp.clone());
+    }
+    saved.save(&m.file);
+}
+
+fn from_crm(window: &WebviewWindow) -> Result<(), String> {
+    if window.url().map(|u| is_crm(&u)).unwrap_or(false) {
+        Ok(())
+    } else {
+        Err("Not allowed".into())
+    }
+}
+
+/// Finished renders waiting to go up (the CRM page asks after each status check).
+#[tauri::command]
+fn masters_pending(app: AppHandle, window: WebviewWindow) -> Vec<masters::Batch> {
+    if from_crm(&window).is_err() {
+        return vec![];
+    }
+    let m = app.state::<Masters>();
+    let busy = m.busy.lock().unwrap().clone();
+    let list: Vec<masters::Batch> = m.pending.lock().unwrap().iter().filter(|b| !busy.contains(&b.folder)).cloned().collect();
+    list
+}
+
+/// Uploads a job's new renders to its review project and returns the share link. The CRM page
+/// passes the order's artist and title, which name the review project.
+#[tauri::command]
+async fn masters_upload(app: AppHandle, window: WebviewWindow, folder: String, artist: String, title: String) -> Result<masters::Uploaded, String> {
+    from_crm(&window)?;
+    let worker = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let m = worker.state::<Masters>();
+        let batch = take_batch(&m, &folder).ok_or("Those renders were already handled")?;
+        if !m.busy.lock().unwrap().insert(folder.clone()) {
+            return Err("Already uploading that job".to_string());
+        }
+        let password = m.password.lock().unwrap().clone();
+        let known = m.saved.lock().unwrap().projects.get(&folder).cloned();
+        let result = password.ok_or_else(|| "No review-site password saved".to_string()).and_then(|pw| {
+            let mut review = masters::Review::new(masters::REVIEW_SITE, &pw)?;
+            let project = review.project_for(known.as_deref(), &title, &artist)?;
+            let up = review.deliver(&project, &batch.files, &artist)?;
+            m.saved.lock().unwrap().projects.insert(folder.clone(), project);
+            Ok(up)
+        });
+        match &result {
+            Ok(_) => {
+                m.failed.lock().unwrap().remove(&folder);
+                mark_seen(&m, &batch);
+                m.busy.lock().unwrap().remove(&folder);
+            }
+            Err(e) => {
+                m.failed.lock().unwrap().insert(folder.clone(), secs());
+                m.busy.lock().unwrap().remove(&folder);
+                notify(&worker, &format!("Couldn't put the masters for {artist} – {title} on the review site: {e}. Trying again in 10 minutes."));
+            }
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Sets a job's renders aside without uploading: finals after the client approved, or a folder
+/// that no mastering order uses (`reason` is then shown as a Mac alert).
+#[tauri::command]
+fn masters_skip(app: AppHandle, window: WebviewWindow, folder: String, reason: Option<String>) {
+    if from_crm(&window).is_err() {
+        return;
+    }
+    let m = app.state::<Masters>();
+    if let Some(batch) = take_batch(&m, &folder) {
+        mark_seen(&m, &batch);
+        if let Some(r) = reason.filter(|r| !r.is_empty()) {
+            notify(&app, &format!("New masters in {folder}: {r}"));
+        }
+    }
+}
+
+fn from_setup(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() == "masters" {
+        Ok(())
+    } else {
+        Err("Not allowed".into())
+    }
+}
+
+#[tauri::command]
+fn masters_settings(app: AppHandle, window: WebviewWindow) -> Result<MastersSettings, String> {
+    from_setup(&window)?;
+    Ok(masters_view(&app.state::<Masters>()))
+}
+
+/// Picks the local copy of the Dropbox jobs folder. Renders already in it count as handled.
+#[tauri::command]
+async fn masters_choose_folder(app: AppHandle, window: WebviewWindow) -> Result<MastersSettings, String> {
+    from_setup(&window)?;
+    let picked = app.dialog().file().set_title("Choose the Dropbox folder your mastering jobs are in").set_parent(&window).blocking_pick_folder();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(masters_view(&app.state::<Masters>()));
+    };
+    let m = app.state::<Masters>();
+    {
+        let mut saved = m.saved.lock().unwrap();
+        masters::mark_all_seen(&path, &mut saved);
+        saved.root = Some(path);
+        saved.enabled = true;
+        saved.save(&m.file);
+    }
+    m.pending.lock().unwrap().clear();
+    Ok(masters_view(&m))
+}
+
+/// Checks the password against the review site, then keeps it in the Mac Keychain.
+#[tauri::command]
+async fn masters_set_password(app: AppHandle, window: WebviewWindow, password: String) -> Result<MastersSettings, String> {
+    from_setup(&window)?;
+    let pw = password.clone();
+    tauri::async_runtime::spawn_blocking(move || masters::Review::new(masters::REVIEW_SITE, &pw)?.sign_in()).await.map_err(|e| e.to_string())??;
+    keychain()?.set_password(&password).map_err(|e| format!("Couldn't save to the Keychain ({e})"))?;
+    let m = app.state::<Masters>();
+    *m.password.lock().unwrap() = Some(password);
+    m.failed.lock().unwrap().clear();
+    Ok(masters_view(&m))
+}
+
+#[tauri::command]
+fn masters_set_enabled(app: AppHandle, window: WebviewWindow, enabled: bool) -> Result<MastersSettings, String> {
+    from_setup(&window)?;
+    let m = app.state::<Masters>();
+    {
+        let mut saved = m.saved.lock().unwrap();
+        // Turning it back on starts from now, rather than uploading what was rendered while it was off.
+        if enabled && !saved.enabled {
+            if let Some(root) = saved.root.clone() {
+                masters::mark_all_seen(&root, &mut saved);
+            }
+        }
+        saved.enabled = enabled;
+        saved.save(&m.file);
+    }
+    m.pending.lock().unwrap().clear();
+    Ok(masters_view(&m))
+}
+
+fn open_masters_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("masters") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "masters", WebviewUrl::App("masters.html".into()))
+        .title("Masters from WaveLab")
+        .inner_size(560.0, 600.0)
+        .resizable(false)
+        .build();
 }
 
 fn crm_url(path: &str) -> Url {
@@ -141,6 +391,7 @@ fn tray_menu(app: &AppHandle, status: Option<&Status>) -> tauri::Result<Menu<Wry
     m.item(&MenuItem::with_id(app, "show", "Open Quiethouse CRM", true, None::<&str>)?)
         .item(&MenuItem::with_id(app, "go:/bookings/new", "New booking", true, None::<&str>)?)
         .item(&MenuItem::with_id(app, "go:/time", "Time", true, None::<&str>)?)
+        .item(&MenuItem::with_id(app, "masters", "Masters from WaveLab…", true, None::<&str>)?)
         .separator()
         .item(&CheckMenuItem::with_id(app, "autostart", "Open at login", true, at_login, None::<&str>)?)
         .item(&MenuItem::with_id(app, "quit", "Quit Quiethouse CRM", true, None::<&str>)?)
@@ -252,6 +503,8 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&MenuItem::with_id(app, "open-browser", "Open page in browser", true, Some("CmdOrCtrl+Shift+O"))?)
         .separator()
         .item(&MenuItem::with_id(app, "print", "Print…", true, Some("CmdOrCtrl+P"))?)
+        .separator()
+        .item(&MenuItem::with_id(app, "masters", "Masters from WaveLab…", true, None::<&str>)?)
         .build()?;
     // Before the Window and Help menus.
     let at = menu.items()?.len().saturating_sub(2);
@@ -265,6 +518,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
     match id {
         "show" => show_main(app),
+        "masters" => open_masters_window(app),
         "stop-timer" => run_js(app, "window.__crmDesktop && window.__crmDesktop.stopTimer()"),
         "back" => run_js(app, "history.back()"),
         "forward" => run_js(app, "history.forward()"),
@@ -331,13 +585,37 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .manage(State::default())
         .menu(|app| app_menu(app))
         .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
-        .invoke_handler(tauri::generate_handler![desktop_status, print_page, open_external])
+        .invoke_handler(tauri::generate_handler![
+            desktop_status,
+            print_page,
+            open_external,
+            masters_pending,
+            masters_upload,
+            masters_skip,
+            masters_settings,
+            masters_choose_folder,
+            masters_set_password,
+            masters_set_enabled
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
+            let file = handle.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir()).join("masters.json");
+            let password = keychain().ok().and_then(|k| k.get_password().ok()).filter(|p| !p.is_empty());
+            handle.manage(Masters {
+                saved: Mutex::new(masters::Saved::load(&file)),
+                file,
+                password: Mutex::new(password),
+                sizes: Mutex::new(HashMap::new()),
+                pending: Mutex::new(Vec::new()),
+                busy: Mutex::new(HashSet::new()),
+                failed: Mutex::new(HashMap::new()),
+            });
+            masters_watch(handle.clone());
             let window = build_window(&handle)?;
 
             // Closing the window keeps the app (and the menu bar timer) running; the Dock icon brings it back.

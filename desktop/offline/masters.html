@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masters from WaveLab</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 14px/1.5 "Avenir Next", Futura, -apple-system, sans-serif; background: #e9ece4; color: #1f3a2b; }
+  @media (prefers-color-scheme: dark) { body { background: #14231b; color: #dfe7dc; } }
+  main { padding: 22px 26px; }
+  h1 { font-size: 18px; margin: 0 0 6px; font-weight: 600; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 20px 0 6px; opacity: .8; }
+  p { margin: 6px 0; }
+  .sub { opacity: .75; font-size: 13px; }
+  .path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; padding: 6px 8px; border: 1px solid currentColor; opacity: .85; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  input[type=password] { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid currentColor; background: transparent; color: inherit; }
+  button { font: inherit; padding: 5px 14px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .ok { color: #2f7a47; } .err { color: #b3261e; }
+  @media (prefers-color-scheme: dark) { .ok { color: #8fd19e; } .err { color: #ff8a80; } }
+  ol { padding-left: 20px; margin: 6px 0; } li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Masters from WaveLab</h1>
+  <p class="sub">Render a job's masters in WaveLab into its <b id="mf">03 Masters</b> folder in Dropbox. A minute after the render finishes, this app puts them on the review site (a new version when the song is already there) and you get a notification. It opens the order in the CRM with the review email ready. Nothing goes to the client until you press send.</p>
+
+  <h2>1. Your Dropbox jobs folder</h2>
+  <p class="sub">The folder on this Mac that holds the artist folders the CRM makes, for example Dropbox/CLIENTS.</p>
+  <p class="path" id="root">Not chosen yet</p>
+  <div class="row"><button id="choose">Choose folder…</button></div>
+
+  <h2>2. Review site password</h2>
+  <p class="sub">The password you sign in to <span id="site">review.quiet.house</span> with. It's checked, then kept in the Mac Keychain.</p>
+  <div class="row"><input type="password" id="pw" placeholder="Password" autocomplete="off"><button id="save">Save</button></div>
+  <p id="pwmsg" class="sub"></p>
+
+  <h2>3. Watching</h2>
+  <div class="row"><label><input type="checkbox" id="on"> Upload new renders automatically</label></div>
+  <p id="state" class="sub"></p>
+
+  <h2>In WaveLab</h2>
+  <ol class="sub">
+    <li>In the Render dialog, set the output folder to the job's <b>03 Masters</b> folder (Artist / YYYY-MM Title / 03 Masters).</li>
+    <li>Name files after the songs, e.g. "01 Song Title". Rendering the same song again adds a new version on the review site.</li>
+    <li>After the client approves, render the finals into the same folder. They aren't uploaded; you get a "ready to deliver" note instead.</li>
+  </ol>
+</main>
+<script>
+  const T = window.__TAURI__;
+  const call = (cmd, args) => T.core.invoke(cmd, args);
+  const $ = (id) => document.getElementById(id);
+  function show(s) {
+    $("root").textContent = s.root || "Not chosen yet";
+    $("site").textContent = s.site.replace(/^https:\/\//, "");
+    $("mf").textContent = s.folder;
+    $("on").checked = s.enabled;
+    $("on").disabled = !s.root;
+    if (s.hasPassword && !$("pwmsg").textContent) { $("pwmsg").textContent = "Password saved."; $("pwmsg").className = "ok"; }
+    const ready = s.root && s.hasPassword && s.enabled;
+    $("state").textContent = ready ? "On. New renders upload while the app is open and you're signed in to the CRM." : !s.root ? "Choose the folder first." : !s.hasPassword ? "Save the password to start." : "Off.";
+    $("state").className = ready ? "ok" : "sub";
+  }
+  const fail = (e) => { $("pwmsg").textContent = String(e); $("pwmsg").className = "err"; };
+  $("choose").onclick = () => call("masters_choose_folder").then(show).catch(fail);
+  $("on").onchange = () => call("masters_set_enabled", { enabled: $("on").checked }).then(show).catch(fail);
+  $("save").onclick = () => {
+    const pw = $("pw").value;
+    if (!pw) return;
+    $("save").disabled = true;
+    $("pwmsg").textContent = "Checking…"; $("pwmsg").className = "sub";
+    call("masters_set_password", { password: pw })
+      .then((s) => { $("pw").value = ""; $("pwmsg").textContent = "Signed in. Password saved."; $("pwmsg").className = "ok"; show(s); })
+      .catch(fail)
+      .finally(() => { $("save").disabled = false; });
+  };
+  $("pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
+  call("masters_settings").then(show).catch(fail);
+</script>
+</body>
+</html>
