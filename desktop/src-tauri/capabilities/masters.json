@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "masters",
+  "description": "The local Masters from WaveLab settings window: folder, review-site password, on/off.",
+  "windows": [
+    "masters"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-masters-settings",
+    "allow-masters-choose-folder",
+    "allow-masters-set-password",
+    "allow-masters-set-enabled"
+  ]
+}

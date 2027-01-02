@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-masters-choose-folder"
+description = "Enables the masters_choose_folder command without any pre-configured scope."
+commands.allow = ["masters_choose_folder"]
+
+[[permission]]
+identifier = "deny-masters-choose-folder"
+description = "Denies the masters_choose_folder command without any pre-configured scope."
+commands.deny = ["masters_choose_folder"]

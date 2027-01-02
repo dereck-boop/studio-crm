@@ -44,6 +44,7 @@
       })
       .then(function (j) {
         if (!j) return;
+        if (j.signedIn) masters();
         return invoke("desktop_status", {
           status: {
             signedIn: !!j.signedIn,
@@ -58,6 +59,59 @@
       .catch(function () {})
       .then(function () {
         busy = false;
+      });
+  }
+
+  // Masters from WaveLab: the app finds finished renders in the jobs' Dropbox folders; this page
+  // asks the CRM which mastering order each folder belongs to, has the app upload them to the
+  // review site, and tells the CRM the link (which notifies you; nothing is emailed to the client).
+  var mastersBusy = false;
+  function report(body) {
+    return fetch("/api/desktop/mastering", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+  function oneBatch(b) {
+    var files = (b.files || []).map(function (f) {
+      return f.name;
+    });
+    return fetch("/api/desktop/mastering?folder=" + encodeURIComponent(b.folder), { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("CRM " + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        var o = j.order;
+        if (!o) return invoke("masters_skip", { folder: b.folder, reason: "no mastering order in the CRM uses this folder, so nothing was uploaded." });
+        if (o.finals) return invoke("masters_skip", { folder: b.folder, reason: null }).then(function () {
+          return report({ orderId: o.id, finals: true, files: files });
+        });
+        return invoke("masters_upload", { folder: b.folder, artist: o.artist, title: o.title }).then(function (up) {
+          return report({ orderId: o.id, reviewUrl: up.shareUrl, newTracks: up.newTracks, newVersions: up.newVersions });
+        });
+      });
+  }
+  function masters() {
+    if (mastersBusy) return;
+    mastersBusy = true;
+    var handled = 0;
+    invoke("masters_pending")
+      .then(function (list) {
+        return (list || []).reduce(function (p, b) {
+          return p.then(function () {
+            handled++;
+            return oneBatch(b).catch(function () {});
+          });
+        }, Promise.resolve());
+      })
+      .catch(function () {})
+      .then(function () {
+        mastersBusy = false;
+        // The CRM's new notification then shows in the menu bar and as a Mac alert.
+        if (handled) setTimeout(poll, 1000);
       });
   }
 

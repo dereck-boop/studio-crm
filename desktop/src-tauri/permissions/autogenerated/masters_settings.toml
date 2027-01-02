@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-masters-settings"
+description = "Enables the masters_settings command without any pre-configured scope."
+commands.allow = ["masters_settings"]
+
+[[permission]]
+identifier = "deny-masters-settings"
+description = "Denies the masters_settings command without any pre-configured scope."
+commands.deny = ["masters_settings"]
